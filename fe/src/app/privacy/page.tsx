@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <div className="prose-custom space-y-8">
         <Section title="Overview">
           <p>
-            naebalus (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is a SaaS platform for scheduling TikTok publications.
+            Quedula (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is a SaaS platform for scheduling TikTok publications.
             This Privacy Policy describes what personal data we collect, why we collect it,
             how we store it, and what rights you have over it.
           </p>
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
 
         <Section title="Data retention and deletion">
           <p>
-            When you disconnect a TikTok account from naebalus, all associated data is deleted
+            When you disconnect a TikTok account from Quedula, all associated data is deleted
             immediately: tokens, username, avatar, and any pending scheduled posts for that account.
           </p>
           <p>

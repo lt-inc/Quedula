@@ -25,7 +25,7 @@ export default function Nav() {
             </svg>
           </span>
           <span className="text-sm font-semibold text-text-light tracking-tight">
-            naebalus
+            Quedula
           </span>
         </Link>
 

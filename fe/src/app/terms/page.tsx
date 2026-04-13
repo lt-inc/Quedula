@@ -16,14 +16,14 @@ export default function TermsPage() {
       <div className="space-y-8">
         <Section title="Acceptance of Terms">
           <p>
-            By accessing or using naebalus (&ldquo;the Service&rdquo;), you agree to be bound by these
+            By accessing or using Quedula (&ldquo;the Service&rdquo;), you agree to be bound by these
             Terms of Service. If you do not agree, do not use the Service.
           </p>
         </Section>
 
         <Section title="Description of Service">
           <p>
-            naebalus is a web-based platform that allows users to schedule video publications
+            Quedula is a web-based platform that allows users to schedule video publications
             to TikTok. The Service acts as an intermediary and publishes content on your behalf
             using TikTok&rsquo;s official API.
           </p>
@@ -84,7 +84,7 @@ export default function TermsPage() {
             and transmit the content solely for the purpose of providing the Service.
           </p>
           <p>
-            The naebalus platform, its interface, and underlying code are our intellectual property
+            The Quedula platform, its interface, and underlying code are our intellectual property
             and may not be copied or reproduced without permission.
           </p>
         </Section>
@@ -98,7 +98,7 @@ export default function TermsPage() {
 
         <Section title="Limitation of Liability">
           <p>
-            To the fullest extent permitted by law, naebalus shall not be liable for
+            To the fullest extent permitted by law, Quedula shall not be liable for
             indirect, incidental, special, or consequential damages arising from your use
             of the Service, including failed or delayed publications.
           </p>

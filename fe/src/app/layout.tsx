@@ -4,8 +4,8 @@ import '@/styles/globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'naebalus — TikTok Scheduling',
-    template: '%s | naebalus',
+    default: 'Quedula — TikTok Scheduling',
+    template: '%s | Quedula',
   },
   description: 'Schedule TikTok posts automatically. Connect your accounts, upload videos, and publish on your timeline.',
 };
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="border-t border-border-subtle py-6 mt-16">
           <div className="max-w-6xl mx-auto px-6 flex items-center justify-between gap-4">
             <p className="text-xs text-[#404450]">
-              &copy; {new Date().getFullYear()} naebalus. All rights reserved.
+              &copy; {new Date().getFullYear()} Quedula. All rights reserved.
             </p>
             <div className="flex items-center gap-4">
               <a href="/privacy" className="text-xs text-text-helper hover:text-text-secondary transition-colors">

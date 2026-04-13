@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'naebalus — Schedule TikTok Posts Automatically',
+  title: 'Quedula — Schedule TikTok Posts Automatically',
 };
 
 const features = [
