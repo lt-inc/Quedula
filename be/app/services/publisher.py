@@ -53,8 +53,16 @@ async def publish_schedule(schedule_id, db_factory) -> None:
             access_token = decrypt_token(account.access_token)
 
             # 3. Compute chunk params
+            # TikTok требует chunk_size >= 5MB для всех чанков кроме последнего.
+            # Проще всего: файлы < 64MB отправляем одним чанком.
             total_size = len(video_bytes)
-            total_chunks = (total_size + CHUNK_SIZE - 1) // CHUNK_SIZE
+            TIKTOK_MAX_SINGLE_CHUNK = 64 * 1024 * 1024  # 64 MB
+            if total_size <= TIKTOK_MAX_SINGLE_CHUNK:
+                chunk_size = total_size
+                total_chunks = 1
+            else:
+                chunk_size = CHUNK_SIZE
+                total_chunks = (total_size + chunk_size - 1) // chunk_size
 
             # 4. Init publish
             logger.info("Initializing TikTok publish for schedule %s", schedule.id)
@@ -62,7 +70,7 @@ async def publish_schedule(schedule_id, db_factory) -> None:
                 access_token=access_token,
                 title=video.title,
                 video_size=total_size,
-                chunk_size=CHUNK_SIZE,
+                chunk_size=chunk_size,
                 total_chunk_count=total_chunks,
                 privacy_level=schedule.privacy_level,
                 disable_comment=schedule.disable_comments,
@@ -82,7 +90,7 @@ async def publish_schedule(schedule_id, db_factory) -> None:
                 "Uploading video to TikTok (publish_id=%s, size=%d, chunks=%d)",
                 publish_id, total_size, total_chunks,
             )
-            await tiktok_client.upload_video(upload_url, video_bytes, chunk_size=CHUNK_SIZE)
+            await tiktok_client.upload_video(upload_url, video_bytes, chunk_size=chunk_size)
 
             # 6. Poll status
             logger.info("Polling TikTok publish status for publish_id=%s", publish_id)
