@@ -150,9 +150,11 @@ class TikTokClient:
                     "Content-Type": "application/json; charset=UTF-8",
                 },
             )
+            if not resp.is_success:
+                logger.error("TikTok init_publish error %s: %s", resp.status_code, resp.text)
             resp.raise_for_status()
             data = resp.json()
-            logger.debug("init_publish response: %s", data)
+            logger.info("init_publish response: %s", data)
             if data.get("error", {}).get("code", "ok") != "ok":
                 raise ValueError(f"TikTok init publish error: {data['error']}")
             return data.get("data", {})
