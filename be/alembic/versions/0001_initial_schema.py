@@ -52,7 +52,7 @@ def upgrade() -> None:
         sa.Column("access_token", sa.String(4096), nullable=False),
         sa.Column("refresh_token", sa.String(4096), nullable=False),
         sa.Column("token_expires_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("privacy_level_options", JSONB, nullable=False, server_default="'{}'"),
+        sa.Column("privacy_level_options", JSONB, nullable=False, server_default=sa.text("'{}'")),
         sa.Column("max_video_duration_sec", sa.Integer, nullable=True),
         sa.Column(
             "created_at",
