@@ -1,0 +1,71 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #15181e;
+    color: #efeff1;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  ::selection {
+    background-color: rgba(16, 96, 255, 0.3);
+    color: #efeff1;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0d0e12;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(178, 182, 189, 0.25);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(178, 182, 189, 0.4);
+  }
+}
+
+@layer components {
+  .drag-zone {
+    border: 1.5px dashed rgba(178, 182, 189, 0.4);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .drag-zone.active {
+    border-color: #1060ff;
+    background-color: rgba(16, 96, 255, 0.05);
+  }
+
+  .progress-bar {
+    height: 3px;
+    background: rgba(178, 182, 189, 0.15);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: #1060ff;
+    border-radius: 99px;
+    transition: width 0.2s ease;
+  }
+}

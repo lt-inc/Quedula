@@ -1,0 +1,193 @@
+import logging
+from datetime import datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, field_validator
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.models.schedule import Schedule
+from app.models.video import Video
+from app.models.account import TikTokAccount
+
+router = APIRouter(prefix="/schedules", tags=["schedules"])
+logger = logging.getLogger(__name__)
+
+VALID_PRIVACY_LEVELS = {
+    "PUBLIC_TO_EVERYONE",
+    "MUTUAL_FOLLOW_FRIENDS",
+    "FOLLOWER_OF_CREATOR",
+    "SELF_ONLY",
+}
+
+
+class ScheduleCreate(BaseModel):
+    video_id: UUID
+    account_id: UUID
+    scheduled_at: datetime
+    privacy_level: str = "PUBLIC_TO_EVERYONE"
+    disable_comments: bool = False
+    disable_duet: bool = False
+    disable_stitch: bool = False
+
+    @field_validator("privacy_level")
+    @classmethod
+    def validate_privacy(cls, v: str) -> str:
+        if v not in VALID_PRIVACY_LEVELS:
+            raise ValueError(f"Invalid privacy_level: {v}")
+        return v
+
+
+class SchedulePatch(BaseModel):
+    scheduled_at: datetime | None = None
+    privacy_level: str | None = None
+    disable_comments: bool | None = None
+    disable_duet: bool | None = None
+    disable_stitch: bool | None = None
+
+    @field_validator("privacy_level")
+    @classmethod
+    def validate_privacy(cls, v: str | None) -> str | None:
+        if v is not None and v not in VALID_PRIVACY_LEVELS:
+            raise ValueError(f"Invalid privacy_level: {v}")
+        return v
+
+
+class ScheduleOut(BaseModel):
+    id: UUID
+    video_id: UUID
+    account_id: UUID
+    scheduled_at: datetime
+    privacy_level: str
+    disable_comments: bool
+    disable_duet: bool
+    disable_stitch: bool
+    status: str
+    tiktok_publish_id: str | None
+    error_message: str | None
+    published_at: datetime | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ScheduleStatusOut(BaseModel):
+    id: UUID
+    status: str
+    tiktok_publish_id: str | None
+    error_message: str | None
+    published_at: datetime | None
+
+
+@router.post("", response_model=ScheduleOut, status_code=201)
+async def create_schedule(
+    body: ScheduleCreate,
+    db: AsyncSession = Depends(get_db),
+) -> Schedule:
+    # Validate video exists
+    video = await db.get(Video, body.video_id)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    if video.status in ("publishing", "published"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Video is already in status '{video.status}'",
+        )
+
+    # Validate account exists
+    account = await db.get(TikTokAccount, body.account_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail="TikTok account not found")
+
+    schedule = Schedule(
+        video_id=body.video_id,
+        account_id=body.account_id,
+        scheduled_at=body.scheduled_at,
+        privacy_level=body.privacy_level,
+        disable_comments=body.disable_comments,
+        disable_duet=body.disable_duet,
+        disable_stitch=body.disable_stitch,
+    )
+    db.add(schedule)
+
+    # Mark video as scheduled
+    video.status = "scheduled"
+
+    await db.commit()
+    await db.refresh(schedule)
+    logger.info("Created schedule %s for video %s", schedule.id, schedule.video_id)
+    return schedule
+
+
+@router.get("", response_model=list[ScheduleOut])
+async def list_schedules(db: AsyncSession = Depends(get_db)) -> list[Schedule]:
+    result = await db.execute(select(Schedule).order_by(Schedule.scheduled_at))
+    return result.scalars().all()
+
+
+@router.patch("/{schedule_id}", response_model=ScheduleOut)
+async def update_schedule(
+    schedule_id: UUID,
+    body: SchedulePatch,
+    db: AsyncSession = Depends(get_db),
+) -> Schedule:
+    schedule = await db.get(Schedule, schedule_id)
+    if schedule is None:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    if schedule.status not in ("pending",):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot modify schedule in status '{schedule.status}'",
+        )
+
+    if body.scheduled_at is not None:
+        schedule.scheduled_at = body.scheduled_at
+    if body.privacy_level is not None:
+        schedule.privacy_level = body.privacy_level
+    if body.disable_comments is not None:
+        schedule.disable_comments = body.disable_comments
+    if body.disable_duet is not None:
+        schedule.disable_duet = body.disable_duet
+    if body.disable_stitch is not None:
+        schedule.disable_stitch = body.disable_stitch
+
+    await db.commit()
+    await db.refresh(schedule)
+    return schedule
+
+
+@router.delete("/{schedule_id}", status_code=204)
+async def cancel_schedule(
+    schedule_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    schedule = await db.get(Schedule, schedule_id)
+    if schedule is None:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    if schedule.status in ("publishing", "published"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot cancel schedule in status '{schedule.status}'",
+        )
+
+    # Reset video status to uploaded if this was the only pending schedule
+    video = await db.get(Video, schedule.video_id)
+    if video and video.status == "scheduled":
+        video.status = "uploaded"
+
+    await db.delete(schedule)
+    await db.commit()
+    logger.info("Cancelled schedule %s", schedule_id)
+
+
+@router.get("/{schedule_id}/status", response_model=ScheduleStatusOut)
+async def get_schedule_status(
+    schedule_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> Schedule:
+    schedule = await db.get(Schedule, schedule_id)
+    if schedule is None:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    return schedule

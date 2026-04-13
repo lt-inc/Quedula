@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { Schedule } from '@/lib/api';
+import { apiGet, apiDelete } from '@/lib/api';
+import { formatDate } from '@/lib/utils';
+import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
+import Spinner from '@/components/ui/Spinner';
+
+interface ScheduleListProps {
+  limit?: number;
+}
+
+export default function ScheduleList({ limit }: ScheduleListProps) {
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [cancelling, setCancelling] = useState<string | null>(null);
+
+  useEffect(() => {
+    load();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const data = await apiGet<Schedule[]>('/schedules');
+      setSchedules(limit ? data.slice(0, limit) : data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCancel(id: string) {
+    if (!confirm('Cancel this scheduled post?')) return;
+    setCancelling(id);
+    try {
+      await apiDelete(`/schedules/${id}`);
+      setSchedules((prev) => prev.filter((s) => s.id !== id));
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setCancelling(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-10">
+        <Spinner size={20} color="#656a76" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <p className="text-sm text-[#f87171] py-4">{error}</p>;
+  }
+
+  if (schedules.length === 0) {
+    return (
+      <p className="text-sm text-text-helper py-4">
+        No scheduled posts. <a href="/schedule" className="text-link-blue hover:underline">Create one</a>.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-0">
+      {schedules.map((s) => (
+        <div
+          key={s.id}
+          className="flex items-center gap-4 py-3 border-b border-border-subtle last:border-0"
+        >
+          {/* Info */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium text-text-light truncate">
+                {s.video_title}
+              </span>
+              <Badge status={s.status} />
+            </div>
+            <div className="flex items-center gap-3 mt-1 flex-wrap">
+              <span className="text-xs text-text-helper">@{s.account_username}</span>
+              <span className="text-xs text-[#404450]">{formatDate(s.scheduled_at)}</span>
+              <span className="text-xs text-[#404450] capitalize">
+                {s.privacy_level === 'PUBLIC_TO_EVERYONE'
+                  ? 'Public'
+                  : s.privacy_level === 'MUTUAL_FOLLOW_FRIENDS'
+                  ? 'Mutual'
+                  : 'Private'}
+              </span>
+            </div>
+            {s.error_message && (
+              <p className="text-xs text-[#f87171] mt-1 truncate">{s.error_message}</p>
+            )}
+          </div>
+
+          {/* Cancel */}
+          {s.status === 'pending' && (
+            <Button
+              variant="danger"
+              size="sm"
+              loading={cancelling === s.id}
+              onClick={() => handleCancel(s.id)}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
