@@ -1,4 +1,5 @@
 import logging
+import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
@@ -68,6 +69,10 @@ If you didn't request this, you can safely ignore this email.
     msg.attach(MIMEText(html_body, "html"))
 
     try:
+        tls_context = ssl.create_default_context()
+        tls_context.check_hostname = False
+        tls_context.verify_mode = ssl.CERT_NONE
+
         await aiosmtplib.send(
             msg,
             hostname=settings.smtp_host,
@@ -75,6 +80,7 @@ If you didn't request this, you can safely ignore this email.
             username=settings.smtp_username or None,
             password=settings.smtp_password or None,
             start_tls=settings.smtp_use_tls,
+            tls_context=tls_context,
         )
         logger.info("Password reset email sent to %s", to_email)
     except Exception:
