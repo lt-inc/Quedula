@@ -12,15 +12,7 @@ from app.routers import auth, accounts, videos, schedules
 from app.scheduler.worker import scheduler_loop
 
 
-# ------------------------------------------------------------------
-# Logging — plain-text to stdout (matches pipeline services format)
-# ------------------------------------------------------------------
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S',
-)
+# Logging configured via log_config.yaml passed to uvicorn --log-config
 logger = logging.getLogger(__name__)
 
 
