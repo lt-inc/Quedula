@@ -16,7 +16,7 @@ from app.database import get_db
 from app.models.user import User
 from app.models.account import TikTokAccount
 from app.models.password_reset import PasswordResetToken
-from app.services.email import send_password_reset_email
+from app.services.email import send_password_reset_email, send_verification_email
 from app.services.tiktok import tiktok_client, encrypt_token
 from app.auth import (
     hash_password, verify_password,
@@ -41,6 +41,7 @@ class UserOut(BaseModel):
     id: UUID
     email: str
     name: str | None
+    email_verified: bool
     created_at: datetime
     model_config = {"from_attributes": True}
 
@@ -106,7 +107,24 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     await db.commit()
     await db.refresh(user)
     logger.info("Registered user %s (%s)", user.id, user.email)
-    response = JSONResponse(content={"message": "ok"}, status_code=201)
+
+    # Send verification email
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    verify_token = PasswordResetToken(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
+    )
+    db.add(verify_token)
+    await db.commit()
+    verify_url = f"{settings.frontend_url}/api/auth/verify-email?token={raw_token}"
+    try:
+        await send_verification_email(user.email, verify_url)
+    except Exception:
+        logger.warning("Failed to send verification email to %s", user.email)
+
+    response = JSONResponse(content={"message": "ok", "verify": True}, status_code=201)
     _set_auth_cookies(response, user.id)
     return response
 
@@ -273,6 +291,55 @@ async def reset_password(body: ResetPasswordRequest, db: AsyncSession = Depends(
     await db.commit()
     logger.info("Password reset completed for user %s", user.id)
     return JSONResponse(content={"message": "Password has been reset successfully."})
+
+
+@router.get("/verify-email")
+async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
+    """Verify user's email address using the token from the verification email."""
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    result = await db.execute(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.expires_at > datetime.now(timezone.utc),
+        )
+    )
+    reset_token = result.scalars().first()
+    if reset_token is None:
+        return RedirectResponse(url=f"{settings.frontend_url}/verify-email?error=invalid")
+    user = await db.get(User, reset_token.user_id)
+    if user is None:
+        return RedirectResponse(url=f"{settings.frontend_url}/verify-email?error=invalid")
+    user.email_verified = True
+    reset_token.used_at = datetime.now(timezone.utc)
+    await db.commit()
+    logger.info("Email verified for user %s (%s)", user.id, user.email)
+    return RedirectResponse(url=f"{settings.frontend_url}/dashboard?verified=true")
+
+
+@router.post("/resend-verification")
+async def resend_verification(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Resend verification email for the current user."""
+    if current_user.email_verified:
+        raise HTTPException(status_code=400, detail="Email already verified")
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    verify_token = PasswordResetToken(
+        user_id=current_user.id,
+        token_hash=token_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
+    )
+    db.add(verify_token)
+    await db.commit()
+    verify_url = f"{settings.frontend_url}/api/auth/verify-email?token={raw_token}"
+    try:
+        await send_verification_email(current_user.email, verify_url)
+    except Exception:
+        logger.warning("Failed to resend verification email to %s", current_user.email)
+    return JSONResponse(content={"message": "Verification email sent."})
 
 
 @router.get("/tiktok")

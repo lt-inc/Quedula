@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Account, Schedule, Video } from '@/lib/api';
-import { apiGet } from '@/lib/api';
+import { apiGet, apiPost } from '@/lib/api';
 import Card, { CardHeader } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import AuthGuard from '@/components/auth/AuthGuard';
+import { useAuth } from '@/lib/auth';
 import AccountCard from '@/components/accounts/AccountCard';
 import VideoList from '@/components/videos/VideoList';
 import ScheduleList from '@/components/schedule/ScheduleList';
@@ -23,6 +24,8 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
+  const { user, refreshUser } = useAuth();
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -63,6 +66,32 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Email verification banner */}
+      {user && !user.email_verified && (
+        <div className="mb-6 rounded-card border border-[#f59e0b]/30 bg-[#f59e0b]/5 p-4 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-[#f59e0b]">Email not verified</p>
+            <p className="text-xs text-text-helper mt-0.5">
+              Check your inbox for a verification link. Some features may be limited.
+            </p>
+          </div>
+          <button
+            onClick={async () => {
+              setResending(true);
+              try {
+                await apiPost('/auth/resend-verification', {});
+                await refreshUser();
+              } catch {}
+              setResending(false);
+            }}
+            disabled={resending}
+            className="shrink-0 text-xs px-3 py-1.5 rounded-standard border border-[#f59e0b]/30 text-[#f59e0b] hover:bg-[#f59e0b]/10 transition-colors disabled:opacity-50"
+          >
+            {resending ? 'Sending\u2026' : 'Resend'}
+          </button>
+        </div>
+      )}
 
       {/* Stats row */}
       {loading ? (

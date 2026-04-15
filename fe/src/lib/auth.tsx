@@ -7,6 +7,7 @@ interface User {
   id: string;
   email: string;
   name: string | null;
+  email_verified: boolean;
 }
 
 interface AuthContextValue {
