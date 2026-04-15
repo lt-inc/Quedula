@@ -109,6 +109,7 @@ async def create_schedule(
         raise HTTPException(status_code=403, detail="Forbidden")
 
     schedule = Schedule(
+        user_id=current_user.id,
         video_id=body.video_id,
         account_id=body.account_id,
         scheduled_at=body.scheduled_at,
@@ -135,8 +136,7 @@ async def list_schedules(
 ) -> list[Schedule]:
     result = await db.execute(
         select(Schedule)
-        .join(Video, Schedule.video_id == Video.id)
-        .where(Video.user_id == current_user.id)
+        .where(Schedule.user_id == current_user.id)
         .order_by(Schedule.scheduled_at)
     )
     return result.scalars().all()
@@ -152,6 +152,8 @@ async def update_schedule(
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    if schedule.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     video = await db.get(Video, schedule.video_id)
     if video is None or video.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
@@ -186,6 +188,8 @@ async def cancel_schedule(
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    if schedule.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     video = await db.get(Video, schedule.video_id)
     if video is None or video.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
@@ -213,6 +217,8 @@ async def get_schedule_status(
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    if schedule.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     video = await db.get(Video, schedule.video_id)
     if video is None or video.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")

@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "change-me-in-production"
     jwt_access_token_expire_minutes: int = 15
     jwt_refresh_token_expire_days: int = 7
+    smtp_host: str = "mailserver-mail.mail.svc"
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "noreply@legendary-trio.me"
+    smtp_use_tls: bool = True
 
 
 settings = Settings()

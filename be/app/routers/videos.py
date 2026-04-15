@@ -55,7 +55,7 @@ async def upload_video(
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Empty file")
 
-    object_key = f"videos/{uuid_lib.uuid4()}/{file.filename}"
+    object_key = f"videos/{current_user.id}/{uuid_lib.uuid4()}/{file.filename}"
 
     # Run blocking MinIO upload in executor
     loop = asyncio.get_event_loop()

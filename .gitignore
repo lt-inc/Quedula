@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+.next/
+.env
+*.egg-info/
+dist/
+build/
+.DS_Store

@@ -10,6 +10,7 @@ const links = [
   { href: '/accounts', label: 'Accounts' },
   { href: '/upload', label: 'Upload' },
   { href: '/schedule', label: 'Schedule' },
+  { href: '/settings', label: 'Settings' },
 ];
 
 export default function Nav() {

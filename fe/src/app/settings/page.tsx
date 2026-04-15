@@ -1,0 +1,259 @@
+'use client';
+
+import { useState, FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth';
+import { apiPatch, apiPost } from '@/lib/api';
+import AuthGuard from '@/components/auth/AuthGuard';
+import Card, { CardHeader } from '@/components/ui/Card';
+import Input from '@/components/ui/Input';
+import Button from '@/components/ui/Button';
+
+export default function SettingsPage() {
+  const { user, refreshUser, logout } = useAuth();
+  const router = useRouter();
+
+  // Profile
+  const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [profileMsg, setProfileMsg] = useState('');
+  const [profileErr, setProfileErr] = useState('');
+  const [profileLoading, setProfileLoading] = useState(false);
+
+  // Password
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwErr, setPwErr] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+
+  // Delete
+  const [deletePw, setDeletePw] = useState('');
+  const [deleteErr, setDeleteErr] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+
+  async function handleProfile(e: FormEvent) {
+    e.preventDefault();
+    setProfileMsg('');
+    setProfileErr('');
+    setProfileLoading(true);
+    try {
+      const body: Record<string, string> = {};
+      if (name !== (user?.name || '')) body.name = name;
+      if (email !== user?.email) {
+        body.email = email;
+        body.current_password = emailPassword;
+      }
+      if (Object.keys(body).length === 0) {
+        setProfileErr('No changes to save');
+        return;
+      }
+      await apiPatch('/auth/profile', body);
+      await refreshUser();
+      setEmailPassword('');
+      setProfileMsg('Profile updated');
+    } catch (err) {
+      setProfileErr((err as Error).message);
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  async function handlePassword(e: FormEvent) {
+    e.preventDefault();
+    setPwMsg('');
+    setPwErr('');
+    if (newPw.length < 8) {
+      setPwErr('Password must be at least 8 characters');
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwErr('Passwords do not match');
+      return;
+    }
+    setPwLoading(true);
+    try {
+      await apiPost('/auth/change-password', {
+        current_password: currentPw,
+        new_password: newPw,
+      });
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmPw('');
+      setPwMsg('Password changed successfully');
+    } catch (err) {
+      setPwErr((err as Error).message);
+    } finally {
+      setPwLoading(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleteErr('');
+    if (!deletePw) {
+      setDeleteErr('Password is required');
+      return;
+    }
+    setDeleteLoading(true);
+    try {
+      const res = await fetch('/api/auth/account', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: deletePw }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+      await logout();
+      router.replace('/');
+    } catch (err) {
+      setDeleteErr((err as Error).message);
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
+  return (
+    <AuthGuard>
+      <div className="max-w-2xl mx-auto px-6 py-10">
+        <div className="mb-8">
+          <h1 className="text-xl font-semibold text-text-light">Settings</h1>
+          <p className="text-sm text-text-helper mt-0.5">
+            Manage your account settings and preferences
+          </p>
+        </div>
+
+        {/* Profile */}
+        <Card padding="md" className="mb-5">
+          <CardHeader title="Profile" />
+          <form onSubmit={handleProfile} className="flex flex-col gap-4 mt-4">
+            <Input
+              label="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name"
+            />
+            <Input
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+            {email !== user?.email && (
+              <Input
+                label="Current Password"
+                type="password"
+                value={emailPassword}
+                onChange={(e) => setEmailPassword(e.target.value)}
+                hint="Required to change email"
+                required
+              />
+            )}
+            {profileErr && <p className="text-sm text-[#f05252]">{profileErr}</p>}
+            {profileMsg && <p className="text-sm text-[#22c55e]">{profileMsg}</p>}
+            <div>
+              <Button
+                type="submit"
+                loading={profileLoading}
+                className="bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
+              >
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </Card>
+
+        {/* Change Password */}
+        <Card padding="md" className="mb-5">
+          <CardHeader title="Change Password" />
+          <form onSubmit={handlePassword} className="flex flex-col gap-4 mt-4">
+            <Input
+              label="Current Password"
+              type="password"
+              value={currentPw}
+              onChange={(e) => setCurrentPw(e.target.value)}
+              required
+            />
+            <Input
+              label="New Password"
+              type="password"
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              hint="Minimum 8 characters"
+              required
+            />
+            <Input
+              label="Confirm New Password"
+              type="password"
+              value={confirmPw}
+              onChange={(e) => setConfirmPw(e.target.value)}
+              required
+            />
+            {pwErr && <p className="text-sm text-[#f05252]">{pwErr}</p>}
+            {pwMsg && <p className="text-sm text-[#22c55e]">{pwMsg}</p>}
+            <div>
+              <Button
+                type="submit"
+                loading={pwLoading}
+                className="bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
+              >
+                Change Password
+              </Button>
+            </div>
+          </form>
+        </Card>
+
+        {/* Danger Zone */}
+        <Card padding="md" className="border-[#f05252]/30">
+          <CardHeader title="Danger Zone" />
+          <p className="text-sm text-text-helper mt-2 mb-4">
+            Permanently delete your account and all associated data including videos,
+            schedules, and connected TikTok accounts. This action cannot be undone.
+          </p>
+          {!showDelete ? (
+            <Button
+              onClick={() => setShowDelete(true)}
+              className="bg-transparent text-[#f05252] border-[#f05252]/40 hover:bg-[#f05252]/10"
+            >
+              Delete Account
+            </Button>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Input
+                label="Confirm your password"
+                type="password"
+                value={deletePw}
+                onChange={(e) => setDeletePw(e.target.value)}
+                placeholder="Enter your password"
+                required
+              />
+              {deleteErr && <p className="text-sm text-[#f05252]">{deleteErr}</p>}
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={handleDelete}
+                  loading={deleteLoading}
+                  className="bg-[#f05252] text-white border-[#f05252]/60 hover:bg-[#dc2626]"
+                >
+                  Permanently Delete
+                </Button>
+                <Button
+                  onClick={() => { setShowDelete(false); setDeletePw(''); setDeleteErr(''); }}
+                  className="bg-transparent text-text-helper border-border-subtle hover:text-text-secondary"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+    </AuthGuard>
+  );
+}

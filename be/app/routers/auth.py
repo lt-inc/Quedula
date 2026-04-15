@@ -1,4 +1,6 @@
+import hashlib
 import logging
+import secrets
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
 
@@ -13,6 +15,8 @@ from app.config import settings
 from app.database import get_db
 from app.models.user import User
 from app.models.account import TikTokAccount
+from app.models.password_reset import PasswordResetToken
+from app.services.email import send_password_reset_email
 from app.services.tiktok import tiktok_client, encrypt_token
 from app.auth import (
     hash_password, verify_password,
@@ -39,6 +43,25 @@ class UserOut(BaseModel):
     name: str | None
     created_at: datetime
     model_config = {"from_attributes": True}
+
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = None
+    email: str | None = None
+    current_password: str | None = None  # Required when changing email
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+class DeleteAccountRequest(BaseModel):
+    password: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
 
 
 def _set_auth_cookies(response: JSONResponse, user_id: UUID) -> None:
@@ -133,6 +156,123 @@ async def logout():
     response = JSONResponse(content={"message": "ok"})
     _clear_auth_cookies(response)
     return response
+
+
+@router.patch("/profile", response_model=UserOut)
+async def update_profile(
+    body: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if body.email is not None and body.email != current_user.email:
+        if not body.current_password:
+            raise HTTPException(status_code=400, detail="Current password is required to change email")
+        if not current_user.password_hash or not verify_password(body.current_password, current_user.password_hash):
+            raise HTTPException(status_code=403, detail="Invalid password")
+        result = await db.execute(select(User).where(User.email == body.email))
+        if result.scalars().first():
+            raise HTTPException(status_code=409, detail="Email already in use")
+        current_user.email = body.email
+    if body.name is not None:
+        current_user.name = body.name
+    await db.commit()
+    await db.refresh(current_user)
+    logger.info("Updated profile for user %s", current_user.id)
+    return current_user
+
+
+@router.post("/change-password")
+async def change_password(
+    body: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if len(body.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    if not current_user.password_hash or not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(status_code=403, detail="Current password is incorrect")
+    current_user.password_hash = hash_password(body.new_password)
+    await db.commit()
+    logger.info("Password changed for user %s", current_user.id)
+    response = JSONResponse(content={"message": "ok"})
+    _set_auth_cookies(response, current_user.id)
+    return response
+
+
+@router.delete("/account", status_code=204)
+async def delete_account(
+    body: DeleteAccountRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not current_user.password_hash or not verify_password(body.password, current_user.password_hash):
+        raise HTTPException(status_code=403, detail="Invalid password")
+    # Delete user's videos from MinIO
+    from app.models.video import Video
+    from app.services import storage as storage_svc
+    import asyncio
+    result = await db.execute(select(Video).where(Video.user_id == current_user.id))
+    videos = result.scalars().all()
+    loop = asyncio.get_event_loop()
+    for v in videos:
+        try:
+            await loop.run_in_executor(None, storage_svc.delete_object, v.minio_object_key)
+        except Exception as exc:
+            logger.warning("Could not delete MinIO object %s: %s", v.minio_object_key, exc)
+    await db.delete(current_user)
+    await db.commit()
+    logger.info("Deleted account %s (%s)", current_user.id, current_user.email)
+    response = JSONResponse(content=None, status_code=204)
+    _clear_auth_cookies(response)
+    return response
+
+
+@router.post("/forgot-password")
+async def forgot_password(body: ForgotPasswordRequest, db: AsyncSession = Depends(get_db)):
+    """Send password reset email. Always returns 200 to prevent email enumeration."""
+    result = await db.execute(select(User).where(User.email == body.email))
+    user = result.scalars().first()
+    if user and user.is_active and user.password_hash:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        reset_token = PasswordResetToken(
+            user_id=user.id,
+            token_hash=token_hash,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=15),
+        )
+        db.add(reset_token)
+        await db.commit()
+        reset_url = f"{settings.frontend_url}/reset-password?token={raw_token}"
+        try:
+            await send_password_reset_email(user.email, reset_url)
+        except Exception:
+            logger.warning("Failed to send reset email to %s, but token was created", user.email)
+    return JSONResponse(content={"message": "If that email is registered, a reset link has been sent."})
+
+
+@router.post("/reset-password")
+async def reset_password(body: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
+    if len(body.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    token_hash = hashlib.sha256(body.token.encode()).hexdigest()
+    result = await db.execute(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.expires_at > datetime.now(timezone.utc),
+        )
+    )
+    reset_token = result.scalars().first()
+    if reset_token is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    user = await db.get(User, reset_token.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    user.password_hash = hash_password(body.new_password)
+    reset_token.used_at = datetime.now(timezone.utc)
+    await db.commit()
+    logger.info("Password reset completed for user %s", user.id)
+    return JSONResponse(content={"message": "Password has been reset successfully."})
 
 
 @router.get("/tiktok")
