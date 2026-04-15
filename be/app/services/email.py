@@ -73,15 +73,17 @@ If you didn't request this, you can safely ignore this email.
         tls_context.check_hostname = False
         tls_context.verify_mode = ssl.CERT_NONE
 
-        await aiosmtplib.send(
-            msg,
+        smtp = aiosmtplib.SMTP(
             hostname=settings.smtp_host,
             port=settings.smtp_port,
-            username=settings.smtp_username or None,
-            password=settings.smtp_password or None,
             start_tls=settings.smtp_use_tls,
             tls_context=tls_context,
         )
+        await smtp.connect()
+        if settings.smtp_username and settings.smtp_password:
+            await smtp.login(settings.smtp_username, settings.smtp_password)
+        await smtp.send_message(msg)
+        await smtp.quit()
         logger.info("Password reset email sent to %s", to_email)
     except Exception:
         logger.exception("Failed to send password reset email to %s", to_email)
