@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models.user import User
 from app.models.video import Video
 from app.services import storage
+from app.auth import get_current_user
 
 router = APIRouter(prefix="/videos", tags=["videos"])
 logger = logging.getLogger(__name__)
@@ -35,24 +36,13 @@ class VideoOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
-async def _get_or_create_user(db: AsyncSession) -> User:
-    """Single-user mode: return the only user, or raise if none exist."""
-    result = await db.execute(select(User))
-    user = result.scalars().first()
-    if user is None:
-        raise HTTPException(
-            status_code=400,
-            detail="No user found. Connect a TikTok account first.",
-        )
-    return user
-
-
 @router.post("/upload", response_model=VideoOut, status_code=201)
 async def upload_video(
     file: UploadFile = File(...),
     title: str = Form(..., max_length=150),
     description: str | None = Form(default=None, max_length=4096),
     hashtags: str | None = Form(default=None, max_length=2048),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Video:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
@@ -60,8 +50,6 @@ async def upload_video(
             status_code=415,
             detail=f"Unsupported content type: {file.content_type}. Allowed: {ALLOWED_CONTENT_TYPES}",
         )
-
-    user = await _get_or_create_user(db)
 
     file_bytes = await file.read()
     if not file_bytes:
@@ -77,7 +65,7 @@ async def upload_video(
     )
 
     video = Video(
-        user_id=user.id,
+        user_id=current_user.id,
         title=title,
         description=description,
         hashtags=hashtags,
@@ -94,19 +82,29 @@ async def upload_video(
 
 
 @router.get("", response_model=list[VideoOut])
-async def list_videos(db: AsyncSession = Depends(get_db)) -> list[Video]:
-    result = await db.execute(select(Video).order_by(Video.created_at.desc()))
+async def list_videos(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[Video]:
+    result = await db.execute(
+        select(Video)
+        .where(Video.user_id == current_user.id)
+        .order_by(Video.created_at.desc())
+    )
     return result.scalars().all()
 
 
 @router.delete("/{video_id}", status_code=204)
 async def delete_video(
     video_id: UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     video = await db.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
+    if video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
     # Delete from MinIO (non-fatal if object doesn't exist)
     loop = asyncio.get_event_loop()

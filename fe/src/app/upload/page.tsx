@@ -1,13 +1,12 @@
-import type { Metadata } from 'next';
+'use client';
+
 import Card, { CardHeader } from '@/components/ui/Card';
 import UploadForm from '@/components/videos/UploadForm';
-
-export const metadata: Metadata = {
-  title: 'Upload Video',
-};
+import AuthGuard from '@/components/auth/AuthGuard';
 
 export default function UploadPage() {
   return (
+    <AuthGuard>
     <div className="max-w-2xl mx-auto px-6 py-10">
       <div className="mb-8">
         <h1 className="text-xl font-semibold text-text-light">Upload Video</h1>
@@ -24,5 +23,6 @@ export default function UploadPage() {
         <UploadForm />
       </Card>
     </div>
+    </AuthGuard>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Nav from '@/components/layout/Nav';
+import ClientLayout from '@/components/layout/ClientLayout';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
@@ -22,10 +22,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-screen bg-surface-darkest text-text-light antialiased">
-        <Nav />
-        <main className="min-h-[calc(100vh-3.5rem)]">
+        <ClientLayout>
           {children}
-        </main>
+        </ClientLayout>
         <footer className="border-t border-border-subtle py-6 mt-16">
           <div className="max-w-6xl mx-auto px-6 flex items-center justify-between gap-4">
             <p className="text-xs text-[#404450]">

@@ -1,9 +1,11 @@
-import secrets
 import logging
 from datetime import datetime, timezone, timedelta
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import RedirectResponse
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse, JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,84 +14,179 @@ from app.database import get_db
 from app.models.user import User
 from app.models.account import TikTokAccount
 from app.services.tiktok import tiktok_client, encrypt_token
+from app.auth import (
+    hash_password, verify_password,
+    create_access_token, create_refresh_token,
+    decode_token, get_current_user,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
 
 
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+    name: str | None = None
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class UserOut(BaseModel):
+    id: UUID
+    email: str
+    name: str | None
+    created_at: datetime
+    model_config = {"from_attributes": True}
+
+
+def _set_auth_cookies(response: JSONResponse, user_id: UUID) -> None:
+    response.set_cookie(key="access_token", value=create_access_token(user_id),
+        httponly=True, secure=True, samesite="lax",
+        max_age=settings.jwt_access_token_expire_minutes * 60, path="/")
+    response.set_cookie(key="refresh_token", value=create_refresh_token(user_id),
+        httponly=True, secure=True, samesite="lax",
+        max_age=settings.jwt_refresh_token_expire_days * 86400, path="/")
+
+def _clear_auth_cookies(response: JSONResponse) -> None:
+    response.delete_cookie("access_token", path="/")
+    response.delete_cookie("refresh_token", path="/")
+
+def _get_fernet() -> Fernet:
+    if not settings.encryption_key:
+        raise RuntimeError("ENCRYPTION_KEY is not set")
+    return Fernet(settings.encryption_key.encode())
+
+def _encrypt_state(user_id: UUID) -> str:
+    return _get_fernet().encrypt(str(user_id).encode()).decode()
+
+def _decrypt_state(state: str, max_age_seconds: int = 300) -> UUID:
+    try:
+        decrypted = _get_fernet().decrypt(state.encode(), ttl=max_age_seconds)
+        return UUID(decrypted.decode())
+    except (InvalidToken, ValueError) as e:
+        raise HTTPException(status_code=400, detail="Invalid or expired OAuth state") from e
+
+
+@router.post("/register", status_code=201)
+async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    if not body.email or not body.password:
+        raise HTTPException(status_code=400, detail="Email and password are required")
+    if len(body.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    result = await db.execute(select(User).where(User.email == body.email))
+    if result.scalars().first():
+        raise HTTPException(status_code=409, detail="Email already registered")
+    user = User(email=body.email, name=body.name, password_hash=hash_password(body.password))
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    logger.info("Registered user %s (%s)", user.id, user.email)
+    response = JSONResponse(content={"message": "ok"}, status_code=201)
+    _set_auth_cookies(response, user.id)
+    return response
+
+
+@router.post("/login")
+async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.email == body.email))
+    user = result.scalars().first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not user.password_hash:
+        raise HTTPException(status_code=401, detail="Account has no password set")
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Account is deactivated")
+    logger.info("User logged in: %s (%s)", user.id, user.email)
+    response = JSONResponse(content={"message": "ok"})
+    _set_auth_cookies(response, user.id)
+    return response
+
+
+@router.post("/refresh")
+async def refresh(request: Request, db: AsyncSession = Depends(get_db)):
+    token = request.cookies.get("refresh_token")
+    if not token:
+        raise HTTPException(status_code=401, detail="No refresh token")
+    payload = decode_token(token)
+    if payload.get("type") != "refresh":
+        raise HTTPException(status_code=401, detail="Invalid token type")
+    result = await db.execute(select(User).where(User.id == payload.get("sub")))
+    user = result.scalars().first()
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=401, detail="User not found or deactivated")
+    response = JSONResponse(content={"message": "ok"})
+    _set_auth_cookies(response, user.id)
+    return response
+
+
+@router.get("/me", response_model=UserOut)
+async def me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@router.post("/logout")
+async def logout():
+    response = JSONResponse(content={"message": "ok"})
+    _clear_auth_cookies(response)
+    return response
+
+
 @router.get("/tiktok")
-async def tiktok_login() -> RedirectResponse:
-    """Generate TikTok OAuth URL and redirect."""
-    state = secrets.token_urlsafe(32)
+async def tiktok_login(current_user: User = Depends(get_current_user)) -> RedirectResponse:
+    state = _encrypt_state(current_user.id)
     url = tiktok_client.build_auth_url(state=state)
     return RedirectResponse(url=url)
 
 
 @router.get("/tiktok/callback")
 async def tiktok_callback(
-    code: str,
-    state: str | None = None,
-    error: str | None = None,
-    error_description: str | None = None,
+    code: str, state: str | None = None,
+    error: str | None = None, error_description: str | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
-    """Handle TikTok OAuth callback. Exchange code for tokens, save account."""
     if error:
         logger.error("TikTok OAuth error: %s — %s", error, error_description)
-        return RedirectResponse(
-            url=f"{settings.frontend_url}/dashboard?error={error}"
-        )
-
+        return RedirectResponse(url=f"{settings.frontend_url}/dashboard?error={error}")
+    if not state:
+        return RedirectResponse(url=f"{settings.frontend_url}/dashboard?error=missing_state")
     try:
-        # 1. Exchange code for tokens
+        user_id = _decrypt_state(state)
+    except HTTPException:
+        return RedirectResponse(url=f"{settings.frontend_url}/login?error=expired_state")
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if user is None:
+        return RedirectResponse(url=f"{settings.frontend_url}/login?error=user_not_found")
+    try:
         token_data = await tiktok_client.exchange_code(code)
-        access_token: str = token_data["access_token"]
-        refresh_token_val: str = token_data.get("refresh_token", "")
-        expires_in: int = token_data.get("expires_in", 86400)
-        open_id: str = token_data.get("open_id", "")
-
+        access_token = token_data["access_token"]
+        refresh_token_val = token_data.get("refresh_token", "")
+        expires_in = token_data.get("expires_in", 86400)
+        open_id = token_data.get("open_id", "")
         token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
-
-        # 2. Query creator info
         creator_info = await tiktok_client.query_creator_info(access_token)
-        creator_username: str = creator_info.get("creator_username", open_id)
-        creator_nickname: str = creator_info.get("creator_nickname", "")
-        avatar_url: str = creator_info.get("creator_avatar_url", "")
-        privacy_level_options: list = creator_info.get("privacy_level_options", [])
-        max_video_duration_sec: int | None = creator_info.get("max_video_post_duration_sec")
-
-        # 3. Get or create single user (single-user mode)
-        result = await db.execute(select(User))
-        user: User | None = result.scalars().first()
-        if user is None:
-            user = User(email=f"{creator_username}@tiktok.local", name=creator_nickname)
-            db.add(user)
-            await db.flush()
-            logger.info("Created new user %s", user.id)
-
-        # 4. Upsert TikTok account (match by tiktok_username)
-        result = await db.execute(
-            select(TikTokAccount).where(
-                TikTokAccount.tiktok_username == creator_username,
-                TikTokAccount.user_id == user.id,
-            )
-        )
-        account: TikTokAccount | None = result.scalars().first()
-
+        creator_username = creator_info.get("creator_username", open_id)
+        creator_nickname = creator_info.get("creator_nickname", "")
+        avatar_url = creator_info.get("creator_avatar_url", "")
+        privacy_level_options = creator_info.get("privacy_level_options", [])
+        max_video_duration_sec = creator_info.get("max_video_post_duration_sec")
+        result = await db.execute(select(TikTokAccount).where(
+            TikTokAccount.tiktok_username == creator_username,
+            TikTokAccount.user_id == user.id))
+        account = result.scalars().first()
         if account is None:
             account = TikTokAccount(
-                user_id=user.id,
-                tiktok_username=creator_username,
-                tiktok_nickname=creator_nickname or None,
-                avatar_url=avatar_url or None,
-                access_token=encrypt_token(access_token),
-                refresh_token=encrypt_token(refresh_token_val),
-                token_expires_at=token_expires_at,
-                privacy_level_options={"options": privacy_level_options},
-                max_video_duration_sec=max_video_duration_sec,
-            )
+                user_id=user.id, tiktok_username=creator_username,
+                tiktok_nickname=creator_nickname or None, avatar_url=avatar_url or None,
+                access_token=encrypt_token(access_token), refresh_token=encrypt_token(refresh_token_val),
+                token_expires_at=token_expires_at, privacy_level_options={"options": privacy_level_options},
+                max_video_duration_sec=max_video_duration_sec)
             db.add(account)
-            logger.info("Created TikTok account for %s", creator_username)
+            logger.info("Created TikTok account for %s (user %s)", creator_username, user.id)
         else:
             account.tiktok_nickname = creator_nickname or None
             account.avatar_url = avatar_url or None
@@ -99,16 +196,9 @@ async def tiktok_callback(
             account.privacy_level_options = {"options": privacy_level_options}
             account.max_video_duration_sec = max_video_duration_sec
             account.updated_at = datetime.now(timezone.utc)
-            logger.info("Updated TikTok account for %s", creator_username)
-
+            logger.info("Updated TikTok account for %s (user %s)", creator_username, user.id)
         await db.commit()
-
-    except Exception as exc:
+    except Exception:
         logger.exception("TikTok callback failed")
-        return RedirectResponse(
-            url=f"{settings.frontend_url}/dashboard?error=callback_failed"
-        )
-
-    return RedirectResponse(
-        url=f"{settings.frontend_url}/dashboard?account_added=true"
-    )
+        return RedirectResponse(url=f"{settings.frontend_url}/dashboard?error=callback_failed")
+    return RedirectResponse(url=f"{settings.frontend_url}/dashboard?account_added=true")

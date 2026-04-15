@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.account import TikTokAccount
+from app.models.user import User
 from app.services.tiktok import tiktok_client, decrypt_token, encrypt_token
+from app.auth import get_current_user
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 logger = logging.getLogger(__name__)
@@ -30,19 +32,29 @@ class AccountOut(BaseModel):
 
 
 @router.get("", response_model=list[AccountOut])
-async def list_accounts(db: AsyncSession = Depends(get_db)) -> list[TikTokAccount]:
-    result = await db.execute(select(TikTokAccount).order_by(TikTokAccount.created_at))
+async def list_accounts(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[TikTokAccount]:
+    result = await db.execute(
+        select(TikTokAccount)
+        .where(TikTokAccount.user_id == current_user.id)
+        .order_by(TikTokAccount.created_at)
+    )
     return result.scalars().all()
 
 
 @router.delete("/{account_id}", status_code=204)
 async def delete_account(
     account_id: UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     account = await db.get(TikTokAccount, account_id)
     if account is None:
         raise HTTPException(status_code=404, detail="Account not found")
+    if account.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     await db.delete(account)
     await db.commit()
 
@@ -50,12 +62,15 @@ async def delete_account(
 @router.post("/{account_id}/refresh", response_model=AccountOut)
 async def refresh_account(
     account_id: UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> TikTokAccount:
     """Refresh TikTok creator info and tokens."""
     account = await db.get(TikTokAccount, account_id)
     if account is None:
         raise HTTPException(status_code=404, detail="Account not found")
+    if account.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
     try:
         # Refresh token

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     scheduler_interval_sec: int = 30
     otel_service_name: str = "naebalus"
     otel_exporter_otlp_endpoint: str = "http://tempo.monitoring.svc:4317"
+    jwt_secret_key: str = "change-me-in-production"
+    jwt_access_token_expire_minutes: int = 15
+    jwt_refresh_token_expire_days: int = 7
 
 
 settings = Settings()

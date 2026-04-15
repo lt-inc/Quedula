@@ -6,6 +6,7 @@ import type { Account, Schedule, Video } from '@/lib/api';
 import { apiGet } from '@/lib/api';
 import Card, { CardHeader } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import AuthGuard from '@/components/auth/AuthGuard';
 import AccountCard from '@/components/accounts/AccountCard';
 import VideoList from '@/components/videos/VideoList';
 import ScheduleList from '@/components/schedule/ScheduleList';
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   }, []);
 
   return (
+    <AuthGuard>
     <div className="max-w-6xl mx-auto px-6 py-10">
       {/* Page header */}
       <div className="flex items-center justify-between gap-4 mb-8">
@@ -165,5 +167,6 @@ export default function DashboardPage() {
         </Card>
       </div>
     </div>
+    </AuthGuard>
   );
 }

@@ -11,6 +11,8 @@ from app.database import get_db
 from app.models.schedule import Schedule
 from app.models.video import Video
 from app.models.account import TikTokAccount
+from app.models.user import User
+from app.auth import get_current_user
 
 router = APIRouter(prefix="/schedules", tags=["schedules"])
 logger = logging.getLogger(__name__)
@@ -84,22 +86,27 @@ class ScheduleStatusOut(BaseModel):
 @router.post("", response_model=ScheduleOut, status_code=201)
 async def create_schedule(
     body: ScheduleCreate,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Schedule:
-    # Validate video exists
+    # Validate video exists and belongs to user
     video = await db.get(Video, body.video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
+    if video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if video.status in ("publishing", "published"):
         raise HTTPException(
             status_code=409,
             detail=f"Video is already in status '{video.status}'",
         )
 
-    # Validate account exists
+    # Validate account exists and belongs to user
     account = await db.get(TikTokAccount, body.account_id)
     if account is None:
         raise HTTPException(status_code=404, detail="TikTok account not found")
+    if account.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
     schedule = Schedule(
         video_id=body.video_id,
@@ -122,8 +129,16 @@ async def create_schedule(
 
 
 @router.get("", response_model=list[ScheduleOut])
-async def list_schedules(db: AsyncSession = Depends(get_db)) -> list[Schedule]:
-    result = await db.execute(select(Schedule).order_by(Schedule.scheduled_at))
+async def list_schedules(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[Schedule]:
+    result = await db.execute(
+        select(Schedule)
+        .join(Video, Schedule.video_id == Video.id)
+        .where(Video.user_id == current_user.id)
+        .order_by(Schedule.scheduled_at)
+    )
     return result.scalars().all()
 
 
@@ -131,11 +146,15 @@ async def list_schedules(db: AsyncSession = Depends(get_db)) -> list[Schedule]:
 async def update_schedule(
     schedule_id: UUID,
     body: SchedulePatch,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Schedule:
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    video = await db.get(Video, schedule.video_id)
+    if video is None or video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if schedule.status not in ("pending",):
         raise HTTPException(
             status_code=409,
@@ -161,11 +180,15 @@ async def update_schedule(
 @router.delete("/{schedule_id}", status_code=204)
 async def cancel_schedule(
     schedule_id: UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    video = await db.get(Video, schedule.video_id)
+    if video is None or video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     if schedule.status in ("publishing", "published"):
         raise HTTPException(
             status_code=409,
@@ -173,8 +196,7 @@ async def cancel_schedule(
         )
 
     # Reset video status to uploaded if this was the only pending schedule
-    video = await db.get(Video, schedule.video_id)
-    if video and video.status == "scheduled":
+    if video.status == "scheduled":
         video.status = "uploaded"
 
     await db.delete(schedule)
@@ -185,9 +207,13 @@ async def cancel_schedule(
 @router.get("/{schedule_id}/status", response_model=ScheduleStatusOut)
 async def get_schedule_status(
     schedule_id: UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Schedule:
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    video = await db.get(Video, schedule.video_id)
+    if video is None or video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
     return schedule

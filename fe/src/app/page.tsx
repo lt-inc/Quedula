@@ -74,12 +74,12 @@ export default function Landing() {
 
           <div className="mt-10 flex items-center justify-center gap-3 flex-wrap">
             <a
-              href="/api/auth/tiktok"
+              href="/register"
               className="inline-flex items-center gap-2 text-sm px-5 py-3 rounded-comfortable
                 bg-action-blue text-white font-semibold hover:bg-[#0a50e0]
                 transition-colors duration-150 border border-[rgba(16,96,255,0.4)]"
             >
-              Connect TikTok Account
+              Get Started Free
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                 <path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
@@ -150,7 +150,7 @@ export default function Landing() {
           Start scheduling TikTok posts in minutes.
         </p>
         <a
-          href="/api/auth/tiktok"
+          href="/register"
           className="inline-flex items-center gap-2 text-sm px-5 py-3 rounded-comfortable
             bg-action-blue text-white font-semibold hover:bg-[#0a50e0]
             transition-colors duration-150 border border-[rgba(16,96,255,0.4)]"

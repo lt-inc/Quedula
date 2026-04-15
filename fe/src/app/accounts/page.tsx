@@ -6,6 +6,7 @@ import { apiGet } from '@/lib/api';
 import AccountCard from '@/components/accounts/AccountCard';
 import ConnectButton from '@/components/accounts/ConnectButton';
 import Spinner from '@/components/ui/Spinner';
+import AuthGuard from '@/components/auth/AuthGuard';
 
 export default function AccountsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -20,6 +21,7 @@ export default function AccountsPage() {
   }, []);
 
   return (
+    <AuthGuard>
     <div className="max-w-4xl mx-auto px-6 py-10">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-8">
@@ -70,5 +72,6 @@ export default function AccountsPage() {
         </div>
       )}
     </div>
+    </AuthGuard>
   );
 }
