@@ -4,6 +4,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 import aiosmtplib
+from email.utils import formatdate, make_msgid
 
 from app.config import settings
 
@@ -16,6 +17,8 @@ async def send_password_reset_email(to_email: str, reset_url: str) -> None:
     msg["From"] = f"Quedula <{settings.smtp_from_email}>"
     msg["To"] = to_email
     msg["Subject"] = "Reset your Quedula password"
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain="legendary-trio.me")
 
     text_body = f"""Hi,
 
