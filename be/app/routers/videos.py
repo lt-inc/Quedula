@@ -4,6 +4,7 @@ import uuid as uuid_lib
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -95,12 +96,12 @@ async def list_videos(
 
 
 @router.get("/{video_id}/preview")
-async def get_video_preview_url(
+async def stream_video_preview(
     video_id: UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> dict:
-    """Return a presigned URL for video preview/playback."""
+):
+    """Stream video content from MinIO for preview playback."""
     video = await db.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
@@ -108,8 +109,18 @@ async def get_video_preview_url(
         raise HTTPException(status_code=403, detail="Forbidden")
 
     loop = asyncio.get_event_loop()
-    url = await loop.run_in_executor(None, storage.get_presigned_url, video.minio_object_key)
-    return {"url": url}
+    response = await loop.run_in_executor(
+        None, storage.get_object_stream, video.minio_object_key
+    )
+
+    return StreamingResponse(
+        response,
+        media_type="video/mp4",
+        headers={
+            "Content-Length": str(video.file_size),
+            "Accept-Ranges": "bytes",
+        },
+    )
 
 
 @router.delete("/{video_id}", status_code=204)

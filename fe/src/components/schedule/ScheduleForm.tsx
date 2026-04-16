@@ -42,8 +42,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [brandOrganic, setBrandOrganic] = useState(false);
   const [brandContent, setBrandContent] = useState(false);
 
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
+  const previewUrl = videoId ? getVideoPreviewUrl(videoId) : null;
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -77,18 +76,6 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoadingData(false));
   }, [preselectedVideoId]);
-
-  useEffect(() => {
-    if (!videoId) {
-      setPreviewUrl(null);
-      return;
-    }
-    setPreviewLoading(true);
-    getVideoPreviewUrl(videoId)
-      .then(url => setPreviewUrl(url))
-      .catch(() => setPreviewUrl(null))
-      .finally(() => setPreviewLoading(false));
-  }, [videoId]);
 
   // When accountId changes, reset privacy if it's no longer in the new account's options
   useEffect(() => {
@@ -149,7 +136,6 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       setCommercialToggle(false);
       setBrandOrganic(false);
       setBrandContent(false);
-      setPreviewUrl(null);
       if (onScheduled) onScheduled();
       setSuccess(true);
       setTimeout(() => setSuccess(false), 10000); // hide after 10s
@@ -209,11 +195,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       {selectedVideo && (
         <div className="rounded-lg bg-[rgba(178,182,189,0.04)] border border-border-subtle p-3 space-y-3">
           {/* Video player */}
-          {previewLoading ? (
-            <div className="flex items-center justify-center py-6">
-              <Spinner size={18} color="#656a76" />
-            </div>
-          ) : previewUrl ? (
+          {previewUrl ? (
             <video
               src={previewUrl}
               controls

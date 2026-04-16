@@ -69,6 +69,13 @@ def get_presigned_url(object_key: str, expires: timedelta = timedelta(hours=1)) 
     return url
 
 
+def get_object_stream(object_key: str):
+    """Get a streaming response object from MinIO."""
+    client = _get_client()
+    response = client.get_object(settings.s3_bucket, object_key)
+    return response
+
+
 def delete_object(object_key: str) -> None:
     """Delete an object from MinIO."""
     client = _get_client()
