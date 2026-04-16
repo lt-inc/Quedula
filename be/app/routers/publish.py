@@ -24,6 +24,8 @@ READ_CHUNK_SIZE = 1024 * 1024  # 1 MB
 
 _rate_limit_lock = asyncio.Lock()
 _last_request_by_username: dict[str, float] = {}
+_rate_limit_cleanup_counter = 0
+_RATE_LIMIT_CLEANUP_EVERY = 50
 
 
 class PublishByUsernameOut(BaseModel):
@@ -43,16 +45,20 @@ def _validate_api_key(
 
 
 async def _enforce_rate_limit(username: str) -> None:
+    global _rate_limit_cleanup_counter
+
     interval_sec = settings.publish_endpoint_rate_limit_sec
     if interval_sec <= 0:
         return
 
     now = time.monotonic()
     async with _rate_limit_lock:
-        stale_cutoff = now - interval_sec
-        stale_keys = [key for key, ts in _last_request_by_username.items() if ts < stale_cutoff]
-        for key in stale_keys:
-            _last_request_by_username.pop(key, None)
+        _rate_limit_cleanup_counter += 1
+        if _rate_limit_cleanup_counter % _RATE_LIMIT_CLEANUP_EVERY == 0:
+            stale_cutoff = now - interval_sec
+            stale_keys = [key for key, ts in _last_request_by_username.items() if ts < stale_cutoff]
+            for key in stale_keys:
+                _last_request_by_username.pop(key, None)
 
         last_request = _last_request_by_username.get(username)
         if last_request is not None and now - last_request < interval_sec:
@@ -120,6 +126,14 @@ async def _read_video_with_limit(video: UploadFile, max_video_bytes: int) -> byt
     return bytes(buffer)
 
 
+def _calculate_chunk_params(total_size: int) -> tuple[int, int]:
+    if total_size <= TIKTOK_MAX_SINGLE_CHUNK:
+        return total_size, 1
+    chunk_size = CHUNK_SIZE
+    total_chunks = (total_size + chunk_size - 1) // chunk_size
+    return chunk_size, total_chunks
+
+
 @router.post("/publish-by-username", response_model=PublishByUsernameOut)
 async def publish_by_username(
     tiktok_username: str = Form(..., max_length=255),
@@ -161,12 +175,7 @@ async def publish_by_username(
             )
 
         total_size = len(video_bytes)
-        if total_size <= TIKTOK_MAX_SINGLE_CHUNK:
-            chunk_size = total_size
-            total_chunks = 1
-        else:
-            chunk_size = CHUNK_SIZE
-            total_chunks = (total_size + chunk_size - 1) // chunk_size
+        chunk_size, total_chunks = _calculate_chunk_params(total_size)
 
         privacy_options = creator_info.get("privacy_level_options", [])
         privacy_level = (
