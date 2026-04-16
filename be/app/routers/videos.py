@@ -94,6 +94,24 @@ async def list_videos(
     return result.scalars().all()
 
 
+@router.get("/{video_id}/preview")
+async def get_video_preview_url(
+    video_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Return a presigned URL for video preview/playback."""
+    video = await db.get(Video, video_id)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    if video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    loop = asyncio.get_event_loop()
+    url = await loop.run_in_executor(None, storage.get_presigned_url, video.minio_object_key)
+    return {"url": url}
+
+
 @router.delete("/{video_id}", status_code=204)
 async def delete_video(
     video_id: UUID,

@@ -1,5 +1,6 @@
 import io
 import logging
+from datetime import timedelta
 
 from minio import Minio
 from minio.error import S3Error
@@ -54,6 +55,18 @@ def download_video(object_key: str) -> bytes:
         if response:
             response.close()
             response.release_conn()
+
+
+def get_presigned_url(object_key: str, expires: timedelta = timedelta(hours=1)) -> str:
+    """Generate a presigned GET URL for an object in MinIO."""
+    client = _get_client()
+    url = client.presigned_get_object(
+        bucket_name=settings.s3_bucket,
+        object_name=object_key,
+        expires=expires,
+    )
+    logger.debug("Generated presigned URL for %s (expires in %s)", object_key, expires)
+    return url
 
 
 def delete_object(object_key: str) -> None:

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { Account, Video } from '@/lib/api';
-import { apiGet, apiPost } from '@/lib/api';
+import { apiGet, apiPost, getVideoPreviewUrl } from '@/lib/api';
 import { toLocalDatetimeInput } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -42,6 +42,9 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [brandOrganic, setBrandOrganic] = useState(false);
   const [brandContent, setBrandContent] = useState(false);
 
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -74,6 +77,18 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoadingData(false));
   }, [preselectedVideoId]);
+
+  useEffect(() => {
+    if (!videoId) {
+      setPreviewUrl(null);
+      return;
+    }
+    setPreviewLoading(true);
+    getVideoPreviewUrl(videoId)
+      .then(url => setPreviewUrl(url))
+      .catch(() => setPreviewUrl(null))
+      .finally(() => setPreviewLoading(false));
+  }, [videoId]);
 
   // When accountId changes, reset privacy if it's no longer in the new account's options
   useEffect(() => {
@@ -134,6 +149,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       setCommercialToggle(false);
       setBrandOrganic(false);
       setBrandContent(false);
+      setPreviewUrl(null);
       if (onScheduled) onScheduled();
       setSuccess(true);
       setTimeout(() => setSuccess(false), 10000); // hide after 10s
@@ -191,28 +207,37 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
       {/* FE-9: video preview */}
       {selectedVideo && (
-        <div className="rounded-lg bg-[rgba(178,182,189,0.04)] border border-border-subtle p-3">
+        <div className="rounded-lg bg-[rgba(178,182,189,0.04)] border border-border-subtle p-3 space-y-3">
+          {/* Video player */}
+          {previewLoading ? (
+            <div className="flex items-center justify-center py-6">
+              <Spinner size={18} color="#656a76" />
+            </div>
+          ) : previewUrl ? (
+            <video
+              src={previewUrl}
+              controls
+              preload="metadata"
+              className="w-full rounded max-h-[300px] bg-black"
+            />
+          ) : (
+            <div className="flex items-center justify-center py-6 text-text-helper text-xs">
+              Preview not available
+            </div>
+          )}
+          {/* Metadata */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded bg-surface-darkest flex items-center justify-center shrink-0">
-              <svg className="w-5 h-5 text-text-helper" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-text-light truncate">{selectedVideo.title}</p>
-              <div className="flex items-center gap-3 mt-0.5">
-                {selectedVideo.duration_sec != null && (
-                  <span className="text-xs text-text-helper">
-                    {Math.floor(selectedVideo.duration_sec / 60)}:{String(selectedVideo.duration_sec % 60).padStart(2, '0')}
-                  </span>
-                )}
-                {selectedVideo.size_bytes != null && (
-                  <span className="text-xs text-text-helper">
-                    {(selectedVideo.size_bytes / (1024 * 1024)).toFixed(1)} MB
-                  </span>
-                )}
-              </div>
-            </div>
+            <p className="text-sm font-medium text-text-light truncate flex-1">{selectedVideo.title}</p>
+            {selectedVideo.duration_sec != null && (
+              <span className="text-xs text-text-helper shrink-0">
+                {Math.floor(selectedVideo.duration_sec / 60)}:{String(selectedVideo.duration_sec % 60).padStart(2, '0')}
+              </span>
+            )}
+            {selectedVideo.size_bytes != null && (
+              <span className="text-xs text-text-helper shrink-0">
+                {(selectedVideo.size_bytes / (1024 * 1024)).toFixed(1)} MB
+              </span>
+            )}
           </div>
         </div>
       )}

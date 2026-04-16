@@ -111,6 +111,15 @@ export async function uploadVideo(
   });
 }
 
+export async function getVideoPreviewUrl(videoId: string): Promise<string> {
+  const res = await fetch(`/api/videos/${videoId}/preview`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error('Failed to get preview URL');
+  const data = await res.json();
+  return data.url;
+}
+
 // ---- Types ----
 
 export interface Account {
