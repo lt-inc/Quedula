@@ -24,6 +24,23 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey]);
 
+  useEffect(() => {
+    // Only poll if there are active schedules
+    const hasActive = schedules.some(s => s.status === 'pending' || s.status === 'publishing');
+    if (!hasActive || loading) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const data = await apiGet<Schedule[]>('/schedules');
+        setSchedules(limit ? data.slice(0, limit) : data);
+      } catch {
+        // silent — don't overwrite existing data on poll failure
+      }
+    }, 15000); // 15 seconds
+
+    return () => clearInterval(interval);
+  }, [schedules, limit, loading]);
+
   async function load() {
     setLoading(true);
     try {
