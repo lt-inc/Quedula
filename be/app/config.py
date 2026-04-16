@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from_email: str = "noreply@legendary-trio.me"
     smtp_use_tls: bool = True
+    publish_api_key: str = ""
+    publish_endpoint_max_video_mb: int = 256
+    publish_endpoint_rate_limit_sec: int = 10
 
 
 settings = Settings()
