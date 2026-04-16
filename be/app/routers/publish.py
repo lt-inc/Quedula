@@ -22,6 +22,8 @@ CHUNK_SIZE = 10 * 1024 * 1024  # 10 MB
 POLL_INTERVAL_SEC = 10
 POLL_MAX_ATTEMPTS = 30  # 5 minutes
 TIKTOK_MAX_SINGLE_CHUNK = 64 * 1024 * 1024  # 64 MB
+TOKEN_REFRESH_BUFFER_SEC = 30
+READ_CHUNK_SIZE = 1024 * 1024  # 1 MB
 
 _rate_limit_lock = asyncio.Lock()
 _last_request_by_username: dict[str, float] = {}
@@ -73,7 +75,7 @@ async def _load_account_with_valid_access_token(
         logger.exception("Failed to decrypt access token for username=%s", tiktok_username)
         raise HTTPException(status_code=502, detail="Invalid account token state") from exc
 
-    if account.token_expires_at <= now + timedelta(seconds=30):
+    if account.token_expires_at <= now + timedelta(seconds=TOKEN_REFRESH_BUFFER_SEC):
         try:
             refresh_token = decrypt_token(account.refresh_token)
             token_data = await tiktok_client.refresh_token(refresh_token)
@@ -96,6 +98,23 @@ async def _load_account_with_valid_access_token(
             raise HTTPException(status_code=502, detail="Failed to refresh account token") from exc
 
     return account, access_token
+
+
+async def _read_video_with_limit(video: UploadFile, max_video_bytes: int) -> bytes:
+    buffer = bytearray()
+    total = 0
+    while True:
+        chunk = await video.read(READ_CHUNK_SIZE)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_video_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Video file is too large. Max size: {settings.publish_endpoint_max_video_mb} MB",
+            )
+        buffer.extend(chunk)
+    return bytes(buffer)
 
 
 @router.post("/publish-by-username", response_model=PublishByUsernameOut)
@@ -121,16 +140,10 @@ async def publish_by_username(
             detail=f"Unsupported content type: {video.content_type}. Allowed: {ALLOWED_CONTENT_TYPES}",
         )
 
-    video_bytes = await video.read()
+    max_video_bytes = settings.publish_endpoint_max_video_mb * 1024 * 1024
+    video_bytes = await _read_video_with_limit(video, max_video_bytes)
     if not video_bytes:
         raise HTTPException(status_code=400, detail="Empty video file")
-
-    max_video_bytes = settings.publish_endpoint_max_video_mb * 1024 * 1024
-    if len(video_bytes) > max_video_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Video file is too large. Max size: {settings.publish_endpoint_max_video_mb} MB",
-        )
 
     try:
         account, access_token = await _load_account_with_valid_access_token(db, username)
@@ -177,8 +190,7 @@ async def publish_by_username(
 
         await tiktok_client.upload_video(upload_url, video_bytes, chunk_size=chunk_size)
 
-        for _attempt in range(1, POLL_MAX_ATTEMPTS + 1):
-            await asyncio.sleep(POLL_INTERVAL_SEC)
+        for attempt in range(1, POLL_MAX_ATTEMPTS + 1):
             status_data = await tiktok_client.check_publish_status(access_token, publish_id)
             status = status_data.get("status", "")
 
@@ -197,12 +209,14 @@ async def publish_by_username(
                     status="failed",
                     error=f"TikTok publish failed: {reason}",
                 )
+            if attempt < POLL_MAX_ATTEMPTS:
+                await asyncio.sleep(POLL_INTERVAL_SEC)
 
         return PublishByUsernameOut(
             tiktok_username=account.tiktok_username,
             publish_id=publish_id,
             status="failed",
-            error="Publish timed out after 5 minutes",
+            error=f"Publish timed out after {POLL_INTERVAL_SEC * POLL_MAX_ATTEMPTS} seconds",
         )
 
     except HTTPException:
