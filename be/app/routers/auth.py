@@ -391,7 +391,10 @@ async def tiktok_callback(
                 tiktok_nickname=creator_nickname or None, avatar_url=avatar_url or None,
                 access_token=encrypt_token(access_token), refresh_token=encrypt_token(refresh_token_val),
                 token_expires_at=token_expires_at, privacy_level_options={"options": privacy_level_options},
-                max_video_duration_sec=max_video_duration_sec)
+                max_video_duration_sec=max_video_duration_sec,
+                comment_disabled=creator_info.get("comment_disabled", False),
+                duet_disabled=creator_info.get("duet_disabled", False),
+                stitch_disabled=creator_info.get("stitch_disabled", False))
             db.add(account)
             logger.info("Created TikTok account for %s (user %s)", creator_username, user.id)
         else:
@@ -402,6 +405,9 @@ async def tiktok_callback(
             account.token_expires_at = token_expires_at
             account.privacy_level_options = {"options": privacy_level_options}
             account.max_video_duration_sec = max_video_duration_sec
+            account.comment_disabled = creator_info.get("comment_disabled", False)
+            account.duet_disabled = creator_info.get("duet_disabled", False)
+            account.stitch_disabled = creator_info.get("stitch_disabled", False)
             account.updated_at = datetime.now(timezone.utc)
             logger.info("Updated TikTok account for %s (user %s)", creator_username, user.id)
         await db.commit()

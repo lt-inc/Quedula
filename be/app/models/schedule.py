@@ -38,6 +38,8 @@ class Schedule(Base):
     disable_comments: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     disable_duet: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     disable_stitch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    brand_content_toggle: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    brand_organic_toggle: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # pending | publishing | published | failed
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     tiktok_publish_id: Mapped[str | None] = mapped_column(String(512), nullable=True)

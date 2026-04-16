@@ -8,11 +8,10 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
 
-type Privacy = 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'SELF_ONLY';
-
-const PRIVACY_LABELS: Record<Privacy, string> = {
+const PRIVACY_LABELS: Record<string, string> = {
   PUBLIC_TO_EVERYONE: 'Public',
   MUTUAL_FOLLOW_FRIENDS: 'Mutual followers',
+  FOLLOWER_OF_CREATOR: 'Followers',
   SELF_ONLY: 'Private (only me)',
 };
 
@@ -31,13 +30,28 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [accountId, setAccountId] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
   const [minAt, setMinAt] = useState('');
-  const [privacy, setPrivacy] = useState<Privacy>('PUBLIC_TO_EVERYONE');
-  const [disableComment, setDisableComment] = useState(false);
-  const [disableDuet, setDisableDuet] = useState(false);
-  const [disableStitch, setDisableStitch] = useState(false);
+  const [privacy, setPrivacy] = useState('');
+
+  // Interaction settings — track "allow" (true = allow, false = disallow)
+  const [allowComment, setAllowComment] = useState(false);
+  const [allowDuet, setAllowDuet] = useState(false);
+  const [allowStitch, setAllowStitch] = useState(false);
+
+  // Commercial content disclosure
+  const [commercialToggle, setCommercialToggle] = useState(false);
+  const [brandOrganic, setBrandOrganic] = useState(false);
+  const [brandContent, setBrandContent] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Derive selected account from accountId
+  const selectedAccount = accounts.find((a) => a.id === accountId) || null;
+
+  // Per-account forced restrictions
+  const commentForced = selectedAccount?.comment_disabled ?? false;
+  const duetForced = selectedAccount?.duet_disabled ?? false;
+  const stitchForced = selectedAccount?.stitch_disabled ?? false;
 
   useEffect(() => {
     const nowStr = toLocalDatetimeInput();
@@ -57,10 +71,31 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       .finally(() => setLoadingData(false));
   }, [preselectedVideoId]);
 
+  // When accountId changes, reset privacy if it's no longer in the new account's options
+  useEffect(() => {
+    if (!selectedAccount) return;
+    const options = selectedAccount.privacy_level_options?.options ?? [];
+    if (privacy && !options.includes(privacy)) {
+      setPrivacy('');
+    }
+  }, [accountId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // When brandContent is enabled and current privacy is SELF_ONLY, clear privacy
+  useEffect(() => {
+    if (brandContent && privacy === 'SELF_ONLY') {
+      setPrivacy('');
+    }
+  }, [brandContent, privacy]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!videoId) { setError('Select a video.'); return; }
     if (!accountId) { setError('Select an account.'); return; }
+    if (!privacy) { setError('Select a privacy level.'); return; }
+    if (commercialToggle && !brandOrganic && !brandContent) {
+      setError('Select at least one commercial content option.');
+      return;
+    }
 
     setError('');
     setSubmitting(true);
@@ -71,11 +106,20 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         account_id: accountId,
         scheduled_at: new Date(scheduledAt).toISOString(),
         privacy_level: privacy,
-        disable_comment: disableComment,
-        disable_duet: disableDuet,
-        disable_stitch: disableStitch,
+        disable_comments: commentForced ? true : !allowComment,
+        disable_duet: duetForced ? true : !allowDuet,
+        disable_stitch: stitchForced ? true : !allowStitch,
+        brand_content_toggle: brandContent,
+        brand_organic_toggle: brandOrganic,
       });
       setScheduledAt(toLocalDatetimeInput());
+      setPrivacy('');
+      setAllowComment(false);
+      setAllowDuet(false);
+      setAllowStitch(false);
+      setCommercialToggle(false);
+      setBrandOrganic(false);
+      setBrandContent(false);
       if (onScheduled) onScheduled();
     } catch (e) {
       setError((e as Error).message);
@@ -155,34 +199,45 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         required
       />
 
-      {/* Privacy */}
+      {/* Privacy — dynamic options from selected account */}
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-medium text-text-secondary tracking-wide">Privacy</label>
+        <label className="text-xs font-medium text-text-secondary tracking-wide">
+          Privacy <span className="text-[#f05252]">*</span>
+        </label>
         <select
           value={privacy}
-          onChange={(e) => setPrivacy(e.target.value as Privacy)}
+          onChange={(e) => setPrivacy(e.target.value)}
+          required
           className={selectBase}
         >
-          {(Object.keys(PRIVACY_LABELS) as Privacy[]).map((k) => (
-            <option key={k} value={k}>{PRIVACY_LABELS[k]}</option>
+          <option value="">-- Select privacy --</option>
+          {(selectedAccount?.privacy_level_options?.options || []).map((opt) => (
+            <option key={opt} value={opt} disabled={opt === 'SELF_ONLY' && brandContent}>
+              {PRIVACY_LABELS[opt] || opt}
+              {opt === 'SELF_ONLY' && brandContent ? ' (unavailable for branded content)' : ''}
+            </option>
           ))}
         </select>
       </div>
 
-      {/* Checkboxes */}
+      {/* Interaction settings */}
       <div className="space-y-2.5">
         <p className="text-xs font-medium text-text-secondary tracking-wide">Interaction Settings</p>
         {([
-          ['disableComment', disableComment, setDisableComment, 'Disable Comments'],
-          ['disableDuet', disableDuet, setDisableDuet, 'Disable Duet'],
-          ['disableStitch', disableStitch, setDisableStitch, 'Disable Stitch'],
-        ] as const).map(([key, checked, setter, label]) => (
-          <label key={key} className="flex items-center gap-2.5 cursor-pointer group">
+          ['allowComment', allowComment, setAllowComment, 'Allow Comments', commentForced],
+          ['allowDuet', allowDuet, setAllowDuet, 'Allow Duet', duetForced],
+          ['allowStitch', allowStitch, setAllowStitch, 'Allow Stitch', stitchForced],
+        ] as const).map(([key, checked, setter, label, forced]) => (
+          <label
+            key={key}
+            className={`flex items-center gap-2.5 cursor-pointer group ${forced ? 'opacity-50 cursor-not-allowed' : ''}`}
+          >
             <div className="relative w-4 h-4 shrink-0">
               <input
                 type="checkbox"
-                checked={checked}
-                onChange={(e) => setter(e.target.checked)}
+                checked={forced ? false : checked}
+                onChange={(e) => !forced && setter(e.target.checked)}
+                disabled={forced}
                 className="peer sr-only"
               />
               <div className="w-4 h-4 rounded-subtle border border-[rgb(97,104,117)] bg-surface-darkest peer-checked:bg-action-blue peer-checked:border-action-blue transition-colors" />
@@ -193,9 +248,102 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
                 <path d="M2 5l2.5 2.5L8 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             </div>
-            <span className="text-sm text-text-secondary group-hover:text-text-light transition-colors">{label}</span>
+            <span className="text-sm text-text-secondary group-hover:text-text-light transition-colors">
+              {label}{forced ? ' (disabled by creator)' : ''}
+            </span>
           </label>
         ))}
+      </div>
+
+      {/* Commercial content disclosure */}
+      <div className="space-y-3">
+        <label className="flex items-center gap-2.5 cursor-pointer group">
+          <div className="relative w-4 h-4 shrink-0">
+            <input
+              type="checkbox"
+              checked={commercialToggle}
+              onChange={(e) => {
+                setCommercialToggle(e.target.checked);
+                if (!e.target.checked) {
+                  setBrandOrganic(false);
+                  setBrandContent(false);
+                }
+              }}
+              className="peer sr-only"
+            />
+            <div className="w-4 h-4 rounded-subtle border border-[rgb(97,104,117)] bg-surface-darkest peer-checked:bg-action-blue peer-checked:border-action-blue transition-colors" />
+            <svg
+              className="absolute inset-0 m-auto w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"
+              viewBox="0 0 10 10" fill="none"
+            >
+              <path d="M2 5l2.5 2.5L8 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </div>
+          <span className="text-sm text-text-secondary group-hover:text-text-light transition-colors">
+            Content promotes a brand or business
+          </span>
+        </label>
+
+        {commercialToggle && (
+          <div className="ml-6 space-y-2.5">
+            {/* Your Brand */}
+            <label className="flex items-center gap-2.5 cursor-pointer group">
+              <div className="relative w-4 h-4 shrink-0">
+                <input
+                  type="checkbox"
+                  checked={brandOrganic}
+                  onChange={(e) => setBrandOrganic(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <div className="w-4 h-4 rounded-subtle border border-[rgb(97,104,117)] bg-surface-darkest peer-checked:bg-action-blue peer-checked:border-action-blue transition-colors" />
+                <svg
+                  className="absolute inset-0 m-auto w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"
+                  viewBox="0 0 10 10" fill="none"
+                >
+                  <path d="M2 5l2.5 2.5L8 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <span className="text-sm text-text-secondary group-hover:text-text-light transition-colors">
+                Your Brand
+              </span>
+            </label>
+
+            {/* Branded Content */}
+            <label className="flex items-center gap-2.5 cursor-pointer group">
+              <div className="relative w-4 h-4 shrink-0">
+                <input
+                  type="checkbox"
+                  checked={brandContent}
+                  onChange={(e) => setBrandContent(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <div className="w-4 h-4 rounded-subtle border border-[rgb(97,104,117)] bg-surface-darkest peer-checked:bg-action-blue peer-checked:border-action-blue transition-colors" />
+                <svg
+                  className="absolute inset-0 m-auto w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"
+                  viewBox="0 0 10 10" fill="none"
+                >
+                  <path d="M2 5l2.5 2.5L8 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <span className="text-sm text-text-secondary group-hover:text-text-light transition-colors">
+                Branded Content
+              </span>
+            </label>
+
+            {/* Contextual labels */}
+            {brandOrganic && !brandContent && (
+              <p className="text-xs text-[#f59e0b]">Your video will be labeled as &apos;Promotional content&apos;</p>
+            )}
+            {brandContent && (
+              <p className="text-xs text-[#f59e0b]">Your video will be labeled as &apos;Paid partnership&apos;</p>
+            )}
+
+            {/* Warning if neither selected */}
+            {!brandOrganic && !brandContent && (
+              <p className="text-xs text-[#f87171]">Select at least one option to proceed with publishing.</p>
+            )}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -203,6 +351,33 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
           {error}
         </p>
       )}
+
+      {/* TikTok compliance declaration */}
+      <p className="text-xs text-text-helper leading-relaxed">
+        By posting, you agree to TikTok&apos;s{' '}
+        {commercialToggle && brandContent ? (
+          <>
+            <a
+              href="https://www.tiktok.com/legal/page/global/bc-policy/en"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-link-blue hover:underline"
+            >
+              Branded Content Policy
+            </a>
+            {' '}and{' '}
+          </>
+        ) : null}
+        <a
+          href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-link-blue hover:underline"
+        >
+          Music Usage Confirmation
+        </a>
+        .
+      </p>
 
       <Button type="submit" loading={submitting}>
         Schedule Post

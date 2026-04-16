@@ -124,6 +124,8 @@ class TikTokClient:
         disable_comment: bool = False,
         disable_duet: bool = False,
         disable_stitch: bool = False,
+        brand_content_toggle: bool = False,
+        brand_organic_toggle: bool = False,
     ) -> dict:
         """Initialize a video upload and get the upload URL + publish_id."""
         payload = {
@@ -133,6 +135,8 @@ class TikTokClient:
                 "disable_comment": disable_comment,
                 "disable_duet": disable_duet,
                 "disable_stitch": disable_stitch,
+                "brand_content_toggle": brand_content_toggle,
+                "brand_organic_toggle": brand_organic_toggle,
             },
             "source_info": {
                 "source": "FILE_UPLOAD",

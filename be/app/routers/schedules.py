@@ -3,7 +3,7 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,8 @@ class ScheduleCreate(BaseModel):
     disable_comments: bool = False
     disable_duet: bool = False
     disable_stitch: bool = False
+    brand_content_toggle: bool = False
+    brand_organic_toggle: bool = False
 
     @field_validator("privacy_level")
     @classmethod
@@ -41,6 +43,12 @@ class ScheduleCreate(BaseModel):
             raise ValueError(f"Invalid privacy_level: {v}")
         return v
 
+    @model_validator(mode="after")
+    def validate_branded_content_privacy(self):
+        if self.brand_content_toggle and self.privacy_level == "SELF_ONLY":
+            raise ValueError("Branded content cannot be set to private (SELF_ONLY)")
+        return self
+
 
 class SchedulePatch(BaseModel):
     scheduled_at: datetime | None = None
@@ -48,6 +56,8 @@ class SchedulePatch(BaseModel):
     disable_comments: bool | None = None
     disable_duet: bool | None = None
     disable_stitch: bool | None = None
+    brand_content_toggle: bool | None = None
+    brand_organic_toggle: bool | None = None
 
     @field_validator("privacy_level")
     @classmethod
@@ -66,6 +76,8 @@ class ScheduleOut(BaseModel):
     disable_comments: bool
     disable_duet: bool
     disable_stitch: bool
+    brand_content_toggle: bool
+    brand_organic_toggle: bool
     status: str
     tiktok_publish_id: str | None
     error_message: str | None
@@ -117,6 +129,8 @@ async def create_schedule(
         disable_comments=body.disable_comments,
         disable_duet=body.disable_duet,
         disable_stitch=body.disable_stitch,
+        brand_content_toggle=body.brand_content_toggle,
+        brand_organic_toggle=body.brand_organic_toggle,
     )
     db.add(schedule)
 
@@ -173,6 +187,26 @@ async def update_schedule(
         schedule.disable_duet = body.disable_duet
     if body.disable_stitch is not None:
         schedule.disable_stitch = body.disable_stitch
+    if body.brand_content_toggle is not None:
+        schedule.brand_content_toggle = body.brand_content_toggle
+    if body.brand_organic_toggle is not None:
+        schedule.brand_organic_toggle = body.brand_organic_toggle
+
+    effective_brand_content = (
+        body.brand_content_toggle
+        if body.brand_content_toggle is not None
+        else schedule.brand_content_toggle
+    )
+    effective_privacy = (
+        body.privacy_level
+        if body.privacy_level is not None
+        else schedule.privacy_level
+    )
+    if effective_brand_content and effective_privacy == "SELF_ONLY":
+        raise HTTPException(
+            status_code=422,
+            detail="Branded content cannot be set to private (SELF_ONLY)",
+        )
 
     await db.commit()
     await db.refresh(schedule)

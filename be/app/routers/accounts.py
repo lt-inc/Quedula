@@ -25,6 +25,9 @@ class AccountOut(BaseModel):
     token_expires_at: datetime
     privacy_level_options: dict
     max_video_duration_sec: int | None
+    comment_disabled: bool
+    duet_disabled: bool
+    stitch_disabled: bool
     created_at: datetime
     updated_at: datetime
 
@@ -92,6 +95,9 @@ async def refresh_account(
             "options": creator_info.get("privacy_level_options", [])
         }
         account.max_video_duration_sec = creator_info.get("max_video_post_duration_sec")
+        account.comment_disabled = creator_info.get("comment_disabled", False)
+        account.duet_disabled = creator_info.get("duet_disabled", False)
+        account.stitch_disabled = creator_info.get("stitch_disabled", False)
         account.updated_at = datetime.now(timezone.utc)
 
         await db.commit()

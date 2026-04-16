@@ -76,6 +76,8 @@ async def publish_schedule(schedule_id, db_factory) -> None:
                 disable_comment=schedule.disable_comments,
                 disable_duet=schedule.disable_duet,
                 disable_stitch=schedule.disable_stitch,
+                brand_content_toggle=schedule.brand_content_toggle,
+                brand_organic_toggle=schedule.brand_organic_toggle,
             )
 
             publish_id: str = init_data["publish_id"]

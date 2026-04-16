@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import String, DateTime, ForeignKey, Integer, text
+from sqlalchemy import Boolean, String, DateTime, ForeignKey, Integer, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +31,9 @@ class TikTokAccount(Base):
     )
     privacy_level_options: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     max_video_duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    comment_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    duet_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    stitch_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=text("now()"),

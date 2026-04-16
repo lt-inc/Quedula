@@ -116,8 +116,13 @@ export async function uploadVideo(
 export interface Account {
   id: string;
   tiktok_username: string;
-  tiktok_nickname: string;
-  avatar_url: string;
+  tiktok_nickname: string | null;
+  avatar_url: string | null;
+  privacy_level_options: { options: string[] };
+  max_video_duration_sec: number | null;
+  comment_disabled: boolean;
+  duet_disabled: boolean;
+  stitch_disabled: boolean;
   created_at: string;
 }
 
@@ -141,8 +146,10 @@ export interface Schedule {
   scheduled_at: string;
   status: 'pending' | 'publishing' | 'published' | 'failed';
   privacy_level: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'SELF_ONLY';
-  disable_comment: boolean;
+  disable_comments: boolean;
   disable_duet: boolean;
   disable_stitch: boolean;
+  brand_content_toggle: boolean;
+  brand_organic_toggle: boolean;
   error_message?: string;
 }
