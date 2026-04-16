@@ -30,6 +30,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [videoId, setVideoId] = useState(preselectedVideoId ?? '');
   const [accountId, setAccountId] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
+  const [minAt, setMinAt] = useState('');
   const [privacy, setPrivacy] = useState<Privacy>('PUBLIC_TO_EVERYONE');
   const [disableComment, setDisableComment] = useState(false);
   const [disableDuet, setDisableDuet] = useState(false);
@@ -39,7 +40,9 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setScheduledAt(toLocalDatetimeInput());
+    const nowStr = toLocalDatetimeInput();
+    setScheduledAt(nowStr);
+    setMinAt(nowStr);
   }, []);
 
   useEffect(() => {
@@ -148,7 +151,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         label="Scheduled Time"
         value={scheduledAt}
         onChange={(e) => setScheduledAt(e.target.value)}
-        min={toLocalDatetimeInput()}
+        min={minAt}
         required
       />
 

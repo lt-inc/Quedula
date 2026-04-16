@@ -39,9 +39,6 @@ export function cn(...classes: (string | undefined | null | false)[]): string {
 
 export function toLocalDatetimeInput(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
-  if (!iso) {
-    d.setMinutes(d.getMinutes() + 30);
-  }
   // datetime-local expects "YYYY-MM-DDTHH:MM" in local time
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
