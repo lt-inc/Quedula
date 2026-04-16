@@ -28,6 +28,7 @@ class AccountOut(BaseModel):
     comment_disabled: bool
     duet_disabled: bool
     stitch_disabled: bool
+    can_post: bool
     created_at: datetime
     updated_at: datetime
 
@@ -98,6 +99,7 @@ async def refresh_account(
         account.comment_disabled = creator_info.get("comment_disabled", False)
         account.duet_disabled = creator_info.get("duet_disabled", False)
         account.stitch_disabled = creator_info.get("stitch_disabled", False)
+        account.can_post = not creator_info.get("is_posting_limited", False)
         account.updated_at = datetime.now(timezone.utc)
 
         await db.commit()

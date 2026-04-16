@@ -64,7 +64,13 @@ async def publish_schedule(schedule_id, db_factory) -> None:
                 chunk_size = CHUNK_SIZE
                 total_chunks = (total_size + chunk_size - 1) // chunk_size
 
-            # 4. Init publish
+            # 4. Check if creator can post (rate-limit guard)
+            creator_info = await tiktok_client.query_creator_info(access_token)
+            if creator_info.get("is_posting_limited", False):
+                await _fail(db, schedule, video, "Creator cannot post at this moment — rate limited by TikTok")
+                return
+
+            # 5. Init publish
             logger.info("Initializing TikTok publish for schedule %s", schedule.id)
             init_data = await tiktok_client.init_publish(
                 access_token=access_token,
@@ -87,14 +93,14 @@ async def publish_schedule(schedule_id, db_factory) -> None:
             schedule.tiktok_publish_id = publish_id
             await db.commit()
 
-            # 5. Upload video
+            # 6. Upload video
             logger.info(
                 "Uploading video to TikTok (publish_id=%s, size=%d, chunks=%d)",
                 publish_id, total_size, total_chunks,
             )
             await tiktok_client.upload_video(upload_url, video_bytes, chunk_size=chunk_size)
 
-            # 6. Poll status
+            # 7. Poll status
             logger.info("Polling TikTok publish status for publish_id=%s", publish_id)
             for attempt in range(1, POLL_MAX_ATTEMPTS + 1):
                 await asyncio.sleep(POLL_INTERVAL_SEC)

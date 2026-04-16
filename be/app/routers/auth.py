@@ -394,7 +394,8 @@ async def tiktok_callback(
                 max_video_duration_sec=max_video_duration_sec,
                 comment_disabled=creator_info.get("comment_disabled", False),
                 duet_disabled=creator_info.get("duet_disabled", False),
-                stitch_disabled=creator_info.get("stitch_disabled", False))
+                stitch_disabled=creator_info.get("stitch_disabled", False),
+                can_post=True)
             db.add(account)
             logger.info("Created TikTok account for %s (user %s)", creator_username, user.id)
         else:
@@ -408,6 +409,7 @@ async def tiktok_callback(
             account.comment_disabled = creator_info.get("comment_disabled", False)
             account.duet_disabled = creator_info.get("duet_disabled", False)
             account.stitch_disabled = creator_info.get("stitch_disabled", False)
+            account.can_post = True
             account.updated_at = datetime.now(timezone.utc)
             logger.info("Updated TikTok account for %s (user %s)", creator_username, user.id)
         await db.commit()

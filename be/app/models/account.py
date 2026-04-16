@@ -34,6 +34,7 @@ class TikTokAccount(Base):
     comment_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     duet_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     stitch_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    can_post: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=text("now()"),
