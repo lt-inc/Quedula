@@ -44,9 +44,13 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
 
   // Derive selected account from accountId
   const selectedAccount = accounts.find((a) => a.id === accountId) || null;
+
+  // Derive selected video from videoId
+  const selectedVideo = videos.find((v) => v.id === videoId) || null;
 
   // Per-account forced restrictions
   const commentForced = selectedAccount?.comment_disabled ?? false;
@@ -91,12 +95,22 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
     e.preventDefault();
     if (!videoId) { setError('Select a video.'); return; }
     if (!accountId) { setError('Select an account.'); return; }
+    if (selectedAccount && !selectedAccount.can_post) {
+      setError('This account is currently rate-limited. Refresh the account or try later.');
+      return;
+    }
+    if (selectedVideo?.duration_sec && selectedAccount?.max_video_duration_sec &&
+        selectedVideo.duration_sec > selectedAccount.max_video_duration_sec) {
+      setError(`Video duration exceeds the maximum allowed (${selectedAccount.max_video_duration_sec}s) for this account.`);
+      return;
+    }
     if (!privacy) { setError('Select a privacy level.'); return; }
     if (commercialToggle && !brandOrganic && !brandContent) {
       setError('Select at least one commercial content option.');
       return;
     }
 
+    setSuccess(false);
     setError('');
     setSubmitting(true);
 
@@ -121,6 +135,8 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       setBrandOrganic(false);
       setBrandContent(false);
       if (onScheduled) onScheduled();
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 10000); // hide after 10s
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -165,6 +181,42 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         )}
       </div>
 
+      {/* FE-8: duration warning */}
+      {selectedVideo && selectedAccount && selectedVideo.duration_sec != null && selectedAccount.max_video_duration_sec != null &&
+       selectedVideo.duration_sec > selectedAccount.max_video_duration_sec && (
+        <p className="text-xs text-[#f87171] bg-[rgba(240,82,82,0.08)] border border-[rgba(240,82,82,0.2)] rounded-standard px-3 py-2">
+          Video duration ({Math.floor(selectedVideo.duration_sec / 60)}:{String(selectedVideo.duration_sec % 60).padStart(2, '0')}) exceeds the maximum allowed ({Math.floor(selectedAccount.max_video_duration_sec / 60)}:{String(selectedAccount.max_video_duration_sec % 60).padStart(2, '0')}) for this account.
+        </p>
+      )}
+
+      {/* FE-9: video preview */}
+      {selectedVideo && (
+        <div className="rounded-lg bg-[rgba(178,182,189,0.04)] border border-border-subtle p-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded bg-surface-darkest flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5 text-text-helper" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-text-light truncate">{selectedVideo.title}</p>
+              <div className="flex items-center gap-3 mt-0.5">
+                {selectedVideo.duration_sec != null && (
+                  <span className="text-xs text-text-helper">
+                    {Math.floor(selectedVideo.duration_sec / 60)}:{String(selectedVideo.duration_sec % 60).padStart(2, '0')}
+                  </span>
+                )}
+                {selectedVideo.size_bytes != null && (
+                  <span className="text-xs text-text-helper">
+                    {(selectedVideo.size_bytes / (1024 * 1024)).toFixed(1)} MB
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Account select */}
       <div className="flex flex-col gap-1.5">
         <label className="text-xs font-medium text-text-secondary tracking-wide">
@@ -183,11 +235,20 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
           >
             <option value="">-- Select account --</option>
             {accounts.map((a) => (
-              <option key={a.id} value={a.id}>@{a.tiktok_username}</option>
+              <option key={a.id} value={a.id}>
+                @{a.tiktok_username}{a.tiktok_nickname ? ` — ${a.tiktok_nickname}` : ''}
+              </option>
             ))}
           </select>
         )}
       </div>
+
+      {/* FE-7: can_post warning */}
+      {selectedAccount && !selectedAccount.can_post && (
+        <p className="text-xs text-[#f87171] bg-[rgba(240,82,82,0.08)] border border-[rgba(240,82,82,0.2)] rounded-standard px-3 py-2">
+          This account is currently rate-limited by TikTok. Please try again later or refresh the account.
+        </p>
+      )}
 
       {/* Scheduled at */}
       <Input
@@ -345,6 +406,15 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
           </div>
         )}
       </div>
+
+      {success && (
+        <div className="text-sm text-[#22c55e] bg-[rgba(34,197,94,0.08)] border border-[rgba(34,197,94,0.2)] rounded-standard px-3 py-2 space-y-1">
+          <p className="font-medium">Post scheduled successfully!</p>
+          <p className="text-xs text-text-helper">
+            After publishing, it may take a few minutes for the content to process and be visible on your TikTok profile.
+          </p>
+        </div>
+      )}
 
       {error && (
         <p className="text-sm text-[#f87171] bg-[rgba(240,82,82,0.08)] border border-[rgba(240,82,82,0.2)] rounded-standard px-3 py-2">

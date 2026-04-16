@@ -120,6 +120,7 @@ export interface Account {
   avatar_url: string | null;
   privacy_level_options: { options: string[] };
   max_video_duration_sec: number | null;
+  can_post: boolean;
   comment_disabled: boolean;
   duet_disabled: boolean;
   stitch_disabled: boolean;
