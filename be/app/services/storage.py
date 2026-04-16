@@ -76,6 +76,18 @@ def get_object_stream(object_key: str):
     return response
 
 
+def get_object_range(object_key: str, offset: int, length: int):
+    """Get a range of bytes from a MinIO object."""
+    client = _get_client()
+    response = client.get_object(
+        settings.s3_bucket,
+        object_key,
+        offset=offset,
+        length=length,
+    )
+    return response
+
+
 def delete_object(object_key: str) -> None:
     """Delete an object from MinIO."""
     client = _get_client()

@@ -3,8 +3,8 @@ import logging
 import uuid as uuid_lib
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
+from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,29 +98,59 @@ async def list_videos(
 @router.get("/{video_id}/preview")
 async def stream_video_preview(
     video_id: UUID,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Stream video content from MinIO for preview playback."""
+    """Stream video content from MinIO with Range request support."""
     video = await db.get(Video, video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
     if video.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    loop = asyncio.get_event_loop()
-    response = await loop.run_in_executor(
-        None, storage.get_object_stream, video.minio_object_key
-    )
+    file_size = video.file_size
+    range_header = request.headers.get("range")
 
-    return StreamingResponse(
-        response,
-        media_type="video/mp4",
-        headers={
-            "Content-Length": str(video.file_size),
-            "Accept-Ranges": "bytes",
-        },
-    )
+    if range_header:
+        # Parse "bytes=start-end"
+        range_spec = range_header.replace("bytes=", "")
+        parts = range_spec.split("-")
+        start = int(parts[0]) if parts[0] else 0
+        end = int(parts[1]) if parts[1] else file_size - 1
+        end = min(end, file_size - 1)
+        content_length = end - start + 1
+
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(
+            None, storage.get_object_range, video.minio_object_key, start, content_length
+        )
+
+        return StreamingResponse(
+            response,
+            status_code=206,
+            media_type="video/mp4",
+            headers={
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Content-Length": str(content_length),
+                "Accept-Ranges": "bytes",
+            },
+        )
+    else:
+        # No range — stream entire file
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(
+            None, storage.get_object_stream, video.minio_object_key
+        )
+
+        return StreamingResponse(
+            response,
+            media_type="video/mp4",
+            headers={
+                "Content-Length": str(file_size),
+                "Accept-Ranges": "bytes",
+            },
+        )
 
 
 @router.delete("/{video_id}", status_code=204)
