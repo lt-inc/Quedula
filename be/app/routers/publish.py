@@ -48,6 +48,7 @@ async def _enforce_rate_limit(username: str) -> None:
     global _rate_limit_cleanup_counter
 
     interval_sec = settings.publish_endpoint_rate_limit_sec
+    # Non-positive value disables endpoint-level rate limiting.
     if interval_sec <= 0:
         return
 
@@ -83,7 +84,7 @@ async def _load_account_with_valid_access_token(
         logger.exception("Failed to decrypt access token for username=%s", tiktok_username)
         raise HTTPException(status_code=502, detail="Invalid account token state") from exc
 
-    refresh_buffer_sec = max(0, settings.publish_token_refresh_buffer_sec)
+    refresh_buffer_sec = settings.publish_token_refresh_buffer_sec
     if account.token_expires_at <= now + timedelta(seconds=refresh_buffer_sec):
         try:
             refresh_token = decrypt_token(account.refresh_token)
@@ -178,11 +179,14 @@ async def publish_by_username(
         chunk_size, total_chunks = _calculate_chunk_params(total_size)
 
         privacy_options = creator_info.get("privacy_level_options", [])
-        privacy_level = (
-            "SELF_ONLY"
-            if "SELF_ONLY" in privacy_options
-            else (privacy_options[0] if privacy_options else "SELF_ONLY")
-        )
+        if "SELF_ONLY" in privacy_options:
+            privacy_level = "SELF_ONLY"
+        elif privacy_options:
+            privacy_level = privacy_options[0]
+            logger.info("SELF_ONLY not available for username=%s, using privacy=%s", username, privacy_level)
+        else:
+            privacy_level = "SELF_ONLY"
+            logger.warning("No privacy options returned for username=%s, using SELF_ONLY fallback", username)
 
         init_data = await tiktok_client.init_publish(
             access_token=access_token,
@@ -202,8 +206,8 @@ async def publish_by_username(
 
         await tiktok_client.upload_video(upload_url, video_bytes, chunk_size=chunk_size)
 
-        poll_interval_sec = max(1, settings.publish_poll_interval_sec)
-        poll_max_attempts = max(1, settings.publish_poll_max_attempts)
+        poll_interval_sec = settings.publish_poll_interval_sec
+        poll_max_attempts = settings.publish_poll_max_attempts
         poll_timeout_sec = poll_interval_sec * poll_max_attempts
 
         for attempt in range(1, poll_max_attempts + 1):
