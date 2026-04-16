@@ -10,9 +10,10 @@ import Spinner from '@/components/ui/Spinner';
 
 interface ScheduleListProps {
   limit?: number;
+  refreshKey?: number;
 }
 
-export default function ScheduleList({ limit }: ScheduleListProps) {
+export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -21,7 +22,7 @@ export default function ScheduleList({ limit }: ScheduleListProps) {
   useEffect(() => {
     load();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refreshKey]);
 
   async function load() {
     setLoading(true);

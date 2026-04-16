@@ -118,7 +118,7 @@ export interface Account {
   tiktok_username: string;
   tiktok_nickname: string;
   avatar_url: string;
-  connected_at: string;
+  created_at: string;
 }
 
 export interface Video {

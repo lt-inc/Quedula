@@ -1,11 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import Card, { CardHeader } from '@/components/ui/Card';
 import ScheduleForm from '@/components/schedule/ScheduleForm';
 import ScheduleList from '@/components/schedule/ScheduleList';
 import AuthGuard from '@/components/auth/AuthGuard';
 
 export default function SchedulePage() {
+  const [refreshKey, setRefreshKey] = useState(0);
+
   return (
     <AuthGuard>
     <div className="max-w-6xl mx-auto px-6 py-10">
@@ -24,7 +27,7 @@ export default function SchedulePage() {
               title="New Scheduled Post"
               description="Choose a video, account, and publish time"
             />
-            <ScheduleForm />
+            <ScheduleForm onScheduled={() => setRefreshKey((k) => k + 1)} />
           </Card>
         </div>
 
@@ -35,7 +38,7 @@ export default function SchedulePage() {
               title="All Scheduled Posts"
               description="Upcoming and past scheduled publications"
             />
-            <ScheduleList />
+            <ScheduleList refreshKey={refreshKey} />
           </Card>
         </div>
       </div>

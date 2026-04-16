@@ -6,7 +6,6 @@ import type { Account } from '@/lib/api';
 import { apiDelete, apiPost } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import Button from '@/components/ui/Button';
-import Card from '@/components/ui/Card';
 
 interface AccountCardProps {
   account: Account;
@@ -44,60 +43,58 @@ export default function AccountCard({ account, onDisconnected, onRefreshed }: Ac
   }
 
   return (
-    <Card>
-      <div className="flex items-center gap-4">
-        {/* Avatar */}
-        <div className="relative w-11 h-11 rounded-full overflow-hidden bg-[rgba(178,182,189,0.1)] shrink-0 border border-border-subtle">
-          {account.avatar_url ? (
-            <Image
-              src={account.avatar_url}
-              alt={account.tiktok_username}
-              fill
-              className="object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-text-helper text-lg font-semibold">
-              {account.tiktok_username[0]?.toUpperCase()}
-            </div>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-text-light truncate">
-              @{account.tiktok_username}
-            </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] shrink-0" title="Connected" />
+    <div className="flex items-center gap-4 p-3 rounded-lg bg-[rgba(178,182,189,0.04)] border border-border-subtle">
+      {/* Avatar */}
+      <div className="relative w-11 h-11 rounded-full overflow-hidden bg-[rgba(178,182,189,0.1)] shrink-0 border border-border-subtle">
+        {account.avatar_url ? (
+          <Image
+            src={account.avatar_url}
+            alt={account.tiktok_username}
+            fill
+            className="object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-text-helper text-lg font-semibold">
+            {account.tiktok_username[0]?.toUpperCase()}
           </div>
-          {account.tiktok_nickname && (
-            <p className="text-xs text-text-helper truncate mt-0.5">{account.tiktok_nickname}</p>
-          )}
-          <p className="text-xs text-[#404450] mt-1">
-            Connected {formatDate(account.connected_at)}
-          </p>
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="primary"
-            size="sm"
-            loading={refreshing}
-            onClick={handleRefresh}
-          >
-            Refresh
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            loading={disconnecting}
-            onClick={handleDisconnect}
-          >
-            Disconnect
-          </Button>
-        </div>
+        )}
       </div>
-    </Card>
+
+      {/* Info */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-text-light truncate">
+            @{account.tiktok_username}
+          </span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] shrink-0" title="Connected" />
+        </div>
+        {account.tiktok_nickname && (
+          <p className="text-xs text-text-helper truncate mt-0.5">{account.tiktok_nickname}</p>
+        )}
+        <p className="text-xs text-[#404450] mt-1">
+          Connected {formatDate(account.created_at)}
+        </p>
+      </div>
+
+      {/* Actions */}
+      <div className="flex items-center gap-2 shrink-0">
+        <Button
+          variant="primary"
+          size="sm"
+          loading={refreshing}
+          onClick={handleRefresh}
+        >
+          Refresh
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          loading={disconnecting}
+          onClick={handleDisconnect}
+        >
+          Disconnect
+        </Button>
+      </div>
+    </div>
   );
 }

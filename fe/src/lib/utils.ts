@@ -38,11 +38,15 @@ export function cn(...classes: (string | undefined | null | false)[]): string {
 }
 
 export function toLocalDatetimeInput(iso?: string): string {
+  const d = iso ? new Date(iso) : new Date();
   if (!iso) {
-    const d = new Date();
     d.setMinutes(d.getMinutes() + 30);
-    iso = d.toISOString();
   }
-  // datetime-local expects "YYYY-MM-DDTHH:MM"
-  return iso.slice(0, 16);
+  // datetime-local expects "YYYY-MM-DDTHH:MM" in local time
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
 }

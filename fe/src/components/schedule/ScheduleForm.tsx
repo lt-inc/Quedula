@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import type { Account, Video } from '@/lib/api';
 import { apiGet, apiPost } from '@/lib/api';
 import { toLocalDatetimeInput } from '@/lib/utils';
@@ -19,10 +18,10 @@ const PRIVACY_LABELS: Record<Privacy, string> = {
 
 interface ScheduleFormProps {
   preselectedVideoId?: string;
+  onScheduled?: () => void;
 }
 
-export default function ScheduleForm({ preselectedVideoId }: ScheduleFormProps) {
-  const router = useRouter();
+export default function ScheduleForm({ preselectedVideoId, onScheduled }: ScheduleFormProps) {
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [videos, setVideos] = useState<Video[]>([]);
@@ -69,9 +68,11 @@ export default function ScheduleForm({ preselectedVideoId }: ScheduleFormProps) 
         disable_duet: disableDuet,
         disable_stitch: disableStitch,
       });
-      router.push('/schedule');
+      setScheduledAt(toLocalDatetimeInput());
+      if (onScheduled) onScheduled();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
       setSubmitting(false);
     }
   }
