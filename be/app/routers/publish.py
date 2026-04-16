@@ -19,10 +19,7 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES = {"video/mp4", "video/quicktime", "video/x-msvideo", "video/webm"}
 CHUNK_SIZE = 10 * 1024 * 1024  # 10 MB
-POLL_INTERVAL_SEC = 10
-POLL_MAX_ATTEMPTS = 30  # 5 minutes
 TIKTOK_MAX_SINGLE_CHUNK = 64 * 1024 * 1024  # 64 MB
-TOKEN_REFRESH_BUFFER_SEC = 30
 READ_CHUNK_SIZE = 1024 * 1024  # 1 MB
 
 _rate_limit_lock = asyncio.Lock()
@@ -52,6 +49,11 @@ async def _enforce_rate_limit(username: str) -> None:
 
     now = time.monotonic()
     async with _rate_limit_lock:
+        stale_cutoff = now - interval_sec
+        stale_keys = [key for key, ts in _last_request_by_username.items() if ts < stale_cutoff]
+        for key in stale_keys:
+            _last_request_by_username.pop(key, None)
+
         last_request = _last_request_by_username.get(username)
         if last_request is not None and now - last_request < interval_sec:
             raise HTTPException(status_code=429, detail="Too many requests for this username")
@@ -75,7 +77,8 @@ async def _load_account_with_valid_access_token(
         logger.exception("Failed to decrypt access token for username=%s", tiktok_username)
         raise HTTPException(status_code=502, detail="Invalid account token state") from exc
 
-    if account.token_expires_at <= now + timedelta(seconds=TOKEN_REFRESH_BUFFER_SEC):
+    refresh_buffer_sec = max(0, settings.publish_token_refresh_buffer_sec)
+    if account.token_expires_at <= now + timedelta(seconds=refresh_buffer_sec):
         try:
             refresh_token = decrypt_token(account.refresh_token)
             token_data = await tiktok_client.refresh_token(refresh_token)
@@ -126,10 +129,10 @@ async def publish_by_username(
     db: AsyncSession = Depends(get_db),
 ) -> PublishByUsernameOut:
     username = tiktok_username.strip()
-    title = description.strip()
+    description_text = description.strip()
     if not username:
         raise HTTPException(status_code=400, detail="tiktok_username must not be empty")
-    if not title:
+    if not description_text:
         raise HTTPException(status_code=400, detail="description must not be empty")
 
     await _enforce_rate_limit(username)
@@ -174,7 +177,7 @@ async def publish_by_username(
 
         init_data = await tiktok_client.init_publish(
             access_token=access_token,
-            title=title,
+            title=description_text,
             video_size=total_size,
             chunk_size=chunk_size,
             total_chunk_count=total_chunks,
@@ -190,7 +193,11 @@ async def publish_by_username(
 
         await tiktok_client.upload_video(upload_url, video_bytes, chunk_size=chunk_size)
 
-        for attempt in range(1, POLL_MAX_ATTEMPTS + 1):
+        poll_interval_sec = max(1, settings.publish_poll_interval_sec)
+        poll_max_attempts = max(1, settings.publish_poll_max_attempts)
+        poll_timeout_sec = poll_interval_sec * poll_max_attempts
+
+        for attempt in range(1, poll_max_attempts + 1):
             status_data = await tiktok_client.check_publish_status(access_token, publish_id)
             status = status_data.get("status", "")
 
@@ -209,14 +216,14 @@ async def publish_by_username(
                     status="failed",
                     error=f"TikTok publish failed: {reason}",
                 )
-            if attempt < POLL_MAX_ATTEMPTS:
-                await asyncio.sleep(POLL_INTERVAL_SEC)
+            if attempt < poll_max_attempts:
+                await asyncio.sleep(poll_interval_sec)
 
         return PublishByUsernameOut(
             tiktok_username=account.tiktok_username,
             publish_id=publish_id,
             status="failed",
-            error=f"Publish timed out after {POLL_INTERVAL_SEC * POLL_MAX_ATTEMPTS} seconds",
+            error=f"Publish timed out after {poll_timeout_sec} seconds",
         )
 
     except HTTPException:

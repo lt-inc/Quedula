@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     publish_api_key: str = ""
     publish_endpoint_max_video_mb: int = 256
     publish_endpoint_rate_limit_sec: int = 10
+    publish_poll_interval_sec: int = 10
+    publish_poll_max_attempts: int = 30
+    publish_token_refresh_buffer_sec: int = 30
 
 
 settings = Settings()
