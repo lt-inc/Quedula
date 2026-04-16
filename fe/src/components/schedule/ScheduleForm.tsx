@@ -29,7 +29,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
   const [videoId, setVideoId] = useState(preselectedVideoId ?? '');
   const [accountId, setAccountId] = useState('');
-  const [scheduledAt, setScheduledAt] = useState(toLocalDatetimeInput());
+  const [scheduledAt, setScheduledAt] = useState('');
   const [privacy, setPrivacy] = useState<Privacy>('PUBLIC_TO_EVERYONE');
   const [disableComment, setDisableComment] = useState(false);
   const [disableDuet, setDisableDuet] = useState(false);
@@ -37,6 +37,10 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setScheduledAt(toLocalDatetimeInput());
+  }, []);
 
   useEffect(() => {
     Promise.all([apiGet<Account[]>('/accounts'), apiGet<Video[]>('/videos')])
