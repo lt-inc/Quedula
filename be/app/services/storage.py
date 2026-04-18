@@ -88,6 +88,45 @@ def get_object_range(object_key: str, offset: int, length: int):
     return response
 
 
+def upload_bytes(data: bytes, object_key: str, content_type: str) -> str:
+    """Upload arbitrary bytes to MinIO with the given content-type. Returns object key."""
+    client = _get_client()
+    _ensure_bucket(client, settings.s3_bucket)
+    client.put_object(
+        bucket_name=settings.s3_bucket,
+        object_name=object_key,
+        data=io.BytesIO(data),
+        length=len(data),
+        content_type=content_type,
+    )
+    logger.info("Uploaded %s (%d bytes, %s) to bucket %s", object_key, len(data), content_type, settings.s3_bucket)
+    return object_key
+
+
+def get_object_info(object_key: str):
+    """Return (stream, content_type) for an object, or raise S3Error if missing."""
+    client = _get_client()
+    response = client.get_object(settings.s3_bucket, object_key)
+    content_type = response.headers.get("Content-Type", "application/octet-stream")
+    return response, content_type
+
+
+def stream_object_to_file(object_key: str, target_path: str) -> None:
+    """Stream a MinIO object to a local file in 1 MB chunks (avoids loading into RAM)."""
+    client = _get_client()
+    response = None
+    try:
+        response = client.get_object(settings.s3_bucket, object_key)
+        with open(target_path, "wb") as f:
+            for chunk in response.stream(amt=1 << 20):
+                f.write(chunk)
+        logger.info("Streamed %s to %s", object_key, target_path)
+    finally:
+        if response:
+            response.close()
+            response.release_conn()
+
+
 def delete_object(object_key: str) -> None:
     """Delete an object from MinIO."""
     client = _get_client()

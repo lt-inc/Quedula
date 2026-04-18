@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import type { Video } from '@/lib/api';
 import { formatBytes, formatDate, formatDuration } from '@/lib/utils';
 
@@ -11,20 +10,19 @@ export default function VideoCard({ video }: VideoCardProps) {
     <div className="flex items-center gap-4 py-3 border-b border-border-subtle last:border-0">
       {/* Thumbnail */}
       <div className="w-12 h-[68px] rounded-standard bg-[rgba(178,182,189,0.07)] border border-border-subtle overflow-hidden shrink-0 relative">
-        {video.thumbnail_url ? (
-          <Image
+        <div className="absolute inset-0 flex items-center justify-center">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <rect x="2" y="2" width="14" height="14" rx="2" stroke="rgba(178,182,189,0.3)" strokeWidth="1.2"/>
+            <path d="M7 6.5L12.5 9 7 11.5V6.5Z" fill="rgba(178,182,189,0.3)"/>
+          </svg>
+        </div>
+        {video.thumbnail_url && (
+          <img
             src={video.thumbnail_url}
             alt={video.title}
-            fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <rect x="2" y="2" width="14" height="14" rx="2" stroke="rgba(178,182,189,0.3)" strokeWidth="1.2"/>
-              <path d="M7 6.5L12.5 9 7 11.5V6.5Z" fill="rgba(178,182,189,0.3)"/>
-            </svg>
-          </div>
         )}
       </div>
 

@@ -18,6 +18,7 @@ from app.models.account import TikTokAccount
 from app.models.password_reset import PasswordResetToken
 from app.services.email import send_password_reset_email, send_verification_email
 from app.services.tiktok import tiktok_client, encrypt_token
+from app.routers.accounts import _download_and_store_avatar
 from app.auth import (
     hash_password, verify_password,
     create_access_token, create_refresh_token,
@@ -306,6 +307,26 @@ async def verify_email(token: str, db: AsyncSession = Depends(get_db)):
     )
     reset_token = result.scalars().first()
     if reset_token is None:
+        # Idempotency: check whether this token was already used within 24h
+        # and the user is already verified (handles email prefetch scanners).
+        result2 = await db.execute(
+            select(PasswordResetToken).where(
+                PasswordResetToken.token_hash == token_hash,
+                # Only treat as a verification-token idempotency hit if the
+                # token was created with a >=23h TTL (email verification uses
+                # 24h; password-reset uses 15min).
+                PasswordResetToken.expires_at - PasswordResetToken.created_at >= timedelta(hours=23),
+            )
+        )
+        used_token = result2.scalars().first()
+        if used_token is not None and used_token.used_at is not None:
+            used_at = used_token.used_at if used_token.used_at.tzinfo else used_token.used_at.replace(tzinfo=timezone.utc)
+            age = datetime.now(timezone.utc) - used_at
+            if age <= timedelta(hours=24):
+                user = await db.get(User, used_token.user_id)
+                if user is not None and user.email_verified:
+                    logger.info("Email verification re-hit on already-verified user %s", user.id)
+                    return RedirectResponse(url=f"{settings.frontend_url}/dashboard?verified=true")
         return RedirectResponse(url=f"{settings.frontend_url}/verify-email?error=invalid")
     user = await db.get(User, reset_token.user_id)
     if user is None:
@@ -397,10 +418,15 @@ async def tiktok_callback(
                 stitch_disabled=creator_info.get("stitch_disabled", False),
                 can_post=True)
             db.add(account)
+            await db.flush()  # populate account.id before avatar download
+            await _download_and_store_avatar(account)
             logger.info("Created TikTok account for %s (user %s)", creator_username, user.id)
         else:
             account.tiktok_nickname = creator_nickname or None
-            account.avatar_url = avatar_url or None
+            new_avatar_url = avatar_url or account.avatar_url
+            if new_avatar_url and (new_avatar_url != account.avatar_url or not account.avatar_key):
+                account.avatar_url = new_avatar_url
+                await _download_and_store_avatar(account)
             account.access_token = encrypt_token(access_token)
             account.refresh_token = encrypt_token(refresh_token_val)
             account.token_expires_at = token_expires_at

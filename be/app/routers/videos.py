@@ -1,12 +1,15 @@
 import asyncio
 import logging
+import tempfile
+import os
 import uuid as uuid_lib
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import StreamingResponse, Response
+from minio.error import S3Error
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -31,10 +34,66 @@ class VideoOut(BaseModel):
     file_size: int
     duration_sec: int | None
     thumbnail_key: str | None
+    thumbnail_url: str | None
     status: str
     created_at: __import__("datetime").datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": False}
+
+
+def _build_video_out(video: Video) -> VideoOut:
+    """Build VideoOut; thumbnail_url always set so frontend triggers lazy generation."""
+    return VideoOut(
+        id=video.id,
+        title=video.title,
+        description=video.description,
+        hashtags=video.hashtags,
+        filename=video.filename,
+        minio_object_key=video.minio_object_key,
+        file_size=video.file_size,
+        duration_sec=video.duration_sec,
+        thumbnail_key=video.thumbnail_key,
+        thumbnail_url=f"/api/videos/{video.id}/thumbnail",
+        status=video.status,
+        created_at=video.created_at,
+    )
+
+
+async def _generate_thumbnail(video_path: str, video_id: UUID) -> bytes | None:
+    """Run ffmpeg to extract a JPEG frame from video_path. Returns JPEG bytes or None on failure."""
+    tmp_in_path = video_path
+    tmp_out_path = tmp_in_path + "_thumb.jpg"
+    try:
+        for seek in ("-ss", "1"), ("-ss", "0"):
+            proc = await asyncio.create_subprocess_exec(
+                "ffmpeg", "-y", seek[0], seek[1], "-i", tmp_in_path,
+                "-vframes", "1", "-q:v", "3", "-f", "image2", tmp_out_path,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await proc.wait()
+            if proc.returncode == 0 and os.path.exists(tmp_out_path):
+                with open(tmp_out_path, "rb") as f:
+                    return f.read()
+            # First attempt failed — retry with ss=0
+        logger.warning("ffmpeg failed to generate thumbnail for video %s", video_id)
+        return None
+    finally:
+        try:
+            os.unlink(tmp_out_path)
+        except OSError:
+            pass
+
+
+async def _upload_thumbnail(jpeg_bytes: bytes, video_id: UUID) -> str:
+    """Upload thumbnail bytes to MinIO and return object key."""
+    object_key = f"thumbnails/{video_id}.jpg"
+    loop = asyncio.get_event_loop()
+    await loop.run_in_executor(
+        None,
+        lambda: storage.upload_bytes(jpeg_bytes, object_key, "image/jpeg"),
+    )
+    return object_key
 
 
 @router.post("/upload", response_model=VideoOut, status_code=201)
@@ -45,7 +104,7 @@ async def upload_video(
     hashtags: str | None = Form(default=None, max_length=2048),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> Video:
+) -> VideoOut:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=415,
@@ -58,7 +117,6 @@ async def upload_video(
 
     object_key = f"videos/{current_user.id}/{uuid_lib.uuid4()}/{file.filename}"
 
-    # Run blocking MinIO upload in executor
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(
         None,
@@ -79,20 +137,108 @@ async def upload_video(
     await db.commit()
     await db.refresh(video)
     logger.info("Video uploaded: %s (%d bytes)", video.id, video.file_size)
-    return video
+
+    # Generate thumbnail (non-fatal)
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as _tmp:
+            _tmp.write(file_bytes)
+            _tmp_path = _tmp.name
+        try:
+            jpeg_bytes = await _generate_thumbnail(_tmp_path, video.id)
+        finally:
+            try:
+                os.unlink(_tmp_path)
+            except OSError:
+                pass
+        if jpeg_bytes:
+            thumb_key = await _upload_thumbnail(jpeg_bytes, video.id)
+            await db.execute(
+                update(Video)
+                .where(Video.id == video.id, Video.thumbnail_key.is_(None))
+                .values(thumbnail_key=thumb_key)
+            )
+            await db.commit()
+            await db.refresh(video)
+            logger.info("Thumbnail generated for video %s at %s", video.id, thumb_key)
+    except Exception as exc:
+        logger.warning("Thumbnail generation failed for video %s: %s", video.id, exc)
+
+    return _build_video_out(video)
 
 
 @router.get("", response_model=list[VideoOut])
 async def list_videos(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> list[Video]:
+) -> list[VideoOut]:
     result = await db.execute(
         select(Video)
         .where(Video.user_id == current_user.id)
         .order_by(Video.created_at.desc())
     )
-    return result.scalars().all()
+    return [_build_video_out(v) for v in result.scalars().all()]
+
+
+@router.get("/{video_id}/thumbnail")
+async def get_thumbnail(
+    video_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stream thumbnail from MinIO, generating lazily if missing."""
+    video = await db.get(Video, video_id)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    if video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    if not video.thumbnail_key:
+        # Lazy generation: stream video to temp file, run ffmpeg, upload
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as _tmp:
+                _tmp_path = _tmp.name
+            try:
+                loop = asyncio.get_event_loop()
+                await loop.run_in_executor(
+                    None, storage.stream_object_to_file, video.minio_object_key, _tmp_path
+                )
+                jpeg_bytes = await _generate_thumbnail(_tmp_path, video.id)
+            finally:
+                try:
+                    os.unlink(_tmp_path)
+                except OSError:
+                    pass
+            if jpeg_bytes:
+                thumb_key = await _upload_thumbnail(jpeg_bytes, video.id)
+                result = await db.execute(
+                    update(Video)
+                    .where(Video.id == video.id, Video.thumbnail_key.is_(None))
+                    .values(thumbnail_key=thumb_key)
+                    .returning(Video.thumbnail_key)
+                )
+                await db.commit()
+                # Use the key we computed regardless of whether UPDATE won the race
+                video.thumbnail_key = thumb_key
+                logger.info("Lazy thumbnail generated for video %s", video.id)
+        except Exception as exc:
+            logger.warning("Lazy thumbnail generation failed for video %s: %s", video.id, exc)
+
+    if not video.thumbnail_key:
+        raise HTTPException(status_code=404, detail="Thumbnail not available")
+
+    loop = asyncio.get_event_loop()
+    try:
+        stream, content_type = await loop.run_in_executor(
+            None, storage.get_object_info, video.thumbnail_key
+        )
+    except S3Error:
+        raise HTTPException(status_code=404, detail="Thumbnail not available")
+
+    return StreamingResponse(
+        stream,
+        media_type=content_type or "image/jpeg",
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.get("/{video_id}/preview")

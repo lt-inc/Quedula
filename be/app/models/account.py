@@ -23,6 +23,7 @@ class TikTokAccount(Base):
     tiktok_username: Mapped[str] = mapped_column(String(255), nullable=False)
     tiktok_nickname: Mapped[str | None] = mapped_column(String(255), nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    avatar_key: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     # Stored encrypted via Fernet
     access_token: Mapped[str] = mapped_column(String(4096), nullable=False)
     refresh_token: Mapped[str] = mapped_column(String(4096), nullable=False)

@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useState } from 'react';
 import type { Account } from '@/lib/api';
 import { apiDelete, apiPost } from '@/lib/api';
@@ -48,17 +47,16 @@ export default function AccountCard({ account, onDisconnected, onRefreshed }: Ac
       <div className="flex items-center gap-3">
         {/* Avatar */}
         <div className="relative w-11 h-11 rounded-full overflow-hidden bg-[rgba(178,182,189,0.1)] shrink-0 border border-border-subtle">
-          {account.avatar_url ? (
-            <Image
+          <div className="absolute inset-0 flex items-center justify-center text-text-helper text-lg font-semibold">
+            {account.tiktok_username[0]?.toUpperCase()}
+          </div>
+          {account.avatar_url && (
+            <img
               src={account.avatar_url}
               alt={account.tiktok_username}
-              fill
-              className="object-cover"
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-text-helper text-lg font-semibold">
-              {account.tiktok_username[0]?.toUpperCase()}
-            </div>
           )}
         </div>
 
