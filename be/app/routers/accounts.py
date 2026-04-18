@@ -44,7 +44,11 @@ class AccountOut(BaseModel):
 
 def _build_account_out(account: TikTokAccount) -> AccountOut:
     """Build AccountOut, replacing avatar_url with our proxy URL when available."""
-    proxied_avatar = f"/api/accounts/{account.id}/avatar" if account.avatar_key else None
+    if account.avatar_key:
+        v = int(account.updated_at.timestamp())
+        proxied_avatar = f"/api/accounts/{account.id}/avatar?v={v}"
+    else:
+        proxied_avatar = None
     return AccountOut(
         id=account.id,
         tiktok_username=account.tiktok_username,
@@ -148,11 +152,9 @@ async def refresh_account(
         account.token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
         account.tiktok_nickname = creator_info.get("creator_nickname") or account.tiktok_nickname
         new_avatar_url = creator_info.get("creator_avatar_url") or account.avatar_url
-        # Re-download avatar if URL changed
-        if new_avatar_url and new_avatar_url != account.avatar_url:
-            account.avatar_url = new_avatar_url
-            await _download_and_store_avatar(account)
-        elif new_avatar_url and not account.avatar_key:
+        # Always re-download avatar on refresh — TikTok may serve different bytes
+        # under the same URL, so a URL equality check is not a reliable guard.
+        if new_avatar_url:
             account.avatar_url = new_avatar_url
             await _download_and_store_avatar(account)
         account.privacy_level_options = {
@@ -196,5 +198,5 @@ async def get_avatar(
     return StreamingResponse(
         stream,
         media_type=content_type or "image/jpeg",
-        headers={"Cache-Control": "public, max-age=86400, immutable"},
+        headers={"Cache-Control": "public, max-age=86400"},
     )
