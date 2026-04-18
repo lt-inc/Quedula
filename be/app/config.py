@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -26,6 +27,12 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from_email: str = "noreply@legendary-trio.me"
     smtp_use_tls: bool = True
+    publish_api_key: str = ""
+    publish_endpoint_max_video_mb: int = Field(default=256, ge=1)
+    publish_endpoint_rate_limit_sec: int = Field(default=10, ge=0)
+    publish_poll_interval_sec: int = Field(default=10, ge=1)
+    publish_poll_max_attempts: int = Field(default=30, ge=1)
+    publish_token_refresh_buffer_sec: int = Field(default=30, ge=0)
 
 
 settings = Settings()
