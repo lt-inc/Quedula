@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
@@ -23,7 +22,8 @@ export default function Nav() {
       <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between gap-8">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
-          <Image src="/logo.png" alt="Quedula" width={28} height={28} priority className="shrink-0" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="Quedula" width={20} height={20} className="shrink-0" />
           <span className="text-sm font-semibold text-text-light tracking-tight">
             Quedula
           </span>
