@@ -23,7 +23,7 @@ export default function Nav() {
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="Quedula" width={20} height={20} className="shrink-0" />
+          <img src="/logo-light.png" alt="Quedula" width={24} height={24} className="shrink-0" />
           <span className="text-sm font-semibold text-text-light tracking-tight">
             Quedula
           </span>
