@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'https://www.legendary-trio.me',
+    baseURL: 'https://www.quedula.me',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'off',

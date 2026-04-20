@@ -12,8 +12,8 @@ class Settings(BaseSettings):
     s3_bucket: str = "naeb"
     tiktok_client_key: str = ""
     tiktok_client_secret: str = ""
-    tiktok_redirect_uri: str = "https://www.legendary-trio.me/api/auth/tiktok/callback"
-    frontend_url: str = "https://www.legendary-trio.me"
+    tiktok_redirect_uri: str = "https://www.quedula.me/api/auth/tiktok/callback"
+    frontend_url: str = "https://www.quedula.me"
     encryption_key: str = ""  # Fernet key (base64-encoded 32 bytes)
     scheduler_interval_sec: int = 30
     otel_service_name: str = "naebalus"

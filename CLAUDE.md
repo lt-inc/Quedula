@@ -4,15 +4,15 @@ SaaS-платформа для планирования и автопублик�
 
 **Dev-название:** naebalus / naeb  
 **Публичное название:** Quedula  
-**URL:** https://www.legendary-trio.me
+**URL:** https://www.quedula.me
 
 ---
 
 ## Архитектура
 
 ```
-www.legendary-trio.me/     → naeb-fe (Next.js, port 3000)
-www.legendary-trio.me/api/ → naeb-be (FastAPI, port 8000)
+www.quedula.me/     → naeb-fe (Next.js, port 3000)
+www.quedula.me/api/ → naeb-be (FastAPI, port 8000)
 ```
 
 - **Backend:** Python 3.12 + FastAPI + SQLAlchemy async + asyncpg
@@ -95,8 +95,8 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 | `S3_BUCKET` | ConfigMap | naeb |
 | `TIKTOK_CLIENT_KEY` | `naeb-secret` | из TikTok Developer Portal |
 | `TIKTOK_CLIENT_SECRET` | `naeb-secret` | из TikTok Developer Portal |
-| `TIKTOK_REDIRECT_URI` | ConfigMap | https://www.legendary-trio.me/api/auth/tiktok/callback |
-| `FRONTEND_URL` | ConfigMap | https://www.legendary-trio.me |
+| `TIKTOK_REDIRECT_URI` | ConfigMap | https://www.quedula.me/api/auth/tiktok/callback |
+| `FRONTEND_URL` | ConfigMap | https://www.quedula.me |
 | `ENCRYPTION_KEY` | `naeb-secret` | Fernet ключ для шифрования токенов |
 | `SCHEDULER_INTERVAL_SEC` | ConfigMap | 30 |
 | `OTEL_SERVICE_NAME` | ConfigMap | naebalus |
@@ -122,7 +122,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 - [ ] Нет авторизации — любой может зайти на сайт и увидеть аккаунты/видео
 - [ ] Нет TikTok аудита — публикация только на приватные аккаунты
 - [ ] Promtail не собирает логи из namespace `admin` (смотреть через `kubectl logs`)
-- [ ] DNS `www.legendary-trio.me` нужно добавить A-запись → 194.34.238.253
+- [ ] DNS `www.quedula.me` нужно добавить A-запись → 194.34.238.253
 
 ## Полезные команды
 

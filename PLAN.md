@@ -7,7 +7,7 @@ SaaS-платформа для планирования и автопублик�
 ```
                     +-------------------+
                     |   Next.js (FE)    |
-                    |  www.legendary-trio.me |
+                    |    www.quedula.me      |
                     |                   |
                     +--------+----------+
                              |
@@ -60,7 +60,7 @@ SaaS-платформа для планирования и автопублик�
 - [ ] Подать на аудит скоупа `video.publish` (упрощённая схема — 3 своих аккаунта)
 
 ### 0.2 Privacy Policy страница
-- [ ] Создать `legendary-trio.me/privacy` — статическая страница
+- [ ] Создать `quedula.me/privacy` — статическая страница
 - [ ] Минимум: какие данные, зачем, кому не передаём
 - [ ] Добавить nginx location в ingress для этой страницы
 
@@ -74,9 +74,9 @@ SaaS-платформа для планирования и автопублик�
 - [ ] Секреты S3 уже есть (`s3-secret`), переиспользуем
 
 ### 0.5 DNS + Ingress
-- [ ] Домен: `www.legendary-trio.me` (сабдомен `www`)
-- [ ] DNS: A-запись `www.legendary-trio.me` → IP кластера (194.34.238.253)
-- [ ] TLS: переиспользовать wildcard `*.legendary-trio.me` cert (`legendary-trio-tls`)
+- [ ] Домен: `www.quedula.me`
+- [ ] DNS: A-запись `www.quedula.me` → IP кластера (194.34.238.253)
+- [ ] TLS: `quedula.me` cert
 
 ---
 
@@ -211,7 +211,7 @@ CREATE TABLE schedules (
      ?client_key={TIKTOK_CLIENT_KEY}
      &scope=video.publish
      &response_type=code
-     &redirect_uri=https://www.legendary-trio.me/api/auth/tiktok/callback
+     &redirect_uri=https://www.quedula.me/api/auth/tiktok/callback
      &state={state}
 4. Пользователь авторизуется в TikTok
 5. TikTok редиректит на callback с ?code=...&state=...
@@ -421,10 +421,10 @@ data:
   DATABASE_URL: "postgresql+asyncpg://naeb:PASSWORD@postgres.infra.svc:5432/naeb"
   S3_ENDPOINT: "minio.infra.svc:9000"
   S3_BUCKET: "naeb"
-  TIKTOK_REDIRECT_URI: "https://www.legendary-trio.me/api/auth/tiktok/callback"
+  TIKTOK_REDIRECT_URI: "https://www.quedula.me/api/auth/tiktok/callback"
   OTEL_SERVICE_NAME: "naebalus"
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://tempo.monitoring.svc:4317"
-  FRONTEND_URL: "https://www.legendary-trio.me"
+  FRONTEND_URL: "https://www.quedula.me"
   SCHEDULER_INTERVAL_SEC: "30"
 
 ---
@@ -475,7 +475,7 @@ spec:
             - containerPort: 3000
           env:
             - name: NEXT_PUBLIC_API_URL
-              value: "https://www.legendary-trio.me/api"
+              value: "https://www.quedula.me/api"
 
 ---
 # --- Services ---
@@ -506,7 +506,7 @@ spec:
 Добавить в `k3s/ingress/ingress.yml` (admin-ingress):
 
 ```yaml
-- host: www.legendary-trio.me
+- host: www.quedula.me
   http:
     paths:
       - path: /api
@@ -581,7 +581,7 @@ Trigger: on release published (как принято в проекте).
 
 ### 5.1 Privacy Policy страница
 
-Статическая HTML/Next.js страница на `www.legendary-trio.me/privacy`:
+Статическая HTML/Next.js страница на `www.quedula.me/privacy`:
 - Какие данные: TikTok username, avatar, access token (зашифрован)
 - Зачем: публикация видео от имени пользователя по расписанию
 - Хранение: зашифровано в PostgreSQL, удаляется при отвязке аккаунта
@@ -589,7 +589,7 @@ Trigger: on release published (как принято в проекте).
 
 ### 5.2 Terms of Service
 
-`www.legendary-trio.me/terms` — минимальный ToS.
+`www.quedula.me/terms` — минимальный ToS.
 
 ### 5.3 Демо для аудита
 
