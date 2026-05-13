@@ -1,6 +1,9 @@
 import asyncio
 import logging
+import math
+import os
 import secrets
+import tempfile
 import time
 from datetime import datetime, timezone, timedelta
 
@@ -135,6 +138,44 @@ def _calculate_chunk_params(total_size: int) -> tuple[int, int]:
     return chunk_size, total_chunks
 
 
+async def _probe_duration_sec(video_bytes: bytes) -> int | None:
+    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
+        tmp.write(video_bytes)
+        tmp_path = tmp.name
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            tmp_path,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await proc.communicate()
+        if proc.returncode != 0:
+            logger.warning("ffprobe failed in publish-by-username: %s", stderr.decode(errors="ignore").strip())
+            return None
+        raw = stdout.decode(errors="ignore").strip()
+        if not raw:
+            return None
+        duration = float(raw)
+        if duration <= 0:
+            return None
+        return int(math.ceil(duration))
+    except Exception:
+        logger.exception("Failed to probe duration in publish-by-username")
+        return None
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
 @router.post("/publish-by-username", response_model=PublishByUsernameOut)
 async def publish_by_username(
     tiktok_username: str = Form(..., max_length=255),
@@ -177,6 +218,27 @@ async def publish_by_username(
 
         total_size = len(video_bytes)
         chunk_size, total_chunks = _calculate_chunk_params(total_size)
+        video_duration_sec = await _probe_duration_sec(video_bytes)
+        max_duration = creator_info.get("max_video_post_duration_sec")
+        if max_duration is not None:
+            max_duration_sec = int(max_duration)
+            if video_duration_sec is None:
+                return PublishByUsernameOut(
+                    tiktok_username=account.tiktok_username,
+                    publish_id=None,
+                    status="failed",
+                    error="Video duration is unavailable, cannot validate TikTok max duration",
+                )
+            if video_duration_sec > max_duration_sec:
+                return PublishByUsernameOut(
+                    tiktok_username=account.tiktok_username,
+                    publish_id=None,
+                    status="failed",
+                    error=(
+                        "Video duration exceeds TikTok account max duration "
+                        f"({video_duration_sec}s > {max_duration_sec}s)"
+                    ),
+                )
 
         privacy_options = creator_info.get("privacy_level_options", [])
         if "SELF_ONLY" in privacy_options:
@@ -195,9 +257,9 @@ async def publish_by_username(
             chunk_size=chunk_size,
             total_chunk_count=total_chunks,
             privacy_level=privacy_level,
-            disable_comment=account.comment_disabled,
-            disable_duet=account.duet_disabled,
-            disable_stitch=account.stitch_disabled,
+            disable_comment=creator_info.get("comment_disabled", False),
+            disable_duet=creator_info.get("duet_disabled", False),
+            disable_stitch=creator_info.get("stitch_disabled", False),
             brand_content_toggle=False,
             brand_organic_toggle=False,
         )

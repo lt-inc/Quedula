@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import tempfile
 import os
 import uuid as uuid_lib
@@ -57,6 +58,41 @@ def _build_video_out(video: Video) -> VideoOut:
         status=video.status,
         created_at=video.created_at,
     )
+
+
+async def _probe_duration_sec(video_path: str, video_id: UUID) -> int | None:
+    """Extract video duration with ffprobe and return rounded-up seconds."""
+    proc = await asyncio.create_subprocess_exec(
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        video_path,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await proc.communicate()
+    if proc.returncode != 0:
+        logger.warning(
+            "ffprobe failed for video %s: %s",
+            video_id,
+            stderr.decode(errors="ignore").strip(),
+        )
+        return None
+    raw = stdout.decode(errors="ignore").strip()
+    if not raw:
+        return None
+    try:
+        duration = float(raw)
+    except ValueError:
+        logger.warning("ffprobe returned invalid duration for video %s: %r", video_id, raw)
+        return None
+    if duration <= 0:
+        return None
+    return int(math.ceil(duration))
 
 
 async def _generate_thumbnail(video_path: str, video_id: UUID) -> bytes | None:
@@ -140,16 +176,25 @@ async def upload_video(
 
     # Generate thumbnail (non-fatal)
     try:
+        duration_sec: int | None = None
+        jpeg_bytes: bytes | None = None
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as _tmp:
             _tmp.write(file_bytes)
             _tmp_path = _tmp.name
         try:
+            duration_sec = await _probe_duration_sec(_tmp_path, video.id)
             jpeg_bytes = await _generate_thumbnail(_tmp_path, video.id)
         finally:
             try:
                 os.unlink(_tmp_path)
             except OSError:
                 pass
+        if duration_sec is not None:
+            await db.execute(
+                update(Video)
+                .where(Video.id == video.id, Video.duration_sec.is_(None))
+                .values(duration_sec=duration_sec)
+            )
         if jpeg_bytes:
             thumb_key = await _upload_thumbnail(jpeg_bytes, video.id)
             await db.execute(
@@ -157,9 +202,10 @@ async def upload_video(
                 .where(Video.id == video.id, Video.thumbnail_key.is_(None))
                 .values(thumbnail_key=thumb_key)
             )
+            logger.info("Thumbnail generated for video %s at %s", video.id, thumb_key)
+        if duration_sec is not None or jpeg_bytes:
             await db.commit()
             await db.refresh(video)
-            logger.info("Thumbnail generated for video %s at %s", video.id, thumb_key)
     except Exception as exc:
         logger.warning("Thumbnail generation failed for video %s: %s", video.id, exc)
 

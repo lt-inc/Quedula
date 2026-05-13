@@ -81,7 +81,12 @@ def _clear_auth_cookies(response: JSONResponse) -> None:
 def _get_fernet() -> Fernet:
     if not settings.encryption_key:
         raise RuntimeError("ENCRYPTION_KEY is not set")
-    return Fernet(settings.encryption_key.encode())
+    try:
+        return Fernet(settings.encryption_key.encode())
+    except ValueError as exc:
+        raise RuntimeError(
+            "ENCRYPTION_KEY is invalid: expected 32 url-safe base64-encoded bytes"
+        ) from exc
 
 def _encrypt_state(user_id: UUID) -> str:
     return _get_fernet().encrypt(str(user_id).encode()).decode()
@@ -90,6 +95,8 @@ def _decrypt_state(state: str, max_age_seconds: int = 300) -> UUID:
     try:
         decrypted = _get_fernet().decrypt(state.encode(), ttl=max_age_seconds)
         return UUID(decrypted.decode())
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except (InvalidToken, ValueError) as e:
         raise HTTPException(status_code=400, detail="Invalid or expired OAuth state") from e
 
@@ -365,7 +372,11 @@ async def resend_verification(
 
 @router.get("/tiktok")
 async def tiktok_login(current_user: User = Depends(get_current_user)) -> RedirectResponse:
-    state = _encrypt_state(current_user.id)
+    try:
+        state = _encrypt_state(current_user.id)
+    except RuntimeError as exc:
+        logger.error("TikTok OAuth state encryption unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     url = tiktok_client.build_auth_url(state=state)
     return RedirectResponse(url=url)
 
@@ -383,7 +394,9 @@ async def tiktok_callback(
         return RedirectResponse(url=f"{settings.frontend_url}/dashboard?error=missing_state")
     try:
         user_id = _decrypt_state(state)
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 503:
+            return RedirectResponse(url=f"{settings.frontend_url}/dashboard?error=server_misconfigured")
         return RedirectResponse(url=f"{settings.frontend_url}/login?error=expired_state")
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()

@@ -58,6 +58,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const commentForced = selectedAccount?.comment_disabled ?? false;
   const duetForced = selectedAccount?.duet_disabled ?? false;
   const stitchForced = selectedAccount?.stitch_disabled ?? false;
+  const commercialSelectionMissing = commercialToggle && !brandOrganic && !brandContent;
 
   useEffect(() => {
     const nowStr = toLocalDatetimeInput();
@@ -66,7 +67,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   }, []);
 
   useEffect(() => {
-    Promise.all([apiGet<Account[]>('/accounts'), apiGet<Video[]>('/videos')])
+    Promise.all([apiGet<Account[]>('/accounts?fresh=true'), apiGet<Video[]>('/videos')])
       .then(([accs, vids]) => {
         setAccounts(accs);
         setVideos(vids);
@@ -101,13 +102,13 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       setError('This account is currently rate-limited. Refresh the account or try later.');
       return;
     }
-    if (selectedVideo?.duration_sec && selectedAccount?.max_video_duration_sec &&
+    if (selectedVideo?.duration_sec != null && selectedAccount?.max_video_duration_sec != null &&
         selectedVideo.duration_sec > selectedAccount.max_video_duration_sec) {
       setError(`Video duration exceeds the maximum allowed (${selectedAccount.max_video_duration_sec}s) for this account.`);
       return;
     }
     if (!privacy) { setError('Select a privacy level.'); return; }
-    if (commercialToggle && !brandOrganic && !brandContent) {
+    if (commercialSelectionMissing) {
       setError('Select at least one commercial content option.');
       return;
     }
@@ -286,6 +287,9 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
             </option>
           ))}
         </select>
+        {brandContent && (selectedAccount?.privacy_level_options?.options || []).includes('SELF_ONLY') && (
+          <p className="text-xs text-text-helper">Branded content visibility cannot be set to private.</p>
+        )}
       </div>
 
       {/* Interaction settings */}
@@ -407,8 +411,10 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
             )}
 
             {/* Warning if neither selected */}
-            {!brandOrganic && !brandContent && (
-              <p className="text-xs text-[#f87171]">Select at least one option to proceed with publishing.</p>
+            {commercialSelectionMissing && (
+              <p className="text-xs text-[#f87171]">
+                You need to indicate if your content promotes yourself, a third party, or both.
+              </p>
             )}
           </div>
         )}
@@ -456,9 +462,16 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         .
       </p>
 
-      <Button type="submit" loading={submitting}>
-        Schedule Post
-      </Button>
+      <div
+        className="inline-block"
+        title={commercialSelectionMissing
+          ? 'You need to indicate if your content promotes yourself, a third party, or both.'
+          : undefined}
+      >
+        <Button type="submit" loading={submitting} disabled={commercialSelectionMissing}>
+          Schedule Post
+        </Button>
+      </div>
     </form>
   );
 }

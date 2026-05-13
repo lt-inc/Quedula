@@ -1,5 +1,8 @@
 import asyncio
 import logging
+import math
+import os
+import tempfile
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -16,6 +19,49 @@ logger = logging.getLogger(__name__)
 CHUNK_SIZE = 10 * 1024 * 1024  # 10 MB
 POLL_INTERVAL_SEC = 10
 POLL_MAX_ATTEMPTS = 30  # 30 × 10s = 5 minutes
+
+
+async def _probe_duration_from_bytes(video_bytes: bytes, schedule_id) -> int | None:
+    """Extract duration (seconds) with ffprobe from raw bytes."""
+    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
+        tmp.write(video_bytes)
+        tmp_path = tmp.name
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            tmp_path,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await proc.communicate()
+        if proc.returncode != 0:
+            logger.warning(
+                "ffprobe failed for schedule %s: %s",
+                schedule_id,
+                stderr.decode(errors="ignore").strip(),
+            )
+            return None
+        raw = stdout.decode(errors="ignore").strip()
+        if not raw:
+            return None
+        duration = float(raw)
+        if duration <= 0:
+            return None
+        return int(math.ceil(duration))
+    except Exception:
+        logger.exception("Failed to probe video duration for schedule %s", schedule_id)
+        return None
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
 
 
 async def publish_schedule(schedule_id, db_factory) -> None:
@@ -70,6 +116,50 @@ async def publish_schedule(schedule_id, db_factory) -> None:
                 await _fail(db, schedule, video, "Creator cannot post at this moment — rate limited by TikTok")
                 return
 
+            privacy_options = creator_info.get("privacy_level_options", []) or []
+            if privacy_options and schedule.privacy_level not in privacy_options:
+                await _fail(
+                    db,
+                    schedule,
+                    video,
+                    "Selected privacy level is no longer available for this TikTok account",
+                )
+                return
+
+            video_duration = video.duration_sec
+            if video_duration is None:
+                video_duration = await _probe_duration_from_bytes(video_bytes, schedule.id)
+                if video_duration is not None:
+                    video.duration_sec = video_duration
+                    await db.commit()
+
+            max_duration = creator_info.get("max_video_post_duration_sec")
+            if max_duration is not None:
+                max_duration_sec = int(max_duration)
+                if video_duration is None:
+                    await _fail(
+                        db,
+                        schedule,
+                        video,
+                        "Video duration is unavailable, cannot validate TikTok max duration",
+                    )
+                    return
+                if video_duration > max_duration_sec:
+                    await _fail(
+                        db,
+                        schedule,
+                        video,
+                        (
+                            "Video duration exceeds TikTok account max duration "
+                            f"({video_duration}s > {max_duration_sec}s)"
+                        ),
+                    )
+                    return
+
+            effective_disable_comment = schedule.disable_comments or creator_info.get("comment_disabled", False)
+            effective_disable_duet = schedule.disable_duet or creator_info.get("duet_disabled", False)
+            effective_disable_stitch = schedule.disable_stitch or creator_info.get("stitch_disabled", False)
+
             # 5. Init publish
             logger.info("Initializing TikTok publish for schedule %s", schedule.id)
             init_data = await tiktok_client.init_publish(
@@ -79,9 +169,9 @@ async def publish_schedule(schedule_id, db_factory) -> None:
                 chunk_size=chunk_size,
                 total_chunk_count=total_chunks,
                 privacy_level=schedule.privacy_level,
-                disable_comment=schedule.disable_comments,
-                disable_duet=schedule.disable_duet,
-                disable_stitch=schedule.disable_stitch,
+                disable_comment=effective_disable_comment,
+                disable_duet=effective_disable_duet,
+                disable_stitch=effective_disable_stitch,
                 brand_content_toggle=schedule.brand_content_toggle,
                 brand_organic_toggle=schedule.brand_organic_toggle,
             )

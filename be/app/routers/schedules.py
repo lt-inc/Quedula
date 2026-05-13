@@ -29,7 +29,7 @@ class ScheduleCreate(BaseModel):
     video_id: UUID
     account_id: UUID
     scheduled_at: datetime
-    privacy_level: str = "PUBLIC_TO_EVERYONE"
+    privacy_level: str
     disable_comments: bool = False
     disable_duet: bool = False
     disable_stitch: bool = False
@@ -119,6 +119,42 @@ async def create_schedule(
         raise HTTPException(status_code=404, detail="TikTok account not found")
     if account.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
+    if not account.can_post:
+        raise HTTPException(
+            status_code=422,
+            detail="This TikTok account is currently rate-limited. Try again later.",
+        )
+
+    privacy_options = []
+    if isinstance(account.privacy_level_options, dict):
+        privacy_options = account.privacy_level_options.get("options", []) or []
+    if privacy_options and body.privacy_level not in privacy_options:
+        raise HTTPException(
+            status_code=422,
+            detail="Selected privacy level is not available for this TikTok account.",
+        )
+
+    if account.max_video_duration_sec is not None:
+        if video.duration_sec is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Video duration is unavailable. Re-upload the video and try again.",
+            )
+        if video.duration_sec > account.max_video_duration_sec:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Video duration exceeds this account's maximum allowed duration "
+                    f"({account.max_video_duration_sec}s)."
+                ),
+            )
+
+    if account.comment_disabled and not body.disable_comments:
+        raise HTTPException(status_code=422, detail="Comments cannot be enabled for this creator.")
+    if account.duet_disabled and not body.disable_duet:
+        raise HTTPException(status_code=422, detail="Duet cannot be enabled for this creator.")
+    if account.stitch_disabled and not body.disable_stitch:
+        raise HTTPException(status_code=422, detail="Stitch cannot be enabled for this creator.")
 
     schedule = Schedule(
         user_id=current_user.id,
@@ -169,7 +205,10 @@ async def update_schedule(
     if schedule.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
     video = await db.get(Video, schedule.video_id)
+    account = await db.get(TikTokAccount, schedule.account_id)
     if video is None or video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    if account is None or account.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
     if schedule.status not in ("pending",):
         raise HTTPException(
@@ -207,6 +246,58 @@ async def update_schedule(
             status_code=422,
             detail="Branded content cannot be set to private (SELF_ONLY)",
         )
+
+    privacy_options = []
+    if isinstance(account.privacy_level_options, dict):
+        privacy_options = account.privacy_level_options.get("options", []) or []
+    if privacy_options and effective_privacy not in privacy_options:
+        raise HTTPException(
+            status_code=422,
+            detail="Selected privacy level is not available for this TikTok account.",
+        )
+
+    if not account.can_post:
+        raise HTTPException(
+            status_code=422,
+            detail="This TikTok account is currently rate-limited. Try again later.",
+        )
+
+    if account.max_video_duration_sec is not None:
+        if video.duration_sec is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Video duration is unavailable. Re-upload the video and try again.",
+            )
+        if video.duration_sec > account.max_video_duration_sec:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Video duration exceeds this account's maximum allowed duration "
+                    f"({account.max_video_duration_sec}s)."
+                ),
+            )
+
+    effective_disable_comments = (
+        body.disable_comments
+        if body.disable_comments is not None
+        else schedule.disable_comments
+    )
+    effective_disable_duet = (
+        body.disable_duet
+        if body.disable_duet is not None
+        else schedule.disable_duet
+    )
+    effective_disable_stitch = (
+        body.disable_stitch
+        if body.disable_stitch is not None
+        else schedule.disable_stitch
+    )
+    if account.comment_disabled and not effective_disable_comments:
+        raise HTTPException(status_code=422, detail="Comments cannot be enabled for this creator.")
+    if account.duet_disabled and not effective_disable_duet:
+        raise HTTPException(status_code=422, detail="Duet cannot be enabled for this creator.")
+    if account.stitch_disabled and not effective_disable_stitch:
+        raise HTTPException(status_code=422, detail="Stitch cannot be enabled for this creator.")
 
     await db.commit()
     await db.refresh(schedule)

@@ -23,6 +23,10 @@ Users must manually turn on these interaction settings and none should be checke
 Duet and Stitch features are not applicable to photo posts. So, for Photo Posts, only 'Allow Comment' can be displayed in the UX.
 NOTE: Before allowing users to post through your platform, there should be a declaration asking for a user's consent before the publish button. It should clearly state: "By posting, you agree to TikTok's Music Usage Confirmation"
 
+Music Usage Confirmation:
+You confirm that either (a) there is no copyright protected music in the video or (b) you have obtained and paid for all necessary licenses (including in respect of rights in the musical compositions and the master recordings they are embodied on) to use the music as part of this post on the TikTok platform. If you cannot confirm (a) or (b) above then please do not accept.
+
+Note: If you post anyway, the post might be taken down.
 
 3) API Clients must allow users to disclose Commercial Content:
 
@@ -49,7 +53,7 @@ When only "Your Brand" is checked, the declaration should be the same as mention
 When only "Branded Content" is checked, the declaration should be changed to: "By posting, you agree to TikTok's Branded Content Policy and Music Usage Confirmation."
 Additionally, when both options are selected, the declaration should be: "By posting, you agree to TikTok's Branded Content Policy and Music Usage Confirmation."
 
-
+https://sf16-sg.tiktokcdn.com/obj/tiktok-open-platform-sg/ttop_doc_images/0a0d2b2d52bb33c76e7b356d4f142750 - picture example
 
 5) The users of API Clients must have full awareness and control of what is being posted to their TikTok accounts.
 
@@ -62,3 +66,8 @@ c. API Clients must only start sending content materials to TikTok after the use
 d. API Clients must clearly notify users that after they finish publishing their content, it may take a few minutes for the content to process and be visible on their profile.
 
 e. API clients should poll the publish/status/fetch API or handle status update webhooks, so users can understand the status of their posts.
+
+links:
+Music Usage Confirmation - https://www.tiktok.com/legal/page/global/music-usage-confirmation/en
+Branded Content Policy - https://www.tiktok.com/legal/page/global/bc-policy/en
+

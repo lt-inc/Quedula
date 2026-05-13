@@ -17,7 +17,12 @@ TIKTOK_PUBLISH_STATUS_URL = "https://open.tiktokapis.com/v2/post/publish/status/
 def _get_fernet() -> Fernet:
     if not settings.encryption_key:
         raise RuntimeError("ENCRYPTION_KEY is not set")
-    return Fernet(settings.encryption_key.encode())
+    try:
+        return Fernet(settings.encryption_key.encode())
+    except ValueError as exc:
+        raise RuntimeError(
+            "ENCRYPTION_KEY is invalid: expected 32 url-safe base64-encoded bytes"
+        ) from exc
 
 
 def encrypt_token(token: str) -> str:
