@@ -92,7 +92,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
     setTitle(selectedVideo.title ?? '');
     setDescription(selectedVideo.description ?? '');
     setHashtags(selectedVideo.hashtags ?? '');
-  }, [selectedVideo?.id]);
+  }, [selectedVideo]);
 
   // When accountId changes, reset privacy if it's no longer in the new account's options
   useEffect(() => {
@@ -217,7 +217,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
   const selectBase =
     'w-full bg-surface-darkest text-text-light text-sm border border-[rgb(97,104,117)] rounded-comfortable px-[11px] py-[11px] outline-none focus:border-action-blue transition-colors duration-150 appearance-none cursor-pointer';
-  const displayTitle = title.trim() || selectedVideo?.title || 'Untitled video';
+  const displayTitle = title.trim() || (selectedVideo?.title ?? 'Untitled video');
   const channelLabel = selectedAccount
     ? `@${selectedAccount.tiktok_username}${selectedAccount.tiktok_nickname ? ` — ${selectedAccount.tiktok_nickname}` : ''}`
     : 'selected channel';

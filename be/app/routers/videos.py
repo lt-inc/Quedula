@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import StreamingResponse, Response
 from minio.error import S3Error
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,6 +72,12 @@ class VideoPatch(BaseModel):
             trimmed = v.strip()
             return trimmed or None
         return v
+
+    @model_validator(mode="after")
+    def validate_title_update(self):
+        if "title" in self.model_fields_set and self.title is None:
+            raise ValueError("title must not be empty")
+        return self
 
 def _build_video_out(video: Video) -> VideoOut:
     """Build VideoOut; thumbnail_url always set so frontend triggers lazy generation."""
@@ -276,8 +282,6 @@ async def update_video(
 
     fields = body.model_fields_set
     if "title" in fields:
-        if body.title is None:
-            raise HTTPException(status_code=422, detail="title must not be empty")
         video.title = body.title
     if "description" in fields:
         video.description = body.description
