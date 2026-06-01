@@ -111,6 +111,13 @@ export async function uploadVideo(
   });
 }
 
+export async function updateVideo(
+  videoId: string,
+  payload: { title?: string; description?: string | null; hashtags?: string | null },
+): Promise<Video> {
+  return apiPatch<Video>(`/videos/${videoId}`, payload);
+}
+
 export function getVideoPreviewUrl(videoId: string): string {
   return `/api/videos/${videoId}/preview`;
 }
@@ -134,8 +141,8 @@ export interface Account {
 export interface Video {
   id: string;
   title: string;
-  description: string;
-  hashtags: string;
+  description: string | null;
+  hashtags: string | null;
   duration_sec: number | null;
   size_bytes: number | null;
   thumbnail_url: string | null;

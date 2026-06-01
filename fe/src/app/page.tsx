@@ -42,7 +42,7 @@ const features = [
       </svg>
     ),
     title: 'Privacy Controls',
-    description: 'Choose visibility per post: public, mutual followers, or private.',
+    description: 'Choose visibility per post: public, friends, or private.',
   },
 ];
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { Account, Video } from '@/lib/api';
-import { apiGet, apiPost, getVideoPreviewUrl } from '@/lib/api';
+import { apiGet, apiPost, getVideoPreviewUrl, updateVideo } from '@/lib/api';
 import { toLocalDatetimeInput } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -10,7 +10,7 @@ import Spinner from '@/components/ui/Spinner';
 
 const PRIVACY_LABELS: Record<string, string> = {
   PUBLIC_TO_EVERYONE: 'Public',
-  MUTUAL_FOLLOW_FRIENDS: 'Mutual followers',
+  MUTUAL_FOLLOW_FRIENDS: 'Friends',
   FOLLOWER_OF_CREATOR: 'Followers',
   SELF_ONLY: 'Private (only me)',
 };
@@ -31,6 +31,9 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [scheduledAt, setScheduledAt] = useState('');
   const [minAt, setMinAt] = useState('');
   const [privacy, setPrivacy] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [hashtags, setHashtags] = useState('');
 
   // Interaction settings — track "allow" (true = allow, false = disallow)
   const [allowComment, setAllowComment] = useState(false);
@@ -47,6 +50,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   // Derive selected account from accountId
   const selectedAccount = accounts.find((a) => a.id === accountId) || null;
@@ -78,6 +82,18 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       .finally(() => setLoadingData(false));
   }, [preselectedVideoId]);
 
+  useEffect(() => {
+    if (!selectedVideo) {
+      setTitle('');
+      setDescription('');
+      setHashtags('');
+      return;
+    }
+    setTitle(selectedVideo.title ?? '');
+    setDescription(selectedVideo.description ?? '');
+    setHashtags(selectedVideo.hashtags ?? '');
+  }, [selectedVideo]);
+
   // When accountId changes, reset privacy if it's no longer in the new account's options
   useEffect(() => {
     if (!selectedAccount) return;
@@ -94,30 +110,63 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
     }
   }, [brandContent, privacy]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!videoId) { setError('Select a video.'); return; }
-    if (!accountId) { setError('Select an account.'); return; }
+  function validateForm(): string | null {
+    if (!videoId) return 'Select a video.';
+    if (!accountId) return 'Select an account.';
     if (selectedAccount && !selectedAccount.can_post) {
-      setError('This account is currently rate-limited. Refresh the account or try later.');
-      return;
+      return 'This account is currently rate-limited. Refresh the account or try later.';
     }
     if (selectedVideo?.duration_sec != null && selectedAccount?.max_video_duration_sec != null &&
         selectedVideo.duration_sec > selectedAccount.max_video_duration_sec) {
-      setError(`Video duration exceeds the maximum allowed (${selectedAccount.max_video_duration_sec}s) for this account.`);
-      return;
+      return `Video duration exceeds the maximum allowed (${selectedAccount.max_video_duration_sec}s) for this account.`;
     }
-    if (!privacy) { setError('Select a privacy level.'); return; }
+    if (!title.trim()) return 'Title is required.';
+    if (!privacy) return 'Select a privacy level.';
     if (commercialSelectionMissing) {
-      setError('Select at least one commercial content option.');
+      return 'Select at least one commercial content option.';
+    }
+    return null;
+  }
+
+  async function submitSchedule() {
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
+      setConfirmOpen(false);
       return;
     }
 
+    setConfirmOpen(false);
     setSuccess(false);
     setError('');
     setSubmitting(true);
 
     try {
+      if (selectedVideo) {
+        const trimmedTitle = title.trim();
+        const normalizedDescription = description.trim();
+        const normalizedHashtags = hashtags.trim();
+        const changes: { title?: string; description?: string | null; hashtags?: string | null } = {};
+
+        if (trimmedTitle !== selectedVideo.title) {
+          changes.title = trimmedTitle;
+        }
+        if ((selectedVideo.description ?? '') !== normalizedDescription) {
+          changes.description = normalizedDescription ? normalizedDescription : null;
+        }
+        if ((selectedVideo.hashtags ?? '') !== normalizedHashtags) {
+          changes.hashtags = normalizedHashtags ? normalizedHashtags : null;
+        }
+
+        if (Object.keys(changes).length > 0) {
+          const updated = await updateVideo(selectedVideo.id, changes);
+          setVideos((prev) => prev.map((v) => (v.id === updated.id ? { ...v, ...updated } : v)));
+          setTitle(updated.title ?? '');
+          setDescription(updated.description ?? '');
+          setHashtags(updated.hashtags ?? '');
+        }
+      }
+
       await apiPost('/schedules', {
         video_id: videoId,
         account_id: accountId,
@@ -147,6 +196,17 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
     }
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError('');
+    setConfirmOpen(true);
+  }
+
   if (loadingData) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -157,6 +217,10 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
   const selectBase =
     'w-full bg-surface-darkest text-text-light text-sm border border-[rgb(97,104,117)] rounded-comfortable px-[11px] py-[11px] outline-none focus:border-action-blue transition-colors duration-150 appearance-none cursor-pointer';
+  const displayTitle = title.trim() || (selectedVideo?.title ?? 'Untitled video');
+  const channelLabel = selectedAccount
+    ? `@${selectedAccount.tiktok_username}${selectedAccount.tiktok_nickname ? ` — ${selectedAccount.tiktok_nickname}` : ''}`
+    : 'selected channel';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -210,7 +274,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
           )}
           {/* Metadata */}
           <div className="flex items-center gap-3">
-            <p className="text-sm font-medium text-text-light truncate flex-1">{selectedVideo.title}</p>
+            <p className="text-sm font-medium text-text-light truncate flex-1">{displayTitle}</p>
             {selectedVideo.duration_sec != null && (
               <span className="text-xs text-text-helper shrink-0">
                 {Math.floor(selectedVideo.duration_sec / 60)}:{String(selectedVideo.duration_sec % 60).padStart(2, '0')}
@@ -222,6 +286,31 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
               </span>
             )}
           </div>
+        </div>
+      )}
+
+      {selectedVideo && (
+        <div className="space-y-3">
+          <p className="text-xs font-medium text-text-secondary tracking-wide">Post Details</p>
+          <Input
+            label="Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+          <Input
+            label="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            multiline
+            rows={3}
+          />
+          <Input
+            label="Hashtags"
+            value={hashtags}
+            onChange={(e) => setHashtags(e.target.value)}
+            hint="Space-separated hashtags, including # symbol"
+          />
         </div>
       )}
 
@@ -404,10 +493,14 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
             {/* Contextual labels */}
             {brandOrganic && !brandContent && (
-              <p className="text-xs text-[#f59e0b]">Your video will be labeled as &apos;Promotional content&apos;</p>
+              <p className="text-xs text-[#f59e0b]">
+                Your video will be labeled “Promotional content”. This cannot be changed once your video is posted.
+              </p>
             )}
             {brandContent && (
-              <p className="text-xs text-[#f59e0b]">Your video will be labeled as &apos;Paid partnership&apos;</p>
+              <p className="text-xs text-[#f59e0b]">
+                Your video will be labeled “Paid partnership” and cannot be set to Private. This cannot be changed once your video is posted.
+              </p>
             )}
 
             {/* Warning if neither selected */}
@@ -433,6 +526,32 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         <p className="text-sm text-[#f87171] bg-[rgba(240,82,82,0.08)] border border-[rgba(240,82,82,0.2)] rounded-standard px-3 py-2">
           {error}
         </p>
+      )}
+
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-card border border-border-subtle bg-surface-dark p-5 space-y-4">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-text-light">Confirm publication</p>
+              <p className="text-sm text-text-secondary">
+                Do you really want to publish video <span className="text-text-light font-medium">{displayTitle}</span> on channel{' '}
+                <span className="text-text-light font-medium">{channelLabel}</span>?
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirmOpen(false)} type="button">
+                Cancel
+              </Button>
+              <Button onClick={submitSchedule} loading={submitting} type="button">
+                Confirm
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* TikTok compliance declaration */}
