@@ -108,7 +108,7 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
                 {s.privacy_level === 'PUBLIC_TO_EVERYONE'
                   ? 'Public'
                   : s.privacy_level === 'MUTUAL_FOLLOW_FRIENDS'
-                  ? 'Mutual'
+                  ? 'Friends'
                   : 'Private'}
               </span>
             </div>

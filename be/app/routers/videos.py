@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import StreamingResponse, Response
 from minio.error import S3Error
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +41,37 @@ class VideoOut(BaseModel):
 
     model_config = {"from_attributes": False}
 
+
+class VideoPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=150)
+    description: str | None = Field(default=None, max_length=4096)
+    hashtags: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def normalize_title(cls, v: str | None):
+        if v is None:
+            return None
+        return v.strip()
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str | None):
+        if v is None:
+            return None
+        if not v:
+            raise ValueError("title must not be empty")
+        return v
+
+    @field_validator("description", "hashtags", mode="before")
+    @classmethod
+    def normalize_optional(cls, v: str | None):
+        if v is None:
+            return None
+        if isinstance(v, str):
+            trimmed = v.strip()
+            return trimmed or None
+        return v
 
 def _build_video_out(video: Video) -> VideoOut:
     """Build VideoOut; thumbnail_url always set so frontend triggers lazy generation."""
@@ -223,6 +254,41 @@ async def list_videos(
         .order_by(Video.created_at.desc())
     )
     return [_build_video_out(v) for v in result.scalars().all()]
+
+
+@router.patch("/{video_id}", response_model=VideoOut)
+async def update_video(
+    video_id: UUID,
+    body: VideoPatch,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> VideoOut:
+    video = await db.get(Video, video_id)
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    if video.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    if video.status in ("publishing", "published"):
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot update a video while it is publishing or published",
+        )
+
+    fields = body.model_fields_set
+    if "title" in fields:
+        if body.title is None:
+            raise HTTPException(status_code=422, detail="title must not be empty")
+        video.title = body.title
+    if "description" in fields:
+        video.description = body.description
+    if "hashtags" in fields:
+        video.hashtags = body.hashtags
+
+    if fields:
+        await db.commit()
+        await db.refresh(video)
+
+    return _build_video_out(video)
 
 
 @router.get("/{video_id}/thumbnail")
