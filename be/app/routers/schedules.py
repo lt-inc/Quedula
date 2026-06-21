@@ -71,6 +71,8 @@ class ScheduleOut(BaseModel):
     id: UUID
     video_id: UUID
     account_id: UUID
+    video_title: str
+    account_username: str
     scheduled_at: datetime
     privacy_level: str
     disable_comments: bool
@@ -85,6 +87,46 @@ class ScheduleOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+def schedule_to_out(
+    schedule: Schedule,
+    video_title: str,
+    account_username: str,
+) -> ScheduleOut:
+    return ScheduleOut(
+        id=schedule.id,
+        video_id=schedule.video_id,
+        account_id=schedule.account_id,
+        video_title=video_title,
+        account_username=account_username,
+        scheduled_at=schedule.scheduled_at,
+        privacy_level=schedule.privacy_level,
+        disable_comments=schedule.disable_comments,
+        disable_duet=schedule.disable_duet,
+        disable_stitch=schedule.disable_stitch,
+        brand_content_toggle=schedule.brand_content_toggle,
+        brand_organic_toggle=schedule.brand_organic_toggle,
+        status=schedule.status,
+        tiktok_publish_id=schedule.tiktok_publish_id,
+        error_message=schedule.error_message,
+        published_at=schedule.published_at,
+        created_at=schedule.created_at,
+    )
+
+
+async def load_schedule_out(schedule_id: UUID, db: AsyncSession) -> ScheduleOut | None:
+    result = await db.execute(
+        select(Schedule, Video.title, TikTokAccount.tiktok_username)
+        .join(Video, Schedule.video_id == Video.id)
+        .join(TikTokAccount, Schedule.account_id == TikTokAccount.id)
+        .where(Schedule.id == schedule_id)
+    )
+    row = result.one_or_none()
+    if row is None:
+        return None
+    schedule, video_title, account_username = row
+    return schedule_to_out(schedule, video_title, account_username)
 
 
 class ScheduleStatusOut(BaseModel):
@@ -176,20 +218,28 @@ async def create_schedule(
     await db.commit()
     await db.refresh(schedule)
     logger.info("Created schedule %s for video %s", schedule.id, schedule.video_id)
-    return schedule
+    enriched = await load_schedule_out(schedule.id, db)
+    if enriched is None:
+        raise HTTPException(status_code=500, detail="Failed to load created schedule")
+    return enriched
 
 
 @router.get("", response_model=list[ScheduleOut])
 async def list_schedules(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> list[Schedule]:
+) -> list[ScheduleOut]:
     result = await db.execute(
-        select(Schedule)
+        select(Schedule, Video.title, TikTokAccount.tiktok_username)
+        .join(Video, Schedule.video_id == Video.id)
+        .join(TikTokAccount, Schedule.account_id == TikTokAccount.id)
         .where(Schedule.user_id == current_user.id)
         .order_by(Schedule.scheduled_at)
     )
-    return result.scalars().all()
+    return [
+        schedule_to_out(schedule, video_title, account_username)
+        for schedule, video_title, account_username in result.all()
+    ]
 
 
 @router.patch("/{schedule_id}", response_model=ScheduleOut)
@@ -301,7 +351,10 @@ async def update_schedule(
 
     await db.commit()
     await db.refresh(schedule)
-    return schedule
+    enriched = await load_schedule_out(schedule.id, db)
+    if enriched is None:
+        raise HTTPException(status_code=500, detail="Failed to load updated schedule")
+    return enriched
 
 
 @router.delete("/{schedule_id}", status_code=204)
