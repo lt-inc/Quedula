@@ -32,7 +32,7 @@ jobs:
         with:
           images: ${{ env.IMAGE_BE }}
           tags: |
-            type=sha,prefix=
+            type=sha,format=long,prefix=,priority=1000
             type=raw,value=latest
 
       - uses: docker/build-push-action@v5
@@ -64,7 +64,7 @@ jobs:
         with:
           images: ${{ env.IMAGE_FE }}
           tags: |
-            type=sha,prefix=
+            type=sha,format=long,prefix=,priority=1000
             type=raw,value=latest
 
       - uses: docker/build-push-action@v5
@@ -78,9 +78,13 @@ jobs:
 
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [build-be, build-fe]
     steps:
-      - uses: actions-hub/kubectl@master
+      # Структуру кластера (Secrets, БД, манифесты) ведёт Terraform в lt-inc/k3s.
+      # CI только меняет образы у существующих Deployment и ждёт rollout.
+      - name: Update backend image
+        uses: actions-hub/kubectl@master
         env:
           KUBE_HOST: ${{ secrets.KUBE_HOST }}
           KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
@@ -88,15 +92,17 @@ jobs:
         with:
           args: set image deployment/naeb-be naeb-be=${{ env.IMAGE_BE }}:${{ needs.build-be.outputs.image-tag }} -n admin
 
-      - uses: actions-hub/kubectl@master
+      - name: Check backend rollout
+        uses: actions-hub/kubectl@master
         env:
           KUBE_HOST: ${{ secrets.KUBE_HOST }}
           KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
           KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
         with:
-          args: rollout restart deployment/naeb-be -n admin
+          args: rollout status deployment/naeb-be -n admin --timeout=180s
 
-      - uses: actions-hub/kubectl@master
+      - name: Update frontend image
+        uses: actions-hub/kubectl@master
         env:
           KUBE_HOST: ${{ secrets.KUBE_HOST }}
           KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
@@ -104,10 +110,11 @@ jobs:
         with:
           args: set image deployment/naeb-fe naeb-fe=${{ env.IMAGE_FE }}:${{ needs.build-fe.outputs.image-tag }} -n admin
 
-      - uses: actions-hub/kubectl@master
+      - name: Check frontend rollout
+        uses: actions-hub/kubectl@master
         env:
           KUBE_HOST: ${{ secrets.KUBE_HOST }}
           KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
           KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
         with:
-          args: rollout restart deployment/naeb-fe -n admin
+          args: rollout status deployment/naeb-fe -n admin --timeout=360s
