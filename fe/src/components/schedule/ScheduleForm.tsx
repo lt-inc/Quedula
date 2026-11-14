@@ -19,6 +19,7 @@ import { formatDuration, toLocalDatetimeInput } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
+import PrivacySelect from '@/components/schedule/PrivacySelect';
 
 const BRANDED_PRIVATE_HINT = 'Branded content visibility cannot be set to private.';
 const COMMERCIAL_REQUIRED_HINT = 'You need to indicate if your content promotes yourself, a third party, or both.';
@@ -375,23 +376,14 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
       {/* ---- 4. Privacy & interactions ---- */}
       <Section step={4} title="Who can view this video">
-        <select
-          aria-label="Who can view this video"
+        <PrivacySelect
+          label="Who can view this video"
           value={privacy}
-          onChange={(e) => setPrivacy(e.target.value)}
+          options={privacyOptions}
+          onChange={setPrivacy}
           disabled={!selectedAccount}
-          className={selectBase}
-        >
-          <option value="">-- Select privacy --</option>
-          {privacyOptions.map((opt) => {
-            const blocked = opt === 'SELF_ONLY' && brandContent;
-            return (
-              <option key={opt} value={opt} disabled={blocked} title={blocked ? BRANDED_PRIVATE_HINT : undefined}>
-                {privacyLabel(opt)}
-              </option>
-            );
-          })}
-        </select>
+          disabledReasons={brandContent ? { SELF_ONLY: BRANDED_PRIVATE_HINT } : undefined}
+        />
         {brandContent && privacyOptions.includes('SELF_ONLY') && (
           <p className="text-xs text-text-helper">{BRANDED_PRIVATE_HINT}</p>
         )}
