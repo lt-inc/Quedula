@@ -18,7 +18,7 @@ export default function UploadPage() {
       <Card padding="lg">
         <CardHeader
           title="Video File"
-          description="Accepted formats: MP4, MOV, AVI, WebM — up to 500 MB"
+          description="Accepted formats: MP4, MOV, WebM — up to 500 MB"
         />
         <UploadForm />
       </Card>

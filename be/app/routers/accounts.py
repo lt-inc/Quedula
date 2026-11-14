@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 from uuid import UUID
 
 import httpx
@@ -14,9 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.account import TikTokAccount
 from app.models.user import User
-from app.config import settings
 from app.services import storage
-from app.services.tiktok import tiktok_client, decrypt_token, encrypt_token
+from app.services.creator import sync_creator_info
 from app.auth import get_current_user
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -37,6 +36,7 @@ class AccountOut(BaseModel):
     duet_disabled: bool
     stitch_disabled: bool
     can_post: bool
+    can_post_reason: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -62,6 +62,7 @@ def _build_account_out(account: TikTokAccount) -> AccountOut:
         duet_disabled=account.duet_disabled,
         stitch_disabled=account.stitch_disabled,
         can_post=account.can_post,
+        can_post_reason=account.can_post_reason,
         created_at=account.created_at,
         updated_at=account.updated_at,
     )
@@ -95,40 +96,13 @@ async def _download_and_store_avatar(account: TikTokAccount) -> None:
         logger.warning("Failed to upload avatar to MinIO for account %s: %s", account.id, exc)
 
 
-async def _refresh_account_from_tiktok(account: TikTokAccount) -> None:
-    """Refresh token (if needed) and sync creator_info fields into account."""
-    now = datetime.now(timezone.utc)
-    access_token = decrypt_token(account.access_token)
-
-    refresh_buffer_sec = settings.publish_token_refresh_buffer_sec
-    if account.token_expires_at <= now + timedelta(seconds=refresh_buffer_sec):
-        refresh_token = decrypt_token(account.refresh_token)
-        token_data = await tiktok_client.refresh_token(refresh_token)
-        new_access = token_data["access_token"]
-        new_refresh = token_data.get("refresh_token", refresh_token)
-        expires_in = int(token_data.get("expires_in", 86400))
-
-        account.access_token = encrypt_token(new_access)
-        account.refresh_token = encrypt_token(new_refresh)
-        account.token_expires_at = now + timedelta(seconds=expires_in)
-        access_token = new_access
-
-    creator_info = await tiktok_client.query_creator_info(access_token)
-
-    account.tiktok_nickname = creator_info.get("creator_nickname") or account.tiktok_nickname
-    new_avatar_url = creator_info.get("creator_avatar_url") or account.avatar_url
-    if new_avatar_url:
-        account.avatar_url = new_avatar_url
+async def _sync_account(account: TikTokAccount) -> None:
+    """Refresh token + creator_info; on TikTok errors the account is marked can_post=False
+    with a user-facing reason instead of raising."""
+    previous_avatar = account.avatar_url
+    sync = await sync_creator_info(account)
+    if sync.ok and account.avatar_url and (account.avatar_url != previous_avatar or not account.avatar_key):
         await _download_and_store_avatar(account)
-    account.privacy_level_options = {
-        "options": creator_info.get("privacy_level_options", [])
-    }
-    account.max_video_duration_sec = creator_info.get("max_video_post_duration_sec")
-    account.comment_disabled = creator_info.get("comment_disabled", False)
-    account.duet_disabled = creator_info.get("duet_disabled", False)
-    account.stitch_disabled = creator_info.get("stitch_disabled", False)
-    account.can_post = not creator_info.get("is_posting_limited", False)
-    account.updated_at = datetime.now(timezone.utc)
 
 
 @router.get("", response_model=list[AccountOut])
@@ -145,15 +119,10 @@ async def list_accounts(
     accounts = result.scalars().all()
 
     if fresh and accounts:
+        # One failing account must not break the whole list (guideline point 1b:
+        # show "try again later" for that creator only).
         for account in accounts:
-            try:
-                await _refresh_account_from_tiktok(account)
-            except Exception as exc:
-                logger.exception("Failed to refresh account %s during list", account.id)
-                raise HTTPException(
-                    status_code=502,
-                    detail=f"Failed to refresh TikTok account @{account.tiktok_username}: {exc}",
-                ) from exc
+            await _sync_account(account)
         await db.commit()
         for account in accounts:
             await db.refresh(account)
@@ -189,16 +158,11 @@ async def refresh_account(
     if account.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    try:
-        await _refresh_account_from_tiktok(account)
-        await db.commit()
-        await db.refresh(account)
-        logger.info("Refreshed account %s", account_id)
-        return _build_account_out(account)
-
-    except Exception as exc:
-        logger.exception("Failed to refresh account %s", account_id)
-        raise HTTPException(status_code=502, detail=f"TikTok refresh failed: {exc}") from exc
+    await _sync_account(account)
+    await db.commit()
+    await db.refresh(account)
+    logger.info("Refreshed account %s (can_post=%s)", account_id, account.can_post)
+    return _build_account_out(account)
 
 
 @router.get("/{account_id}/avatar")

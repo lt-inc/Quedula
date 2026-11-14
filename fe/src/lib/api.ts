@@ -1,3 +1,5 @@
+import type { PrivacyLevel } from '@/lib/privacy';
+
 const BASE = '/api';
 
 async function handleResponse<T>(res: Response): Promise<T> {
@@ -124,6 +126,8 @@ export function getVideoPreviewUrl(videoId: string): string {
 
 // ---- Types ----
 
+export type ScheduleStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed';
+
 export interface Account {
   id: string;
   tiktok_username: string;
@@ -132,6 +136,7 @@ export interface Account {
   privacy_level_options: { options: string[] };
   max_video_duration_sec: number | null;
   can_post: boolean;
+  can_post_reason: string | null;
   comment_disabled: boolean;
   duet_disabled: boolean;
   stitch_disabled: boolean;
@@ -156,8 +161,9 @@ export interface Schedule {
   account_id: string;
   account_username: string;
   scheduled_at: string;
-  status: 'pending' | 'publishing' | 'published' | 'failed';
-  privacy_level: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'SELF_ONLY';
+  status: ScheduleStatus;
+  caption: string | null;
+  privacy_level: PrivacyLevel;
   disable_comments: boolean;
   disable_duet: boolean;
   disable_stitch: boolean;

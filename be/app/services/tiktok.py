@@ -1,5 +1,4 @@
 import logging
-from datetime import datetime, timezone, timedelta
 
 import httpx
 from cryptography.fernet import Fernet
@@ -12,6 +11,52 @@ TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
 TIKTOK_CREATOR_INFO_URL = "https://open.tiktokapis.com/v2/post/publish/creator_info/query/"
 TIKTOK_PUBLISH_INIT_URL = "https://open.tiktokapis.com/v2/post/publish/video/init/"
 TIKTOK_PUBLISH_STATUS_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
+
+# creator_info / init error codes meaning "this creator cannot post right now".
+# https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info
+POSTING_BLOCKED_CODES = {
+    "spam_risk_too_many_posts": "This TikTok account has reached its daily posting limit. Please try again later.",
+    "spam_risk_user_banned_from_posting": "This TikTok account is currently banned from posting.",
+    "reached_active_user_cap": "Posting to TikTok is temporarily unavailable. Please try again later.",
+}
+AUTH_ERROR_CODES = {"access_token_invalid", "scope_not_authorized"}
+
+# Publish status values that mean TikTok is still working on the post.
+STATUS_IN_PROGRESS = {"PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "SEND_TO_USER_INBOX"}
+STATUS_COMPLETE = "PUBLISH_COMPLETE"
+STATUS_FAILED = {"FAILED", "PUBLISH_FAILED"}
+
+
+class TikTokAPIError(Exception):
+    """Error returned by the TikTok API (error.code != "ok" or non-2xx response)."""
+
+    def __init__(self, code: str, message: str = "", http_status: int | None = None, log_id: str | None = None):
+        self.code = code or "unknown_error"
+        self.message = message
+        self.http_status = http_status
+        self.log_id = log_id
+        super().__init__(f"{self.code}: {message}" if message else self.code)
+
+    @property
+    def posting_blocked(self) -> bool:
+        return self.code in POSTING_BLOCKED_CODES
+
+    @property
+    def auth_error(self) -> bool:
+        return self.code in AUTH_ERROR_CODES
+
+    @property
+    def transient(self) -> bool:
+        return self.code == "rate_limit_exceeded" or (self.http_status is not None and self.http_status >= 500)
+
+    def user_message(self) -> str:
+        if self.posting_blocked:
+            return POSTING_BLOCKED_CODES[self.code]
+        if self.auth_error:
+            return "TikTok authorization expired. Please reconnect this account."
+        if self.transient:
+            return "TikTok is temporarily unavailable. Please try again later."
+        return f"TikTok error: {self.code}"
 
 
 def _get_fernet() -> Fernet:
@@ -31,6 +76,28 @@ def encrypt_token(token: str) -> str:
 
 def decrypt_token(token: str) -> str:
     return _get_fernet().decrypt(token.encode()).decode()
+
+
+def parse_api_response(resp: httpx.Response) -> dict:
+    """Return `data` from a TikTok v2 response or raise TikTokAPIError.
+
+    TikTok puts the real reason into the JSON `error` object even for 4xx/5xx,
+    so the body is inspected before the HTTP status.
+    """
+    try:
+        body = resp.json()
+    except ValueError:
+        body = {}
+    error = body.get("error") or {}
+    code = error.get("code", "ok" if resp.is_success else "")
+    if resp.is_success and code == "ok":
+        return body.get("data") or {}
+    raise TikTokAPIError(
+        code=code or f"http_{resp.status_code}",
+        message=error.get("message", "") or resp.text[:500],
+        http_status=resp.status_code,
+        log_id=error.get("log_id") or body.get("log_id"),
+    )
 
 
 class TikTokClient:
@@ -69,7 +136,6 @@ class TikTokClient:
             )
             resp.raise_for_status()
             data = resp.json()
-            logger.debug("exchange_code response: %s", data)
             if data.get("error"):
                 raise ValueError(f"TikTok token exchange error: {data.get('error_description', data['error'])}")
             return data
@@ -90,7 +156,11 @@ class TikTokClient:
             resp.raise_for_status()
             data = resp.json()
             if data.get("error"):
-                raise ValueError(f"TikTok token refresh error: {data.get('error_description', data['error'])}")
+                raise TikTokAPIError(
+                    code="access_token_invalid",
+                    message=f"refresh failed: {data.get('error_description', data['error'])}",
+                    http_status=resp.status_code,
+                )
             return data
 
     # ------------------------------------------------------------------
@@ -98,7 +168,7 @@ class TikTokClient:
     # ------------------------------------------------------------------
 
     async def query_creator_info(self, access_token: str) -> dict:
-        """Query creator info — required before publishing to get allowed privacy levels."""
+        """Query creator info — required before rendering the post page and before publishing."""
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(
                 TIKTOK_CREATOR_INFO_URL,
@@ -107,48 +177,18 @@ class TikTokClient:
                     "Content-Type": "application/json; charset=UTF-8",
                 },
             )
-            resp.raise_for_status()
-            data = resp.json()
-            logger.debug("query_creator_info response: %s", data)
-            if data.get("error", {}).get("code", "ok") != "ok":
-                raise ValueError(f"TikTok creator info error: {data['error']}")
-            return data.get("data", {})
+        return parse_api_response(resp)
 
     # ------------------------------------------------------------------
-    # Video publishing
+    # Video publishing (Direct Post, PULL_FROM_URL)
     # ------------------------------------------------------------------
 
-    async def init_publish(
-        self,
-        access_token: str,
-        title: str,
-        video_size: int,
-        chunk_size: int,
-        total_chunk_count: int,
-        privacy_level: str = "PUBLIC_TO_EVERYONE",
-        disable_comment: bool = False,
-        disable_duet: bool = False,
-        disable_stitch: bool = False,
-        brand_content_toggle: bool = False,
-        brand_organic_toggle: bool = False,
-    ) -> dict:
-        """Initialize a video upload and get the upload URL + publish_id."""
+    async def init_publish(self, access_token: str, post_info: dict, video_url: str) -> dict:
+        """Initialize a Direct Post. TikTok downloads the file from `video_url`,
+        which must live under a URL prefix verified in the TikTok developer portal."""
         payload = {
-            "post_info": {
-                "title": title,
-                "privacy_level": privacy_level,
-                "disable_comment": disable_comment,
-                "disable_duet": disable_duet,
-                "disable_stitch": disable_stitch,
-                "brand_content_toggle": brand_content_toggle,
-                "brand_organic_toggle": brand_organic_toggle,
-            },
-            "source_info": {
-                "source": "FILE_UPLOAD",
-                "video_size": video_size,
-                "chunk_size": chunk_size,
-                "total_chunk_count": total_chunk_count,
-            },
+            "post_info": post_info,
+            "source_info": {"source": "PULL_FROM_URL", "video_url": video_url},
         }
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(
@@ -159,51 +199,12 @@ class TikTokClient:
                     "Content-Type": "application/json; charset=UTF-8",
                 },
             )
-            if not resp.is_success:
-                logger.error("TikTok init_publish error %s: %s", resp.status_code, resp.text)
-            resp.raise_for_status()
-            data = resp.json()
-            logger.info("init_publish response: %s", data)
-            if data.get("error", {}).get("code", "ok") != "ok":
-                raise ValueError(f"TikTok init publish error: {data['error']}")
-            return data.get("data", {})
-
-    async def upload_video(
-        self,
-        upload_url: str,
-        video_bytes: bytes,
-        chunk_size: int = 10 * 1024 * 1024,
-    ) -> None:
-        """Upload video file in chunks to the TikTok upload URL."""
-        total_size = len(video_bytes)
-        total_chunks = (total_size + chunk_size - 1) // chunk_size
-
-        async with httpx.AsyncClient(timeout=300) as client:
-            for chunk_index in range(total_chunks):
-                start = chunk_index * chunk_size
-                end = min(start + chunk_size, total_size)
-                chunk_data = video_bytes[start:end]
-                content_range = f"bytes {start}-{end - 1}/{total_size}"
-
-                logger.info(
-                    "Uploading chunk %d/%d (%s)",
-                    chunk_index + 1,
-                    total_chunks,
-                    content_range,
-                )
-                resp = await client.put(
-                    upload_url,
-                    content=chunk_data,
-                    headers={
-                        "Content-Range": content_range,
-                        "Content-Type": "video/mp4",
-                        "Content-Length": str(len(chunk_data)),
-                    },
-                )
-                resp.raise_for_status()
+        data = parse_api_response(resp)
+        logger.info("init_publish ok: publish_id=%s", data.get("publish_id"))
+        return data
 
     async def check_publish_status(self, access_token: str, publish_id: str) -> dict:
-        """Poll publish status for a given publish_id."""
+        """Fetch publish status for a given publish_id."""
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(
                 TIKTOK_PUBLISH_STATUS_URL,
@@ -213,11 +214,7 @@ class TikTokClient:
                     "Content-Type": "application/json; charset=UTF-8",
                 },
             )
-            resp.raise_for_status()
-            data = resp.json()
-            if data.get("error", {}).get("code", "ok") != "ok":
-                raise ValueError(f"TikTok status check error: {data['error']}")
-            return data.get("data", {})
+        return parse_api_response(resp)
 
 
 # Singleton

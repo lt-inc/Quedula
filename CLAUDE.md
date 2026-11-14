@@ -101,12 +101,18 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 | `SCHEDULER_INTERVAL_SEC` | ConfigMap | 30 |
 | `OTEL_SERVICE_NAME` | ConfigMap | naebalus |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | ConfigMap | http://tempo.monitoring.svc:4317 |
+| `MEDIA_PUBLIC_BASE_URL` | ConfigMap | https://www.quedula.me/api/media/ — префикс, с которого TikTok скачивает видео (PULL_FROM_URL) |
+| `TOKEN_REFRESH_BUFFER_SEC` | ConfigMap | 600 — обновлять access token, если до истечения меньше |
+| `PUBLISH_STATUS_TIMEOUT_HOURS` | ConfigMap | 24 — сколько ждать финальный статус TikTok до `unconfirmed` |
 
 ## TikTok API
 
 - **OAuth redirect:** `/api/auth/tiktok` → TikTok → `/api/auth/tiktok/callback`
 - **Скоупы:** `video.publish`, `user.info.basic`
 - **Direct Post:** включён в TikTok Developer Portal → Content Posting API
+- **Загрузка видео:** только `PULL_FROM_URL`. TikTok скачивает файл с `MEDIA_PUBLIC_BASE_URL{token}` (`be/app/routers/media.py`, одноразовый токен на публикацию). Префикс `https://www.quedula.me/api/media/` должен быть верифицирован в TikTok Developer Portal → Manage URL properties; без редиректов.
+- **creator_info:** в ответе нет флага «можно постить»; запрет приходит кодами ошибок (`spam_risk_*`, `reached_active_user_cap`) → `tiktok_accounts.can_post=false` + `can_post_reason`.
+- **Подпись:** `schedules.caption` — ровно тот текст, который пользователь подтвердил; уходит в `post_info.title` (≤ 2200 UTF-16).
 - **Sandbox ограничение:** до получения аудита можно публиковать только на приватные аккаунты (`SELF_ONLY` + аккаунт должен быть приватным в настройках TikTok)
 - **Аудит:** не подан, ждём рабочее демо
 
@@ -115,7 +121,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 - `users` — пользователи платформы
 - `tiktok_accounts` — привязанные TikTok аккаунты (токены зашифрованы Fernet)
 - `videos` — загруженные видео (хранятся в MinIO `naeb/videos/{user_id}/{filename}`)
-- `schedules` — запланированные публикации (статусы: pending → publishing → published/failed)
+- `schedules` — запланированные публикации (статусы: pending → publishing → published/failed/unconfirmed; unconfirmed = исход неизвестен, автоматически не переотправляется)
 
 ## Известные проблемы / TODO
 

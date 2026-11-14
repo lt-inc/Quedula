@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Schedule } from '@/lib/api';
 import { apiGet, apiDelete } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
+import { privacyLabel } from '@/lib/privacy';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
@@ -104,16 +105,20 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
             <div className="flex items-center gap-3 mt-1 flex-wrap">
               <span className="text-xs text-text-helper">@{s.account_username}</span>
               <span className="text-xs text-[#404450]">{formatDate(s.scheduled_at)}</span>
-              <span className="text-xs text-[#404450] capitalize">
-                {s.privacy_level === 'PUBLIC_TO_EVERYONE'
-                  ? 'Public'
-                  : s.privacy_level === 'MUTUAL_FOLLOW_FRIENDS'
-                  ? 'Friends'
-                  : 'Private'}
-              </span>
+              <span className="text-xs text-[#404450]">{privacyLabel(s.privacy_level)}</span>
             </div>
+            {s.status === 'publishing' && (
+              <p className="text-xs text-text-helper mt-1">
+                Processing on TikTok. It may take a few minutes for the post to appear on your profile.
+              </p>
+            )}
             {s.error_message && (
-              <p className="text-xs text-[#f87171] mt-1 truncate">{s.error_message}</p>
+              <p
+                className={`text-xs mt-1 ${s.status === 'unconfirmed' ? 'text-[#fbbf24]' : 'text-[#f87171]'}`}
+                title={s.error_message}
+              >
+                {s.error_message}
+              </p>
             )}
           </div>
 

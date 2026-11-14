@@ -88,6 +88,25 @@ def get_object_range(object_key: str, offset: int, length: int):
     return response
 
 
+def stat_object(object_key: str) -> tuple[int, str]:
+    """Return (size_bytes, content_type) of an object; raises S3Error if missing."""
+    client = _get_client()
+    stat = client.stat_object(settings.s3_bucket, object_key)
+    return stat.size, stat.content_type or "application/octet-stream"
+
+
+def iter_object(object_key: str, offset: int = 0, length: int = 0, chunk_size: int = 1 << 20):
+    """Yield object bytes (optionally a range) in chunks. Blocking — Starlette runs it in a threadpool."""
+    client = _get_client()
+    response = client.get_object(settings.s3_bucket, object_key, offset=offset, length=length)
+    try:
+        for chunk in response.stream(amt=chunk_size):
+            yield chunk
+    finally:
+        response.close()
+        response.release_conn()
+
+
 def upload_bytes(data: bytes, object_key: str, content_type: str) -> str:
     """Upload arbitrary bytes to MinIO with the given content-type. Returns object key."""
     client = _get_client()
