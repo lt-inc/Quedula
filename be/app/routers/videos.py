@@ -22,7 +22,7 @@ from app.auth import get_current_user
 router = APIRouter(prefix="/videos", tags=["videos"])
 logger = logging.getLogger(__name__)
 
-ALLOWED_CONTENT_TYPES = {"video/mp4", "video/quicktime", "video/x-msvideo", "video/webm"}
+ALLOWED_CONTENT_TYPES = {"video/mp4", "video/quicktime", "video/webm"}  # formats TikTok accepts
 
 
 class VideoOut(BaseModel):

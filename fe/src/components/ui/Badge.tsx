@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-type Status = 'pending' | 'publishing' | 'published' | 'failed';
+type Status = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed';
 
 interface BadgeProps {
   status: Status;
@@ -32,10 +32,16 @@ const config: Record<Status, { label: string; dot: string; text: string; bg: str
     text: 'text-[#f87171]',
     bg: 'bg-[rgba(240,82,82,0.1)]',
   },
+  unconfirmed: {
+    label: 'Check TikTok',
+    dot: 'bg-[#f59e0b]',
+    text: 'text-[#fbbf24]',
+    bg: 'bg-[rgba(245,158,11,0.1)]',
+  },
 };
 
 export default function Badge({ status, label }: BadgeProps) {
-  const c = config[status];
+  const c = config[status] ?? config.pending;
   return (
     <span
       className={cn(

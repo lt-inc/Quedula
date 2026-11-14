@@ -36,6 +36,8 @@ class TikTokAccount(Base):
     duet_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     stitch_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     can_post: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # User-facing reason when the last creator_info check said the creator cannot post.
+    can_post_reason: Mapped[str | None] = mapped_column(String(512), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=text("now()"),

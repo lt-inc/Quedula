@@ -7,7 +7,7 @@ import { cn, formatBytes } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 
-const ACCEPTED = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
+const ACCEPTED = ['video/mp4', 'video/quicktime', 'video/webm'];
 const MAX_SIZE = 500 * 1024 * 1024; // 500 MB
 
 export default function UploadForm() {
@@ -29,7 +29,7 @@ export default function UploadForm() {
 
   function acceptFile(f: File) {
     if (!ACCEPTED.includes(f.type)) {
-      setError('Unsupported format. Use MP4, MOV, AVI, or WebM.');
+      setError('Unsupported format. Use MP4, MOV or WebM.');
       return;
     }
     if (f.size > MAX_SIZE) {
@@ -125,7 +125,7 @@ export default function UploadForm() {
               <p className="text-sm font-medium text-text-secondary">
                 Drop video here or <span className="text-link-blue">browse</span>
               </p>
-              <p className="text-xs text-text-helper mt-1">MP4, MOV, AVI, WebM &middot; max 500 MB</p>
+              <p className="text-xs text-text-helper mt-1">MP4, MOV, WebM &middot; max 500 MB</p>
             </div>
           </div>
         )}

@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from types import SimpleNamespace
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,6 +14,9 @@ from app.models.video import Video
 from app.models.account import TikTokAccount
 from app.models.user import User
 from app.auth import get_current_user
+from app.services.caption import normalize_caption
+from app.services.creator import sync_creator_info
+from app.services.post_rules import CreatorConstraints, PostSettingsError, validate_post_settings
 
 router = APIRouter(prefix="/schedules", tags=["schedules"])
 logger = logging.getLogger(__name__)
@@ -29,10 +33,12 @@ class ScheduleCreate(BaseModel):
     video_id: UUID
     account_id: UUID
     scheduled_at: datetime
+    # Exact text shown to the user and sent to TikTok as the post caption.
+    caption: str
     privacy_level: str
-    disable_comments: bool = False
-    disable_duet: bool = False
-    disable_stitch: bool = False
+    disable_comments: bool = True
+    disable_duet: bool = True
+    disable_stitch: bool = True
     brand_content_toggle: bool = False
     brand_organic_toggle: bool = False
 
@@ -43,15 +49,21 @@ class ScheduleCreate(BaseModel):
             raise ValueError(f"Invalid privacy_level: {v}")
         return v
 
+    @field_validator("caption")
+    @classmethod
+    def validate_caption(cls, v: str) -> str:
+        return normalize_caption(v)
+
     @model_validator(mode="after")
     def validate_branded_content_privacy(self):
         if self.brand_content_toggle and self.privacy_level == "SELF_ONLY":
-            raise ValueError("Branded content cannot be set to private (SELF_ONLY)")
+            raise ValueError("Branded content visibility cannot be set to private.")
         return self
 
 
 class SchedulePatch(BaseModel):
     scheduled_at: datetime | None = None
+    caption: str | None = None
     privacy_level: str | None = None
     disable_comments: bool | None = None
     disable_duet: bool | None = None
@@ -66,6 +78,11 @@ class SchedulePatch(BaseModel):
             raise ValueError(f"Invalid privacy_level: {v}")
         return v
 
+    @field_validator("caption")
+    @classmethod
+    def validate_caption(cls, v: str | None) -> str | None:
+        return normalize_caption(v) if v is not None else None
+
 
 class ScheduleOut(BaseModel):
     id: UUID
@@ -74,6 +91,7 @@ class ScheduleOut(BaseModel):
     video_title: str
     account_username: str
     scheduled_at: datetime
+    caption: str | None
     privacy_level: str
     disable_comments: bool
     disable_duet: bool
@@ -101,6 +119,7 @@ def schedule_to_out(
         video_title=video_title,
         account_username=account_username,
         scheduled_at=schedule.scheduled_at,
+        caption=schedule.caption,
         privacy_level=schedule.privacy_level,
         disable_comments=schedule.disable_comments,
         disable_duet=schedule.disable_duet,
@@ -137,72 +156,59 @@ class ScheduleStatusOut(BaseModel):
     published_at: datetime | None
 
 
+async def _check_creator_now(account: TikTokAccount, db: AsyncSession) -> CreatorConstraints:
+    """Re-query creator_info at the moment the user confirms the post."""
+    sync = await sync_creator_info(account)
+    await db.commit()  # persist refreshed token / can_post state either way
+    if not sync.ok:
+        raise HTTPException(status_code=422, detail=sync.error or "This creator cannot post right now. Try again later.")
+    return CreatorConstraints.from_creator_info(sync.info)
+
+
+def _validate(constraints: CreatorConstraints, schedule_like, video: Video) -> None:
+    try:
+        validate_post_settings(
+            constraints,
+            privacy_level=schedule_like.privacy_level,
+            disable_comment=schedule_like.disable_comments,
+            disable_duet=schedule_like.disable_duet,
+            disable_stitch=schedule_like.disable_stitch,
+            brand_content=schedule_like.brand_content_toggle,
+            video_duration_sec=video.duration_sec,
+        )
+    except PostSettingsError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.post("", response_model=ScheduleOut, status_code=201)
 async def create_schedule(
     body: ScheduleCreate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> Schedule:
-    # Validate video exists and belongs to user
+) -> ScheduleOut:
     video = await db.get(Video, body.video_id)
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
     if video.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
     if video.status in ("publishing", "published"):
-        raise HTTPException(
-            status_code=409,
-            detail=f"Video is already in status '{video.status}'",
-        )
+        raise HTTPException(status_code=409, detail=f"Video is already in status '{video.status}'")
 
-    # Validate account exists and belongs to user
     account = await db.get(TikTokAccount, body.account_id)
     if account is None:
         raise HTTPException(status_code=404, detail="TikTok account not found")
     if account.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
-    if not account.can_post:
-        raise HTTPException(
-            status_code=422,
-            detail="This TikTok account is currently rate-limited. Try again later.",
-        )
 
-    privacy_options = []
-    if isinstance(account.privacy_level_options, dict):
-        privacy_options = account.privacy_level_options.get("options", []) or []
-    if privacy_options and body.privacy_level not in privacy_options:
-        raise HTTPException(
-            status_code=422,
-            detail="Selected privacy level is not available for this TikTok account.",
-        )
-
-    if account.max_video_duration_sec is not None:
-        if video.duration_sec is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Video duration is unavailable. Re-upload the video and try again.",
-            )
-        if video.duration_sec > account.max_video_duration_sec:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "Video duration exceeds this account's maximum allowed duration "
-                    f"({account.max_video_duration_sec}s)."
-                ),
-            )
-
-    if account.comment_disabled and not body.disable_comments:
-        raise HTTPException(status_code=422, detail="Comments cannot be enabled for this creator.")
-    if account.duet_disabled and not body.disable_duet:
-        raise HTTPException(status_code=422, detail="Duet cannot be enabled for this creator.")
-    if account.stitch_disabled and not body.disable_stitch:
-        raise HTTPException(status_code=422, detail="Stitch cannot be enabled for this creator.")
+    constraints = await _check_creator_now(account, db)
+    _validate(constraints, body, video)
 
     schedule = Schedule(
         user_id=current_user.id,
         video_id=body.video_id,
         account_id=body.account_id,
         scheduled_at=body.scheduled_at,
+        caption=body.caption,
         privacy_level=body.privacy_level,
         disable_comments=body.disable_comments,
         disable_duet=body.disable_duet,
@@ -211,8 +217,6 @@ async def create_schedule(
         brand_organic_toggle=body.brand_organic_toggle,
     )
     db.add(schedule)
-
-    # Mark video as scheduled
     video.status = "scheduled"
 
     await db.commit()
@@ -248,7 +252,7 @@ async def update_schedule(
     body: SchedulePatch,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> Schedule:
+) -> ScheduleOut:
     schedule = await db.get(Schedule, schedule_id)
     if schedule is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -260,95 +264,26 @@ async def update_schedule(
         raise HTTPException(status_code=403, detail="Forbidden")
     if account is None or account.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
-    if schedule.status not in ("pending",):
-        raise HTTPException(
-            status_code=409,
-            detail=f"Cannot modify schedule in status '{schedule.status}'",
-        )
+    if schedule.status != "pending":
+        raise HTTPException(status_code=409, detail=f"Cannot modify schedule in status '{schedule.status}'")
 
-    if body.scheduled_at is not None:
-        schedule.scheduled_at = body.scheduled_at
-    if body.privacy_level is not None:
-        schedule.privacy_level = body.privacy_level
-    if body.disable_comments is not None:
-        schedule.disable_comments = body.disable_comments
-    if body.disable_duet is not None:
-        schedule.disable_duet = body.disable_duet
-    if body.disable_stitch is not None:
-        schedule.disable_stitch = body.disable_stitch
-    if body.brand_content_toggle is not None:
-        schedule.brand_content_toggle = body.brand_content_toggle
-    if body.brand_organic_toggle is not None:
-        schedule.brand_organic_toggle = body.brand_organic_toggle
-
-    effective_brand_content = (
-        body.brand_content_toggle
-        if body.brand_content_toggle is not None
-        else schedule.brand_content_toggle
+    fields = (
+        "scheduled_at", "caption", "privacy_level", "disable_comments", "disable_duet",
+        "disable_stitch", "brand_content_toggle", "brand_organic_toggle",
     )
-    effective_privacy = (
-        body.privacy_level
-        if body.privacy_level is not None
-        else schedule.privacy_level
-    )
-    if effective_brand_content and effective_privacy == "SELF_ONLY":
-        raise HTTPException(
-            status_code=422,
-            detail="Branded content cannot be set to private (SELF_ONLY)",
-        )
+    updated = SimpleNamespace(**{
+        name: getattr(body, name) if getattr(body, name) is not None else getattr(schedule, name)
+        for name in fields
+    })
+    if updated.brand_content_toggle and updated.privacy_level == "SELF_ONLY":
+        raise HTTPException(status_code=422, detail="Branded content visibility cannot be set to private.")
 
-    privacy_options = []
-    if isinstance(account.privacy_level_options, dict):
-        privacy_options = account.privacy_level_options.get("options", []) or []
-    if privacy_options and effective_privacy not in privacy_options:
-        raise HTTPException(
-            status_code=422,
-            detail="Selected privacy level is not available for this TikTok account.",
-        )
+    # Validate before touching the row: _check_creator_now commits the session.
+    constraints = await _check_creator_now(account, db)
+    _validate(constraints, updated, video)
 
-    if not account.can_post:
-        raise HTTPException(
-            status_code=422,
-            detail="This TikTok account is currently rate-limited. Try again later.",
-        )
-
-    if account.max_video_duration_sec is not None:
-        if video.duration_sec is None:
-            raise HTTPException(
-                status_code=422,
-                detail="Video duration is unavailable. Re-upload the video and try again.",
-            )
-        if video.duration_sec > account.max_video_duration_sec:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "Video duration exceeds this account's maximum allowed duration "
-                    f"({account.max_video_duration_sec}s)."
-                ),
-            )
-
-    effective_disable_comments = (
-        body.disable_comments
-        if body.disable_comments is not None
-        else schedule.disable_comments
-    )
-    effective_disable_duet = (
-        body.disable_duet
-        if body.disable_duet is not None
-        else schedule.disable_duet
-    )
-    effective_disable_stitch = (
-        body.disable_stitch
-        if body.disable_stitch is not None
-        else schedule.disable_stitch
-    )
-    if account.comment_disabled and not effective_disable_comments:
-        raise HTTPException(status_code=422, detail="Comments cannot be enabled for this creator.")
-    if account.duet_disabled and not effective_disable_duet:
-        raise HTTPException(status_code=422, detail="Duet cannot be enabled for this creator.")
-    if account.stitch_disabled and not effective_disable_stitch:
-        raise HTTPException(status_code=422, detail="Stitch cannot be enabled for this creator.")
-
+    for name in fields:
+        setattr(schedule, name, getattr(updated, name))
     await db.commit()
     await db.refresh(schedule)
     enriched = await load_schedule_out(schedule.id, db)
@@ -372,12 +307,8 @@ async def cancel_schedule(
     if video is None or video.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Forbidden")
     if schedule.status in ("publishing", "published"):
-        raise HTTPException(
-            status_code=409,
-            detail=f"Cannot cancel schedule in status '{schedule.status}'",
-        )
+        raise HTTPException(status_code=409, detail=f"Cannot cancel schedule in status '{schedule.status}'")
 
-    # Reset video status to uploaded if this was the only pending schedule
     if video.status == "scheduled":
         video.status = "uploaded"
 

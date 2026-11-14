@@ -31,8 +31,8 @@ const features = [
         <path d="M4 10h12M10 4v12" stroke="#656a76" strokeWidth="1.4" strokeLinecap="round"/>
       </svg>
     ),
-    title: 'Bulk Upload',
-    description: 'Upload MP4, MOV, AVI and WebM files up to 500 MB with drag & drop.',
+    title: 'Simple Upload',
+    description: 'Drag & drop MP4, MOV or WebM files up to 500 MB and preview them before posting.',
   },
   {
     icon: (
@@ -55,7 +55,7 @@ export default function Landing() {
           {/* Tag */}
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-comfortable border border-border-subtle bg-surface-dark text-xs text-text-helper mb-8">
             <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]" />
-            Now in beta — free during preview
+            Plan your TikTok posts ahead
           </div>
 
           <h1
@@ -126,8 +126,8 @@ export default function Landing() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               { step: '01', title: 'Connect Account', body: 'Authorize via TikTok OAuth. Your credentials are encrypted and never shared.' },
-              { step: '02', title: 'Upload Video', body: 'Drag & drop your video, add title, description, and hashtags.' },
-              { step: '03', title: 'Schedule & Relax', body: 'Pick the publish time. We post automatically and notify you on completion.' },
+              { step: '02', title: 'Upload Video', body: 'Drag & drop your video and write the caption with hashtags.' },
+              { step: '03', title: 'Schedule & Relax', body: 'Review caption, privacy and disclosure settings, confirm, and pick the publish time. We publish it then and show you the status.' },
             ].map((item) => (
               <div key={item.step} className="flex gap-4">
                 <div className="text-3xl font-bold text-[rgba(178,182,189,0.12)] leading-none shrink-0 pt-0.5 w-10">

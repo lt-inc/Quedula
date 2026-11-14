@@ -449,6 +449,7 @@ async def tiktok_callback(
             account.duet_disabled = creator_info.get("duet_disabled", False)
             account.stitch_disabled = creator_info.get("stitch_disabled", False)
             account.can_post = True
+            account.can_post_reason = None
             account.updated_at = datetime.now(timezone.utc)
             logger.info("Updated TikTok account for %s (user %s)", creator_username, user.id)
         await db.commit()

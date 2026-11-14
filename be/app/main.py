@@ -8,7 +8,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.config import settings
 from app.tracing import setup_tracing
-from app.routers import auth, accounts, videos, schedules, publish
+from app.routers import auth, accounts, videos, schedules, media
 from app.scheduler.worker import scheduler_loop
 
 
@@ -53,7 +53,7 @@ app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(videos.router)
 app.include_router(schedules.router)
-app.include_router(publish.router)
+app.include_router(media.router)
 
 
 # ------------------------------------------------------------------

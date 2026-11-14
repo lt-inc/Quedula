@@ -27,12 +27,18 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from_email: str = "noreply@legendary-trio.me"
     smtp_use_tls: bool = True
-    publish_api_key: str = ""
-    publish_endpoint_max_video_mb: int = Field(default=256, ge=1)
-    publish_endpoint_rate_limit_sec: int = Field(default=10, ge=0)
-    publish_poll_interval_sec: int = Field(default=10, ge=1)
-    publish_poll_max_attempts: int = Field(default=30, ge=1)
-    publish_token_refresh_buffer_sec: int = Field(default=30, ge=0)
+    # Refresh the TikTok access token when it expires within this many seconds.
+    token_refresh_buffer_sec: int = Field(default=600, ge=0)
+    # Public URL prefix that TikTok pulls videos from (PULL_FROM_URL).
+    # Must be verified in the TikTok developer portal (Manage URL properties)
+    # and must be served directly, without redirects.
+    media_public_base_url: str = "https://www.quedula.me/api/media/"
+    media_url_ttl_hours: int = Field(default=24, ge=1)
+    # Worker: how long a claimed schedule is leased before it is considered stuck.
+    publish_claim_lease_sec: int = Field(default=600, ge=60)
+    publish_batch_size: int = Field(default=5, ge=1)
+    # How long to keep polling TikTok before marking a post as unconfirmed.
+    publish_status_timeout_hours: int = Field(default=24, ge=1)
 
 
 settings = Settings()
