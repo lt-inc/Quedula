@@ -11,6 +11,12 @@ const ALLOW_SUBMIT = process.env.E2E_ALLOW_SUBMIT === '1';
 
 const COMMERCIAL_REQUIRED_HINT = 'You need to indicate if your content promotes yourself, a third party, or both.';
 const BRANDED_PRIVATE_HINT = 'Branded content visibility cannot be set to private.';
+const PRIVACY_LABELS: Record<string, string> = {
+  PUBLIC_TO_EVERYONE: 'Everyone',
+  MUTUAL_FOLLOW_FRIENDS: 'Friends',
+  FOLLOWER_OF_CREATOR: 'Followers',
+  SELF_ONLY: 'Only me',
+};
 
 class Composer {
   constructor(private page: Page) {}
@@ -40,6 +46,22 @@ class Composer {
   yourBrand() { return this.page.locator('label', { hasText: 'Your brand' }).locator('input[type="checkbox"]'); }
   brandedContent() { return this.page.locator('label', { hasText: 'Branded content' }).locator('input[type="checkbox"]'); }
   submit() { return this.page.getByRole('button', { name: 'Schedule Post' }); }
+  privacyOption(value: string) {
+    return this.page.getByRole('listbox', { name: 'Who can view this video' }).getByRole('option', { name: PRIVACY_LABELS[value] });
+  }
+  async privacyValues(): Promise<string[]> {
+    await this.privacy().click();
+    const labels = await this.page.getByRole('listbox', { name: 'Who can view this video' }).getByRole('option').evaluateAll((els) =>
+      els.map((e) => e.firstElementChild?.firstChild?.textContent?.trim() ?? ''),
+    );
+    await this.page.keyboard.press('Escape');
+    return labels.map((l) => Object.keys(PRIVACY_LABELS).find((k) => PRIVACY_LABELS[k] === l) ?? l);
+  }
+  async choosePrivacy(value: string) {
+    await this.privacy().click();
+    await this.privacyOption(value).click();
+    await expect(this.privacy()).toHaveAttribute('data-value', value);
+  }
 
   async hasAccount() { return (await this.creatorCard().count()) > 0; }
   async selectFirstVideo(): Promise<boolean> {
@@ -88,10 +110,9 @@ test.describe('TikTok audit — composer', () => {
 
   test('privacy has no default and options come from creator info (Point 2b)', async ({ page }) => {
     const c = await openComposer(page);
-    await expect(c.privacy()).toHaveValue('');
-    const values = await c.privacy().locator('option:not([value=""])').evaluateAll((els) =>
-      els.map((e) => (e as HTMLOptionElement).value),
-    );
+    await expect(c.privacy()).toHaveAttribute('data-value', '');
+    await expect(c.privacy()).toHaveText(/Select privacy/);
+    const values = await c.privacyValues();
     for (const v of values) {
       expect(v).toMatch(/^(PUBLIC_TO_EVERYONE|MUTUAL_FOLLOW_FRIENDS|FOLLOWER_OF_CREATOR|SELF_ONLY)$/);
     }
@@ -128,21 +149,26 @@ test.describe('TikTok audit — composer', () => {
 
   test('branded content and "Only me" exclude each other with an explanation', async ({ page }) => {
     const c = await openComposer(page);
-    const hasSelfOnly = (await c.privacy().locator('option[value="SELF_ONLY"]').count()) > 0;
-    if (!hasSelfOnly) test.skip(true, 'creator has no SELF_ONLY option');
+    const values = await c.privacyValues();
+    if (!values.includes('SELF_ONLY')) test.skip(true, 'creator has no SELF_ONLY option');
 
-    await c.privacy().selectOption('SELF_ONLY');
+    await c.choosePrivacy('SELF_ONLY');
     await c.disclosureSwitch().check({ force: true });
     await expect(c.brandedContent()).toBeDisabled();
     await expect(page.getByText(BRANDED_PRIVATE_HINT).first()).toBeVisible();
-    await expect(c.privacy()).toHaveValue('SELF_ONLY'); // never silently changed
+    await expect(c.privacy()).toHaveAttribute('data-value', 'SELF_ONLY'); // never silently changed
 
-    await c.privacy().selectOption({ index: 0 });
-    const other = await c.privacy().locator('option:not([value=""]):not([value="SELF_ONLY"])').first().getAttribute('value');
+    const other = values.find((v) => v !== 'SELF_ONLY');
     if (other) {
-      await c.privacy().selectOption(other);
+      await c.choosePrivacy(other);
       await c.brandedContent().check({ force: true });
-      await expect(c.privacy().locator('option[value="SELF_ONLY"]')).toBeDisabled();
+      await c.privacy().click();
+      const onlyMe = c.privacyOption('SELF_ONLY');
+      await expect(onlyMe).toHaveAttribute('aria-disabled', 'true');
+      await onlyMe.hover();
+      await expect(page.getByRole('tooltip')).toHaveText(BRANDED_PRIVATE_HINT);
+      await onlyMe.click({ force: true });
+      await expect(c.privacy()).toHaveAttribute('data-value', other); // disabled option is not selectable
     }
   });
 
@@ -166,8 +192,7 @@ test.describe('TikTok audit — composer', () => {
     const c = await openComposer(page);
     if (!(await c.hasAccount()) || !(await c.selectFirstVideo())) test.skip(true, 'needs account and video');
 
-    const value = await c.privacy().locator('option:not([value=""])').first().getAttribute('value');
-    await c.privacy().selectOption(value!);
+    await c.choosePrivacy((await c.privacyValues())[0]);
     const future = new Date(Date.now() + 30 * 24 * 3600 * 1000);
     const pad = (n: number) => String(n).padStart(2, '0');
     await page.locator('input[type="datetime-local"]').fill(
