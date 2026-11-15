@@ -10,6 +10,7 @@ const links = [
   { href: '/accounts', label: 'Accounts' },
   { href: '/upload', label: 'Upload' },
   { href: '/schedule', label: 'Schedule' },
+  { href: '/calendar', label: 'Calendar' },
   { href: '/settings', label: 'Settings' },
 ];
 
@@ -19,7 +20,7 @@ export default function Nav() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border-subtle bg-surface-darkest/80 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between gap-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -31,7 +32,7 @@ export default function Nav() {
 
         {/* Nav links — only when authenticated */}
         {!loading && user && (
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 min-w-0 overflow-x-auto">
             {links.map((link) => {
               const active = pathname === link.href || pathname.startsWith(link.href + '/');
               return (
@@ -39,7 +40,7 @@ export default function Nav() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    'px-3 py-1.5 rounded-standard text-sm transition-colors duration-150',
+                    'px-3 py-1.5 rounded-standard text-sm whitespace-nowrap transition-colors duration-150',
                     active
                       ? 'text-text-light bg-[rgba(178,182,189,0.1)]'
                       : 'text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]',
@@ -56,7 +57,7 @@ export default function Nav() {
         <div className="flex items-center gap-3 shrink-0">
           {loading ? null : user ? (
             <>
-              <span className="text-sm text-text-helper">{user.email}</span>
+              <span className="hidden md:inline text-sm text-text-helper">{user.email}</span>
               <button
                 onClick={() => logout()}
                 className="text-sm px-3 py-1.5 rounded-standard text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)] transition-colors duration-150"

@@ -1,9 +1,9 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -165,6 +165,18 @@ async def _check_creator_now(account: TikTokAccount, db: AsyncSession) -> Creato
     return CreatorConstraints.from_creator_info(sync.info)
 
 
+def as_utc(value: datetime) -> datetime:
+    """Treat naive datetimes from clients as UTC."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def ensure_reschedule_in_future(new_time: datetime, now: datetime | None = None) -> None:
+    """A pending post can only be moved to a moment that has not passed yet."""
+    now = now or datetime.now(timezone.utc)
+    if as_utc(new_time) <= now:
+        raise HTTPException(status_code=422, detail="Choose a publish time in the future.")
+
+
 def _validate(constraints: CreatorConstraints, schedule_like, video: Video) -> None:
     try:
         validate_post_settings(
@@ -230,16 +242,27 @@ async def create_schedule(
 
 @router.get("", response_model=list[ScheduleOut])
 async def list_schedules(
+    start: datetime | None = Query(None, description="Only schedules at or after this time (ISO 8601)"),
+    end: datetime | None = Query(None, description="Only schedules before this time (ISO 8601)"),
+    account_id: UUID | None = Query(None, description="Only schedules for this TikTok account"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[ScheduleOut]:
-    result = await db.execute(
+    if start is not None and end is not None and as_utc(end) <= as_utc(start):
+        raise HTTPException(status_code=422, detail="'end' must be after 'start'")
+    query = (
         select(Schedule, Video.title, TikTokAccount.tiktok_username)
         .join(Video, Schedule.video_id == Video.id)
         .join(TikTokAccount, Schedule.account_id == TikTokAccount.id)
         .where(Schedule.user_id == current_user.id)
-        .order_by(Schedule.scheduled_at)
     )
+    if start is not None:
+        query = query.where(Schedule.scheduled_at >= as_utc(start))
+    if end is not None:
+        query = query.where(Schedule.scheduled_at < as_utc(end))
+    if account_id is not None:
+        query = query.where(Schedule.account_id == account_id)
+    result = await db.execute(query.order_by(Schedule.scheduled_at))
     return [
         schedule_to_out(schedule, video_title, account_username)
         for schedule, video_title, account_username in result.all()
@@ -266,6 +289,8 @@ async def update_schedule(
         raise HTTPException(status_code=403, detail="Forbidden")
     if schedule.status != "pending":
         raise HTTPException(status_code=409, detail=f"Cannot modify schedule in status '{schedule.status}'")
+    if body.scheduled_at is not None and as_utc(body.scheduled_at) != as_utc(schedule.scheduled_at):
+        ensure_reschedule_in_future(body.scheduled_at)
 
     fields = (
         "scheduled_at", "caption", "privacy_level", "disable_comments", "disable_duet",
