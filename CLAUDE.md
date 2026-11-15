@@ -58,7 +58,7 @@ naebalus/
 │   └── docker/Dockerfile
 ├── fe/
 │   ├── src/
-│   │   ├── app/             # layout, page, dashboard, accounts, upload, schedule, privacy, terms
+│   │   ├── app/             # layout, page, dashboard, accounts, upload, schedule, calendar, privacy, terms
 │   │   ├── components/      # ui/, layout/, accounts/, videos/, schedule/
 │   │   └── lib/             # api.ts, utils.ts
 │   └── docker/Dockerfile
