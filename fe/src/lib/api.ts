@@ -17,18 +17,40 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// The access token cookie lives only a few minutes; the refresh token lasts
+// days. On a 401 we silently trade the refresh token for fresh cookies and
+// retry once, so the user is only logged out when the refresh token is gone too.
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+async function apiFetch(path: string, init: RequestInit): Promise<Response> {
+  const run = () => fetch(`${BASE}${path}`, { ...init, credentials: 'include' });
+  const res = await run();
+  if (res.status !== 401 || NO_REFRESH_PATHS.includes(path)) return res;
+  return (await refreshSession()) ? run() : res;
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'GET',
-    credentials: 'include',
-  });
+  const res = await apiFetch(path, { method: 'GET' });
   return handleResponse<T>(res);
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await apiFetch(path, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -36,9 +58,8 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await apiFetch(path, {
     method: 'PATCH',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -46,10 +67,7 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiDelete(path: string): Promise<void> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
+  const res = await apiFetch(path, { method: 'DELETE' });
   await handleResponse<void>(res);
 }
 
@@ -60,6 +78,21 @@ export interface UploadProgress {
 }
 
 export async function uploadVideo(
+  file: File,
+  title: string,
+  description: string,
+  hashtags: string,
+  onProgress?: (p: UploadProgress) => void,
+): Promise<{ id: string; title: string }> {
+  try {
+    return await sendUpload(file, title, description, hashtags, onProgress);
+  } catch (err) {
+    if ((err as { status?: number }).status !== 401 || !(await refreshSession())) throw err;
+    return sendUpload(file, title, description, hashtags, onProgress);
+  }
+}
+
+function sendUpload(
   file: File,
   title: string,
   description: string,
@@ -101,7 +134,7 @@ export async function uploadVideo(
         } catch {
           // ignore
         }
-        reject(new Error(message));
+        reject(Object.assign(new Error(message), { status: xhr.status }));
       }
     });
 
