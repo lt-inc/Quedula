@@ -117,6 +117,10 @@ class TikTokClient:
             f"&response_type=code"
             f"&redirect_uri={self._redirect_uri}"
             f"&state={state}"
+            # Always show TikTok's consent screen (scopes + account), even for an
+            # already-authorized session, so the user sees what they grant and can
+            # pick another TikTok account.
+            f"&disable_auto_auth=1"
         )
         return f"https://www.tiktok.com/v2/auth/authorize/?{params}"
 

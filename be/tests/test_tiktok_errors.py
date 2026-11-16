@@ -41,3 +41,12 @@ def test_non_json_5xx():
         parse_api_response(resp)
     assert exc_info.value.code == "http_502"
     assert exc_info.value.transient
+
+
+def test_auth_url_always_shows_consent_screen():
+    from app.services.tiktok import tiktok_client
+
+    url = tiktok_client.build_auth_url(state="s")
+    assert url.startswith("https://www.tiktok.com/v2/auth/authorize/?")
+    assert "disable_auto_auth=1" in url
+    assert "scope=video.publish,user.info.basic" in url
