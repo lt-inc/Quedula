@@ -1,0 +1,150 @@
+// Package api is the HTTP layer. Routes, payloads and error shapes match the former
+// FastAPI service so the Next.js frontend works unchanged.
+package api
+
+import (
+	"context"
+	"net/http"
+	"strings"
+
+	"github.com/lt-inc/naebalus/be/internal/config"
+	"github.com/lt-inc/naebalus/be/internal/crypto"
+	"github.com/lt-inc/naebalus/be/internal/mail"
+	"github.com/lt-inc/naebalus/be/internal/obs"
+	"github.com/lt-inc/naebalus/be/internal/publisher"
+	"github.com/lt-inc/naebalus/be/internal/storage"
+	"github.com/lt-inc/naebalus/be/internal/store"
+	"github.com/lt-inc/naebalus/be/internal/tiktok"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+)
+
+type Server struct {
+	cfg     *config.Config
+	store   *store.Store
+	box     *crypto.Box
+	storage *storage.Storage
+	mailer  *mail.Mailer
+	pub     *publisher.Publisher
+	tiktok  *tiktok.Client
+	metrics *obs.Metrics
+	// bg runs fire-and-forget work (e-mails); its context outlives requests.
+	bg context.Context
+}
+
+type Deps struct {
+	Config  *config.Config
+	Store   *store.Store
+	Box     *crypto.Box
+	Storage *storage.Storage
+	Mailer  *mail.Mailer
+	Pub     *publisher.Publisher
+	TikTok  *tiktok.Client
+	Metrics *obs.Metrics
+	// Background is the context for fire-and-forget work such as sending e-mails.
+	Background context.Context
+}
+
+func New(d Deps) *Server {
+	return &Server{
+		cfg: d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
+		pub: d.Pub, tiktok: d.TikTok, metrics: d.Metrics, bg: d.Background,
+	}
+}
+
+// Handler builds the full HTTP handler: routes plus middleware.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	// ops
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.Handle("GET /metrics", promhttp.HandlerFor(s.metrics.Registry, promhttp.HandlerOpts{}))
+
+	// auth
+	mux.HandleFunc("POST /auth/register", s.h(s.register))
+	mux.HandleFunc("POST /auth/login", s.h(s.login))
+	mux.HandleFunc("POST /auth/refresh", s.h(s.refresh))
+	mux.HandleFunc("GET /auth/me", s.authed(s.me))
+	mux.HandleFunc("POST /auth/logout", s.h(s.logout))
+	mux.HandleFunc("PATCH /auth/profile", s.authed(s.updateProfile))
+	mux.HandleFunc("POST /auth/change-password", s.authed(s.changePassword))
+	mux.HandleFunc("DELETE /auth/account", s.authed(s.deleteAccount))
+	mux.HandleFunc("POST /auth/forgot-password", s.h(s.forgotPassword))
+	mux.HandleFunc("POST /auth/reset-password", s.h(s.resetPassword))
+	mux.HandleFunc("GET /auth/verify-email", s.h(s.verifyEmail))
+	mux.HandleFunc("POST /auth/resend-verification", s.authed(s.resendVerification))
+	mux.HandleFunc("GET /auth/tiktok", s.authed(s.tiktokLogin))
+	mux.HandleFunc("GET /auth/tiktok/callback", s.h(s.tiktokCallback))
+
+	// accounts
+	mux.HandleFunc("GET /accounts", s.authed(s.listAccounts))
+	mux.HandleFunc("DELETE /accounts/{id}", s.authed(s.deleteTikTokAccount))
+	mux.HandleFunc("POST /accounts/{id}/refresh", s.authed(s.refreshAccount))
+	mux.HandleFunc("GET /accounts/{id}/avatar", s.h(s.avatar))
+
+	// videos
+	mux.HandleFunc("POST /videos/upload", s.authed(s.uploadVideo))
+	mux.HandleFunc("GET /videos", s.authed(s.listVideos))
+	mux.HandleFunc("PATCH /videos/{id}", s.authed(s.updateVideo))
+	mux.HandleFunc("GET /videos/{id}/thumbnail", s.authed(s.thumbnail))
+	mux.HandleFunc("GET /videos/{id}/preview", s.authed(s.preview))
+	mux.HandleFunc("DELETE /videos/{id}", s.authed(s.deleteVideo))
+
+	// schedules
+	mux.HandleFunc("POST /schedules", s.authed(s.createSchedule))
+	mux.HandleFunc("GET /schedules", s.authed(s.listSchedules))
+	mux.HandleFunc("PATCH /schedules/{id}", s.authed(s.updateSchedule))
+	mux.HandleFunc("DELETE /schedules/{id}", s.authed(s.cancelSchedule))
+	mux.HandleFunc("GET /schedules/{id}/status", s.authed(s.scheduleStatus))
+
+	// public media link for TikTok PULL_FROM_URL (GET also serves HEAD)
+	mux.HandleFunc("GET /media/{token}", s.h(s.media))
+
+	var h http.Handler = mux
+	h = s.cors(h)
+	h = s.observe(h)
+	h = stripAPIPrefix(h)
+	h = otelhttp.NewHandler(h, "naebalus",
+		otelhttp.WithFilter(traceable),
+		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
+	)
+	return recoverPanics(h)
+}
+
+// stripAPIPrefix serves the app both behind the ingress (which keeps the /api
+// prefix) and directly. FastAPI did the same through root_path="/api".
+func stripAPIPrefix(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := r.URL.Path; p == "/api" || strings.HasPrefix(p, "/api/") {
+			r2 := new(http.Request)
+			*r2 = *r
+			u := *r.URL
+			u.Path = strings.TrimPrefix(p, "/api")
+			if u.Path == "" {
+				u.Path = "/"
+			}
+			u.RawPath = ""
+			r2.URL = &u
+			r = r2
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// traceable keeps secrets out of traces: media links, OAuth codes and e-mail tokens
+// travel in URLs, so those requests are not traced at all.
+func traceable(r *http.Request) bool {
+	p := strings.TrimPrefix(r.URL.Path, "/api")
+	switch {
+	case p == "/health", p == "/metrics":
+		return false
+	case strings.HasPrefix(p, "/media/"),
+		p == "/auth/verify-email",
+		p == "/auth/tiktok/callback",
+		p == "/auth/reset-password":
+		return false
+	}
+	return true
+}

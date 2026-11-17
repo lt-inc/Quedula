@@ -1,0 +1,3 @@
+docker/
+*.md
+**/*_test.go

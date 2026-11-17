@@ -12,58 +12,51 @@ SaaS-платформа для планирования и автопублик�
 
 ```
 www.quedula.me/     → naeb-fe (Next.js, port 3000)
-www.quedula.me/api/ → naeb-be (FastAPI, port 8000)
+www.quedula.me/api/ → naeb-be (Go, port 8000; ingress не срезает /api — сервер срезает префикс сам)
 ```
 
-- **Backend:** Python 3.12 + FastAPI + SQLAlchemy async + asyncpg
+- **Backend:** Go (net/http + pgx), один бинарь: HTTP API + воркер публикации
 - **Frontend:** Next.js 15 + TypeScript + TailwindCSS (HashiCorp dark design)
 - **DB:** PostgreSQL 17, база `naeb`, юзер `naeb`, пароль в `naeb-secret`
 - **Storage:** MinIO, бакет `naeb`
 - **K8s namespace:** `admin`
 - **Tracing:** OpenTelemetry → Tempo (OTLP gRPC)
-- **Logging:** JSON stdout
+- **Logging:** JSON stdout (slog; поля `level`/`msg`, promtail их разбирает)
 
 ## Running
 
 ```bash
-# Backend (локально)
-cd be && pip install -r requirements.txt
-alembic upgrade head
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+# Backend (локально): нужны Postgres, MinIO, ffmpeg/ffprobe в PATH
+cd be && go test ./... && go run ./cmd/naebalus   # env — см. be/docker/.env.example
 
 # Frontend (локально)
 cd fe && npm install && npm run dev
 ```
+
+Миграции применяются автоматически при старте (встроены в бинарь).
 
 ## Структура
 
 ```
 naebalus/
 ├── be/
-│   ├── app/
-│   │   ├── main.py          # FastAPI, root_path="/api", scheduler запускается тут
-│   │   ├── config.py        # Pydantic Settings
-│   │   ├── database.py      # AsyncEngine + get_db()
-│   │   ├── models/          # user, account, video, schedule
-│   │   ├── routers/         # auth, accounts, videos, schedules
-│   │   ├── services/
-│   │   │   ├── tiktok.py    # TikTok API client + Fernet шифрование токенов
-│   │   │   ├── storage.py   # MinIO upload/download/delete
-│   │   │   └── publisher.py # Полный flow публикации в TikTok
-│   │   ├── scheduler/
-│   │   │   └── worker.py    # asyncio loop каждые 30s
-│   │   └── tracing.py       # OTel setup
-│   ├── alembic/             # Миграции
-│   ├── requirements.txt
+│   ├── cmd/naebalus/main.go     # entrypoint: конфиг, миграции, воркер, HTTP, graceful shutdown
+│   ├── internal/
+│   │   ├── config/              # env-конфиг (имена переменных те же, что у старого Python-сервиса)
+│   │   ├── migrate/sql/*.sql    # миграции (embed). 0001_baseline = схема после Alembic 0010
+│   │   ├── model/, store/       # сущности и SQL (pgx)
+│   │   ├── api/                 # HTTP: auth, accounts, videos, schedules, media, middleware
+│   │   ├── publisher/           # TikTok Direct Post: creator sync, start/poll, worker (lease, unconfirmed)
+│   │   ├── tiktok/              # клиент TikTok API + классификация ошибок
+│   │   ├── rules/               # caption (UTF-16 лимит) и post_rules (валидация по creator_info)
+│   │   ├── storage/, media/     # MinIO; ffprobe/ffmpeg (duration, thumbnail)
+│   │   ├── crypto/              # Fernet (совместим с токенами, зашифрованными Python-версией)
+│   │   ├── mail/                # SMTP (STARTTLS)
+│   │   └── obs/                 # Prometheus + OpenTelemetry
+│   ├── go.mod
 │   └── docker/Dockerfile
-├── fe/
-│   ├── src/
-│   │   ├── app/             # layout, page, dashboard, accounts, upload, schedule, calendar, privacy, terms
-│   │   ├── components/      # ui/, layout/, accounts/, videos/, schedule/
-│   │   └── lib/             # api.ts, utils.ts
-│   └── docker/Dockerfile
-├── .github/workflows/
-│   └── deploy.yml           # trigger: push to master + release published
+├── fe/                          # Next.js
+├── .github/workflows/deploy.yml
 ├── PLAN.md
 ├── DESIGN.md
 └── CLAUDE.md
@@ -80,7 +73,7 @@ naebalus/
 ## CI/CD
 
 GitHub Actions: `.github/workflows/deploy.yml`  
-Trigger: push to master или release published  
+Trigger: push to master / workflow_dispatch. Перед сборкой образа бэкенда — `go vet` и `go test`  
 Images: `registry.legendary-trio.me/lt-inc/naebalus-be:latest` и `naebalus-fe:latest`  
 Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 
@@ -88,7 +81,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 
 | Переменная | Откуда | Описание |
 |---|---|---|
-| `DATABASE_URL` | `naeb-secret` | postgresql+asyncpg://naeb:PASSWORD@postgres.infra.svc:5432/naeb |
+| `DATABASE_URL` | `naeb-secret` | postgresql://naeb:PASSWORD@postgres.infra.svc:5432/naeb (старый префикс `postgresql+asyncpg://` тоже принимается) |
 | `S3_ENDPOINT` | ConfigMap | minio.infra.svc:9000 |
 | `S3_ACCESS_KEY` | `s3-secret` | MinIO access key |
 | `S3_SECRET_KEY` | `s3-secret` | MinIO secret key |
@@ -97,7 +90,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 | `TIKTOK_CLIENT_SECRET` | `naeb-secret` | из TikTok Developer Portal |
 | `TIKTOK_REDIRECT_URI` | ConfigMap | https://www.quedula.me/api/auth/tiktok/callback |
 | `FRONTEND_URL` | ConfigMap | https://www.quedula.me |
-| `ENCRYPTION_KEY` | `naeb-secret` | Fernet ключ для шифрования токенов |
+| `ENCRYPTION_KEY` | `naeb-secret` | Fernet ключ для шифрования токенов (обязателен: без него сервис не стартует) |
 | `SCHEDULER_INTERVAL_SEC` | ConfigMap | 30 |
 | `OTEL_SERVICE_NAME` | ConfigMap | naebalus |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | ConfigMap | http://tempo.monitoring.svc:4317 |
@@ -123,9 +116,15 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 - `videos` — загруженные видео (хранятся в MinIO `naeb/videos/{user_id}/{filename}`)
 - `schedules` — запланированные публикации (статусы: pending → publishing → published/failed/unconfirmed; unconfirmed = исход неизвестен, автоматически не переотправляется)
 
+## Миграции БД
+
+Схема раньше вела Alembic (0001–0010), теперь — встроенные SQL-файлы `be/internal/migrate/sql/NNNN_name.sql`
+(таблица `schema_migrations`). Новая миграция = новый файл со следующим номером; изменённые файлы не редактировать.
+На существующей БД с `alembic_version = 0010` baseline не выполняется, а помечается применённым.
+Если Alembic на другой ревизии — сервис не стартует с понятной ошибкой (сначала доведите БД последним Python-образом).
+
 ## Известные проблемы / TODO
 
-- [ ] Нет авторизации — любой может зайти на сайт и увидеть аккаунты/видео
 - [ ] Нет TikTok аудита — публикация только на приватные аккаунты
 - [ ] Promtail не собирает логи из namespace `admin` (смотреть через `kubectl logs`)
 - [ ] DNS `www.quedula.me` нужно добавить A-запись → 194.34.238.253
