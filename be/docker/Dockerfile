@@ -1,19 +1,17 @@
-FROM python:3.12-slim
+# Build context: be/
+FROM golang:1.26-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/naebalus ./cmd/naebalus
 
-WORKDIR /app
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc libpq-dev ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY app/ ./app/
-COPY alembic/ ./alembic/
-COPY alembic.ini .
-COPY log_config.yaml .
-
-ENV PYTHONUNBUFFERED=1
-
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --log-config log_config.yaml"]
+FROM alpine:3.22
+# ffmpeg: ffprobe for duration and ffmpeg for thumbnails; tzdata/ca-certificates for TLS to TikTok.
+RUN apk add --no-cache ffmpeg ca-certificates tzdata \
+    && adduser -D -u 10001 app
+COPY --from=build /out/naebalus /usr/local/bin/naebalus
+USER app
+EXPOSE 8000
+ENTRYPOINT ["/usr/local/bin/naebalus"]

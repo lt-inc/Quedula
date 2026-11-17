@@ -1,0 +1,106 @@
+// Package model holds the database entities.
+package model
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type User struct {
+	ID            uuid.UUID
+	Email         string
+	Name          *string
+	PasswordHash  *string
+	IsActive      bool
+	EmailVerified bool
+	CreatedAt     time.Time
+}
+
+type TikTokAccount struct {
+	ID                  uuid.UUID
+	UserID              uuid.UUID
+	TikTokUsername      string
+	TikTokNickname      *string
+	AvatarURL           *string
+	AvatarKey           *string
+	AccessToken         string // Fernet-encrypted
+	RefreshToken        string // Fernet-encrypted
+	TokenExpiresAt      time.Time
+	PrivacyLevelOptions json.RawMessage // {"options": ["PUBLIC_TO_EVERYONE", ...]}
+	MaxVideoDurationSec *int
+	CommentDisabled     bool
+	DuetDisabled        bool
+	StitchDisabled      bool
+	CanPost             bool
+	CanPostReason       *string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type Video struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Title          string
+	Description    *string
+	Hashtags       *string
+	Filename       string
+	MinioObjectKey string
+	FileSize       int64
+	DurationSec    *int
+	ThumbnailKey   *string
+	Status         string // uploaded | scheduled | publishing | published | failed | unconfirmed
+	CreatedAt      time.Time
+}
+
+// Schedule statuses.
+const (
+	StatusPending     = "pending"
+	StatusPublishing  = "publishing"
+	StatusPublished   = "published"
+	StatusFailed      = "failed"
+	StatusUnconfirmed = "unconfirmed"
+)
+
+type Schedule struct {
+	ID                  uuid.UUID
+	VideoID             uuid.UUID
+	AccountID           uuid.UUID
+	UserID              uuid.UUID
+	ScheduledAt         time.Time
+	PrivacyLevel        string
+	DisableComments     bool
+	DisableDuet         bool
+	DisableStitch       bool
+	BrandContentToggle  bool
+	BrandOrganicToggle  bool
+	Caption             *string
+	Status              string
+	LeaseExpiresAt      *time.Time
+	PublishStartedAt    *time.Time
+	InitSentAt          *time.Time
+	MediaToken          *string
+	MediaTokenExpiresAt *time.Time
+	TikTokPublishID     *string
+	ErrorMessage        *string
+	PublishedAt         *time.Time
+	CreatedAt           time.Time
+}
+
+// ScheduleView is a schedule joined with the titles shown in the UI.
+type ScheduleView struct {
+	Schedule
+	VideoTitle      string
+	AccountUsername string
+}
+
+// Token is a row of password_reset_tokens (also used for e-mail verification).
+type Token struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash string
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	CreatedAt time.Time
+}

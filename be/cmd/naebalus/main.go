@@ -1,0 +1,153 @@
+// Command naebalus is the Quedula backend: HTTP API plus the publish scheduler.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lt-inc/naebalus/be/internal/api"
+	"github.com/lt-inc/naebalus/be/internal/config"
+	"github.com/lt-inc/naebalus/be/internal/crypto"
+	"github.com/lt-inc/naebalus/be/internal/mail"
+	"github.com/lt-inc/naebalus/be/internal/migrate"
+	"github.com/lt-inc/naebalus/be/internal/obs"
+	"github.com/lt-inc/naebalus/be/internal/publisher"
+	"github.com/lt-inc/naebalus/be/internal/storage"
+	"github.com/lt-inc/naebalus/be/internal/store"
+	"github.com/lt-inc/naebalus/be/internal/tiktok"
+)
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	if err := run(); err != nil {
+		slog.Error("fatal", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	// Timestamps scanned from PostgreSQL are rendered in UTC.
+	time.Local = time.UTC
+
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.InsecureJWTSecret() {
+		slog.Warn("JWT_SECRET_KEY is not set: using the insecure default")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	shutdownTracing, err := obs.SetupTracing(ctx, cfg.OTelServiceName, cfg.OTelEndpoint)
+	if err != nil {
+		slog.Warn("tracing disabled", "err", err)
+	}
+	defer func() {
+		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdownTracing(c)
+	}()
+
+	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	poolCfg.MaxConns = 20
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		return err
+	}
+	if err := migrate.Up(ctx, pool); err != nil {
+		return err
+	}
+
+	box, err := crypto.New(cfg.EncryptionKey)
+	if err != nil {
+		return err
+	}
+	sto, err := storage.New(cfg.S3Endpoint, cfg.S3AccessKey, cfg.S3SecretKey, cfg.S3Bucket, cfg.S3Secure)
+	if err != nil {
+		return err
+	}
+	if err := sto.EnsureBucket(ctx); err != nil {
+		// MinIO may come up after us; requests will fail until it does.
+		slog.Warn("could not verify the S3 bucket", "err", err)
+	}
+
+	st := store.New(pool)
+	tt := tiktok.NewClient(cfg.TikTokClientKey, cfg.TikTokClientSecret, cfg.TikTokRedirectURI)
+	metrics := obs.NewMetrics()
+	pub := publisher.New(publisher.Config{
+		TokenRefreshBuffer: time.Duration(cfg.TokenRefreshBufferSec) * time.Second,
+		MediaPublicBaseURL: cfg.MediaPublicBaseURL,
+		MediaURLTTL:        time.Duration(cfg.MediaURLTTLHours) * time.Hour,
+		StatusTimeout:      time.Duration(cfg.PublishStatusTimeoutHours) * time.Hour,
+		ClaimLease:         time.Duration(cfg.PublishClaimLeaseSec) * time.Second,
+		BatchSize:          cfg.PublishBatchSize,
+	}, st, tt, box, sto)
+	pub.OnFinish = metrics.PublishFinished
+
+	srv := api.New(api.Deps{
+		Config: cfg, Store: st, Box: box, Storage: sto, TikTok: tt, Metrics: metrics, Pub: pub,
+		Mailer: mail.New(mail.Config{
+			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword, From: cfg.SMTPFromEmail, StartTLS: cfg.SMTPUseTLS,
+		}),
+		Background: context.WithoutCancel(ctx),
+	})
+
+	httpSrv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// No Read/WriteTimeout: uploads and video streaming can legitimately take long.
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		pub.RunWorker(ctx, time.Duration(cfg.SchedulerIntervalSec)*time.Second)
+	}()
+
+	serveErr := make(chan error, 1)
+	go func() {
+		slog.Info("naebalus API started", "addr", cfg.HTTPAddr)
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serveErr <- err
+		}
+	}()
+
+	select {
+	case err := <-serveErr:
+		stop()
+		wg.Wait()
+		return err
+	case <-ctx.Done():
+	}
+
+	slog.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+		slog.Warn("HTTP shutdown", "err", err)
+	}
+	wg.Wait()
+	slog.Info("naebalus API stopped")
+	return nil
+}
