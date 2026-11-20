@@ -108,7 +108,7 @@ jobs:
         with:
           images: ${{ env.IMAGE_EDITOR_GPU }}
           tags: |
-            type=sha,prefix=
+            type=sha,format=long,prefix=,priority=1000
             type=raw,value=latest
 
       - uses: docker/build-push-action@v5
@@ -168,3 +168,12 @@ jobs:
           KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
         with:
           args: set image deployment/naeb-editor-gpu naeb-editor-gpu=${{ env.IMAGE_EDITOR_GPU }}:${{ needs.build-editor-gpu.outputs.image-tag }} -n admin
+
+      - name: Check editor GPU worker rollout
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: rollout status deployment/naeb-editor-gpu -n admin --timeout=180s
