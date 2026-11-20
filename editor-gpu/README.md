@@ -24,7 +24,7 @@ python3 -m unittest discover -s tests -v   # тесты логики, GPU не �
 Env: `WORKER_ID` (по умолчанию hostname), `WHISPER_MODEL` (small), `USE_NVENC` (auto|0), `FONTS_DIR`, `LOG_LEVEL`.
 
 ## Деплой
-1. На хосте ru-lt-inc поставить зависимости (`requirements.txt`, как для terex-gpu-be, hostPath `~/.local`).
+1. На хосте ru-lt-inc нужны только NVIDIA-драйвер и nvidia-container-toolkit. Python-зависимости (torch cu126, whisper, transformers, minio) уже внутри образа.
 2. Воркер ходит во внутренний порт naeb-be (`:8001`, только внутри кластера); секретов для этого не нужно.
 3. Собрать/запушить образ, `kubectl apply -f k3s/admin/naeb-editor-gpu.yml`.
 4. `kubectl exec deploy/naeb-editor-gpu -n admin -- python3 warmup.py` (веса попадут в PVC `/models`).
