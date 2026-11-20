@@ -5,6 +5,8 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+# Studio tab: LT-Inc builds of two open-source editors, unpacked from studio-assets/ (see scripts/unpack-studio.sh)
+RUN apk add --no-cache unzip && sh scripts/unpack-studio.sh
 RUN npm run build
 
 # ----

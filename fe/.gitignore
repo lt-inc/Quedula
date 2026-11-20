@@ -1,1 +1,4 @@
 next-env.d.ts
+
+# browser builds of the Studio editors, unpacked by scripts/unpack-studio.sh
+/public/studio-apps/

@@ -2,6 +2,7 @@
   "name": "naebalus-fe",
   "version": "0.1.0",
   "scripts": {
+    "studio:unpack": "sh scripts/unpack-studio.sh",
     "dev": "next dev",
     "build": "next build",
     "start": "next start"
