@@ -134,7 +134,7 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 	defer srv.Close()
 	p := newTestPlanner("sk-or-test", "m")
 	p.baseURL = srv.URL
-	spec, expl, usage, err := p.Plan(context.Background(), "make it glow", nil)
+	spec, expl, usage, err := p.Plan(context.Background(), "make it glow", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 	srv2 := fakeOpenRouter(t, []string{bad}, &calls)
 	defer srv2.Close()
 	p.baseURL = srv2.URL
-	_, _, usage, err = p.Plan(context.Background(), "x", nil)
+	_, _, usage, err = p.Plan(context.Background(), "x", nil, nil)
 	if err == nil || usage.CostUSD < 0.0041 {
 		t.Fatalf("expected an error with the spend recorded, got %v %+v", err, usage)
 	}

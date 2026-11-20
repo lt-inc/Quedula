@@ -20,11 +20,15 @@ import {
   deleteEditJob,
   getEditorCapabilities,
   listEditJobs,
+  listLooks,
+  removeLook,
   type EditJob,
   type EditSpec,
   type EditorCapabilities,
+  type Look,
   type Video,
 } from '@/lib/api';
+import { applyLook } from '@/components/editor/Looks';
 import { cleanSpec, describeSpec, isEmptySpec, jobIsActive, specProblems } from '@/lib/editor';
 import { cn, formatDuration } from '@/lib/utils';
 
@@ -71,6 +75,7 @@ function EditorWorkspace() {
   const [mediaDuration, setMediaDuration] = useState<number | null>(null);
 
   const [caps, setCaps] = useState<EditorCapabilities | null>(null);
+  const [looks, setLooks] = useState<Look[]>([]);
   const [capsError, setCapsError] = useState('');
 
   const [spec, setSpecRaw] = useState<EditSpec>({});
@@ -96,6 +101,12 @@ function EditorWorkspace() {
       })
       .catch((e) => setVideosError((e as Error).message))
       .finally(() => setVideosLoading(false));
+  }, []);
+
+  useEffect(() => {
+    listLooks()
+      .then(setLooks)
+      .catch(() => setLooks([]));
   }, []);
 
   const refreshCaps = useCallback(() => {
@@ -270,6 +281,7 @@ function EditorWorkspace() {
                   <PromptPanel
                     spec={spec}
                     videoId={videoId || undefined}
+                    onLookSaved={(l) => setLooks((prev) => [l, ...prev])}
                     enabled={!!caps?.planner_enabled}
                     onApply={(s) => {
                       setSpec(s);
@@ -277,7 +289,20 @@ function EditorWorkspace() {
                     }}
                   />
                 )}
-                {tab === 'color' && <ColorPanel spec={spec} caps={caps} onChange={setSpec} />}
+                {tab === 'color' && (
+                  <ColorPanel
+                    spec={spec}
+                    caps={caps}
+                    looks={looks}
+                    onApplyLook={(l) => setSpec(applyLook(spec, l))}
+                    onLookSaved={(l) => setLooks((prev) => [l, ...prev])}
+                    onRemoveLook={(l) => {
+                      setLooks((prev) => prev.filter((x) => x.id !== l.id));
+                      removeLook(l.id).catch(() => listLooks().then(setLooks, () => undefined));
+                    }}
+                    onChange={setSpec}
+                  />
+                )}
                 {tab === 'cut' && (
                   <CutPanel
                     spec={spec}

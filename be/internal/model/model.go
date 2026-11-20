@@ -125,3 +125,13 @@ type EditJob struct {
 	CreatedAt      time.Time
 	FinishedAt     *time.Time
 }
+
+// EditLook is a saved look of a user: {"color": {...}, "custom": {"vf": "...", "description": "..."}}.
+type EditLook struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Name        string
+	Description string
+	Look        json.RawMessage
+	CreatedAt   time.Time
+}

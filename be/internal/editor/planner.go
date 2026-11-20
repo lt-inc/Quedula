@@ -268,7 +268,7 @@ func (p *Planner) chatAnthropic(ctx context.Context, eff llmctl.Settings, msgs [
 // normalized. If the model produced an invalid edit (including a custom ffmpeg graph that
 // ffmpeg rejects), it is shown the error once and asked to fix it, so one wrong field does not
 // fail the whole request. The usage is returned even on error (the money was spent).
-func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec, string, Usage, error) {
+func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec, looks []Look) (*Spec, string, Usage, error) {
 	cur := []byte("{}")
 	if current != nil {
 		if b, err := json.Marshal(current); err == nil {
@@ -276,7 +276,7 @@ func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec
 		}
 	}
 	msgs := []chatMsg{
-		{"system", systemPrompt()},
+		{"system", systemPrompt() + looksText(looks)},
 		{"user", "CURRENT SPEC:\n" + string(cur) + "\n\nREQUEST:\n" + prompt},
 	}
 	eff := p.Effective(ctx)
@@ -378,4 +378,45 @@ func ParsePlan(content string) (*Spec, string, error) {
 		return nil, "", err
 	}
 	return spec, out.Explanation, nil
+}
+
+// Look is a look the user saved (a colour grade and/or a custom effect). The planner sees the
+// recent ones as examples so a request like "do my sunset look again" reproduces it exactly.
+type Look struct {
+	Name        string
+	Description string
+	Color       *Color
+	Custom      *Custom
+}
+
+const maxLooksInPrompt = 10
+
+func looksText(looks []Look) string {
+	if len(looks) == 0 {
+		return ""
+	}
+	if len(looks) > maxLooksInPrompt {
+		looks = looks[:maxLooksInPrompt]
+	}
+	var b strings.Builder
+	b.WriteString("\n\nSAVED LOOKS of this user (reuse one when the request names it or clearly resembles it: copy its color and/or custom values exactly and change only what the request asks to change):")
+	for _, l := range looks {
+		line := "\n- \"" + l.Name + "\""
+		if l.Description != "" {
+			line += " (" + l.Description + ")"
+		}
+		if l.Color != nil {
+			if c, err := json.Marshal(l.Color); err == nil {
+				line += ": color=" + string(c)
+			}
+		}
+		if l.Custom != nil {
+			line += " custom.vf=" + l.Custom.VF
+		}
+		if len(line) > 900 {
+			line = line[:900]
+		}
+		b.WriteString(line)
+	}
+	return b.String()
 }

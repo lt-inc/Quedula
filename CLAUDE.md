@@ -124,6 +124,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 - `tiktok_accounts` — привязанные TikTok аккаунты (токены зашифрованы Fernet)
 - `videos` — загруженные видео (хранятся в MinIO `naeb/videos/{user_id}/{filename}`)
 - `edit_jobs` — задания AI-редактора (spec jsonb, стадии pre → gpu → post, lease; результат — новая строка в `videos`)
+- `edit_looks` — сохранённые пользователем looks (цвет и/или custom-эффект от ИИ); показываются чипами «My looks» и даются планировщику как примеры
 - `llm_settings` — выбор провайдера/модели планировщика из вкладки AI панели terex (scope `quedula`)
 - `edit_plan_usage` — расход OpenRouter на планировщик редактора (cost_usd из usage.cost; привязывается к `edit_jobs` при создании задания)
 - `schedules` — запланированные публикации (статусы: pending → publishing → published/failed/unconfirmed; unconfirmed = исход неизвестен, автоматически не переотправляется)

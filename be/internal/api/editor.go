@@ -167,7 +167,14 @@ func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.Use
 			videoID = body.VideoID
 		}
 	}
-	spec, explanation, usage, err := s.planner.Plan(ctx, prompt, current)
+	var examples []editor.Look
+	if saved, lerr := s.store.LooksByUser(r.Context(), u.ID, 10); lerr == nil {
+		for _, l := range saved {
+			o := toLookOut(l)
+			examples = append(examples, editor.Look{Name: o.Name, Description: o.Description, Color: o.Color, Custom: o.Custom})
+		}
+	}
+	spec, explanation, usage, err := s.planner.Plan(ctx, prompt, current, examples)
 	// The money is spent even when the plan is rejected, so record it either way.
 	if usage.CostUSD > 0 || usage.PromptTokens > 0 {
 		rec := store.PlanUsage{Provider: usage.Provider, Model: usage.Model, PromptTokens: usage.PromptTokens,

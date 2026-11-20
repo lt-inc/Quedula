@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { planEdit, type EditSpec } from '@/lib/api';
+import { planEdit, type EditSpec, type Look } from '@/lib/api';
 import { cleanSpec, formatCost } from '@/lib/editor';
+import { SaveLook } from './Looks';
 
 const EXAMPLES = [
   'Cinematic teal & orange look',
@@ -16,12 +17,13 @@ const EXAMPLES = [
 interface Props {
   spec: EditSpec;
   videoId?: string;
+  onLookSaved: (look: Look) => void;
   enabled: boolean;
   disabled?: boolean;
   onApply: (spec: EditSpec) => void;
 }
 
-export default function PromptPanel({ spec, videoId, enabled, disabled, onApply }: Props) {
+export default function PromptPanel({ spec, videoId, onLookSaved, enabled, disabled, onApply }: Props) {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -92,6 +94,7 @@ export default function PromptPanel({ spec, videoId, enabled, disabled, onApply 
             <p className="mt-0.5 text-xs text-text-helper break-words">
               {spec.custom.description || 'ffmpeg filter chain'}
             </p>
+            <SaveLook spec={spec} onSaved={onLookSaved} className="mt-2" />
             <details className="mt-1">
               <summary className="cursor-pointer text-xs text-text-helper">Show filter</summary>
               <code className="mt-1 block break-all text-[11px] text-text-secondary">{spec.custom.vf}</code>

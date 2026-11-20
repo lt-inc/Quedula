@@ -78,6 +78,7 @@ editor-gpu (Python, ru-lt-inc, nvidia.com/gpu, time-slicing) ─► MinIO нап
 | GET | `/editor/capabilities` | → `{ gpu_online, planner_enabled, luts:[{id,name}], presets:[{id,name,description,color:{…}}], limits:{max_duration_sec} }` |
 | POST | `/editor/preview` | multipart: `frame` (JPEG, ≤2 МБ), `spec` (JSON-строка EditSpec) → `image/jpeg`. Применяет только `color` (+ `denoise` не применяется). Кадр обычно берётся с `<video>` через canvas |
 | POST | `/editor/plan` | `{ prompt, current?: EditSpec, video_id? }` → `{ spec, explanation, cost_usd, pending_cost_usd }` (cost_usd — цена этого запроса в OpenRouter в USD, pending_cost_usd — всё, что потрачено на это видео и ещё не привязано к заданию) (LLM через OpenRouter; 503 если `planner_enabled=false`). Результат валидируется и зажимается тем же кодом, что и jobs |
+| GET / POST / DELETE | `/editor/looks`, `/editor/looks/{id}` | сохранённые looks пользователя: `{name, description?, color?, custom?}` (имя уникально для пользователя, до 50 штук; значения проходят ту же проверку, что и spec, custom проверяется пробным рендером). Последние 10 передаются планировщику как примеры |
 | POST | `/editor/jobs` | `{ video_id, spec, title? }` → `Job` (201) |
 | GET | `/editor/jobs` | → `Job[]` (новые первыми, последние 50) |
 | GET | `/editor/jobs/{id}` | → `Job` |

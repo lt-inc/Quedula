@@ -74,7 +74,7 @@ func TestChatAnthropic(t *testing.T) {
 		Defaults:     llmctl.Settings{Provider: "anthropic", AnthropicModel: "claude-sonnet-5-5", Effort: "low"},
 	})
 	p.anthropicURL = srv.URL
-	spec, expl, usage, err := p.Plan(context.Background(), "speed it up", nil)
+	spec, expl, usage, err := p.Plan(context.Background(), "speed it up", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,12 +95,12 @@ func TestChatAnthropicErrors(t *testing.T) {
 	defer srv.Close()
 	p := NewPlanner(PlannerConfig{AnthropicKey: "bad", Defaults: llmctl.Settings{Provider: "anthropic", AnthropicModel: "m"}})
 	p.anthropicURL = srv.URL
-	if _, _, _, err := p.Plan(context.Background(), "x", nil); err == nil || !strings.Contains(err.Error(), "HTTP 401") {
+	if _, _, _, err := p.Plan(context.Background(), "x", nil, nil); err == nil || !strings.Contains(err.Error(), "HTTP 401") {
 		t.Fatalf("want an HTTP 401 error, got %v", err)
 	}
 	// no key at all: a clear error, no network call
 	p2 := NewPlanner(PlannerConfig{Defaults: llmctl.Settings{Provider: "anthropic", AnthropicModel: "m"}})
-	if _, _, _, err := p2.Plan(context.Background(), "x", nil); err == nil || !strings.Contains(err.Error(), "no API key") {
+	if _, _, _, err := p2.Plan(context.Background(), "x", nil, nil); err == nil || !strings.Contains(err.Error(), "no API key") {
 		t.Fatalf("want a no-key error, got %v", err)
 	}
 }
@@ -119,5 +119,54 @@ func TestSettingsNormalize(t *testing.T) {
 	}
 	if v, err := (llmctl.Settings{Provider: " OpenRouter ", Effort: "HIGH"}).Normalize(); err != nil || v.Provider != "openrouter" || v.Effort != "high" {
 		t.Fatalf("normalize: %+v %v", v, err)
+	}
+}
+
+func TestLooksTextAndCap(t *testing.T) {
+	if looksText(nil) != "" {
+		t.Fatal("no looks, no section")
+	}
+	c := NeutralColor()
+	c.LUT, c.LUTStrength, c.Vignette = "warm_film", 0.8, 0.3
+	txt := looksText([]Look{
+		{Name: "Мой закат", Description: "тёплый", Color: &c},
+		{Name: "Bloom", Custom: &Custom{VF: "gblur=sigma=5"}},
+	})
+	for _, want := range []string{"SAVED LOOKS", `"Мой закат"`, "warm_film", `"vignette":0.3`, "custom.vf=gblur=sigma=5"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("missing %q in %q", want, txt)
+		}
+	}
+	many := make([]Look, 30)
+	for i := range many {
+		many[i] = Look{Name: "L" + strings.Repeat("x", i)}
+	}
+	if n := strings.Count(looksText(many), "\n- "); n != maxLooksInPrompt {
+		t.Fatalf("prompt carries %d looks, want %d", n, maxLooksInPrompt)
+	}
+}
+
+func TestPlannerSendsSavedLooks(t *testing.T) {
+	var sys atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct{ Role, Content string } `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		sys.Store(req.Messages[0].Content)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]string{"content": `{"spec":{"speed":1.2},"explanation":"ok"}`}}},
+			"usage":   map[string]any{"prompt_tokens": 1, "completion_tokens": 1, "cost": 0.0001},
+		})
+	}))
+	defer srv.Close()
+	p := newTestPlanner("sk-or-x", "m")
+	p.baseURL = srv.URL
+	_, _, _, err := p.Plan(context.Background(), "my sunset again", nil, []Look{{Name: "Мой закат", Custom: &Custom{VF: "eq=contrast=1.1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sys.Load().(string); !strings.Contains(got, `"Мой закат"`) {
+		t.Fatalf("saved look is not in the system prompt: %q", got[len(got)-200:])
 	}
 }
