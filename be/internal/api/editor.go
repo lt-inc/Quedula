@@ -155,7 +155,8 @@ func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.Use
 			return unprocessable("The planner produced an invalid edit: " + ve.Error())
 		}
 		slog.Warn("editor plan failed", "err", err)
-		return httpErr(http.StatusBadGateway, "The AI planner is unavailable, try again")
+		// 424, not 502: the ingress replaces 5xx bodies, which hid the reason from the UI.
+		return httpErr(http.StatusFailedDependency, "The AI planner is unavailable, try again")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"spec": spec, "explanation": explanation})
 	return nil
