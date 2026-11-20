@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { planEdit, type EditSpec } from '@/lib/api';
-import { cleanSpec } from '@/lib/editor';
+import { cleanSpec, formatCost } from '@/lib/editor';
 
 const EXAMPLES = [
   'Cinematic teal & orange look',
@@ -15,25 +15,28 @@ const EXAMPLES = [
 
 interface Props {
   spec: EditSpec;
+  videoId?: string;
   enabled: boolean;
   disabled?: boolean;
   onApply: (spec: EditSpec) => void;
 }
 
-export default function PromptPanel({ spec, enabled, disabled, onApply }: Props) {
+export default function PromptPanel({ spec, videoId, enabled, disabled, onApply }: Props) {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [explanation, setExplanation] = useState('');
+  const [cost, setCost] = useState<{ last: number; pending: number } | null>(null);
 
   async function apply() {
     if (!prompt.trim()) return;
     setLoading(true);
     setError('');
     try {
-      const res = await planEdit(prompt.trim(), cleanSpec(spec));
+      const res = await planEdit(prompt.trim(), cleanSpec(spec), videoId);
       onApply(res.spec ?? {});
       setExplanation(res.explanation ?? '');
+      setCost({ last: res.cost_usd ?? 0, pending: res.pending_cost_usd ?? 0 });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -76,6 +79,33 @@ export default function PromptPanel({ spec, enabled, disabled, onApply }: Props)
         </Button>
       </div>
       {error && <p className="text-xs text-[#f87171]">{error}</p>}
+      {cost && cost.last > 0 && (
+        <p className="text-xs text-text-helper tabular-nums">
+          AI cost: {formatCost(cost.last)} for this request
+          {cost.pending > cost.last ? ' \u00b7 ' + formatCost(cost.pending) + ' for this video so far' : ''}
+        </p>
+      )}
+      {spec.custom && (
+        <div className="flex items-start justify-between gap-3 rounded-comfortable border border-border-subtle bg-surface-darkest p-3">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-text-light">Custom effect written by the AI</p>
+            <p className="mt-0.5 text-xs text-text-helper break-words">
+              {spec.custom.description || 'ffmpeg filter chain'}
+            </p>
+            <details className="mt-1">
+              <summary className="cursor-pointer text-xs text-text-helper">Show filter</summary>
+              <code className="mt-1 block break-all text-[11px] text-text-secondary">{spec.custom.vf}</code>
+            </details>
+          </div>
+          <button
+            type="button"
+            onClick={() => onApply({ ...spec, custom: undefined })}
+            className="shrink-0 text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-helper hover:text-text-secondary hover:border-[rgba(178,182,189,0.65)]"
+          >
+            Remove
+          </button>
+        </div>
+      )}
       {explanation && (
         <p className="text-sm text-text-secondary bg-surface-darkest border border-border-subtle rounded-comfortable p-3 leading-relaxed">
           {explanation}

@@ -35,6 +35,7 @@ type jobOut struct {
 	Progress      int             `json:"progress"`
 	Message       *string         `json:"message"`
 	Error         *string         `json:"error"`
+	CostUSD       float64         `json:"cost_usd"` // OpenRouter spend of the planner calls behind this job
 	CreatedAt     time.Time       `json:"created_at"`
 	FinishedAt    *time.Time      `json:"finished_at"`
 }
@@ -93,15 +94,26 @@ func (s *Server) editorPreview(w http.ResponseWriter, r *http.Request, u *model.
 		return unprocessable("frame must be a JPEG up to 2 MB")
 	}
 	var in struct {
-		Color *editor.Color `json:"color"`
+		Color  *editor.Color  `json:"color"`
+		Custom *editor.Custom `json:"custom"`
 	}
 	if err := json.Unmarshal([]byte(r.FormValue("spec")), &in); err != nil {
 		return unprocessable("spec must be JSON")
 	}
 	out := frame
-	if in.Color != nil {
-		if err := in.Color.Normalize(editor.IsLUT); err != nil {
+	if in.Custom != nil {
+		in.Custom.VF = strings.TrimSpace(in.Custom.VF)
+		if in.Custom.VF == "" {
+			in.Custom = nil
+		} else if err := editor.ValidateGraph(in.Custom.VF); err != nil {
 			return asHTTP(err)
+		}
+	}
+	if in.Color != nil || in.Custom != nil {
+		if in.Color != nil {
+			if err := in.Color.Normalize(editor.IsLUT); err != nil {
+				return asHTTP(err)
+			}
 		}
 		select {
 		case s.previewSem <- struct{}{}:
@@ -111,7 +123,7 @@ func (s *Server) editorPreview(w http.ResponseWriter, r *http.Request, u *model.
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
-		if out, err = s.luts.RenderPreview(ctx, &editor.Spec{Color: in.Color}, frame); err != nil {
+		if out, err = s.luts.RenderPreview(ctx, &editor.Spec{Color: in.Color, Custom: in.Custom}, frame); err != nil {
 			slog.Warn("editor preview failed", "err", err)
 			return httpErr(http.StatusUnprocessableEntity, "Could not render the preview frame")
 		}
@@ -129,6 +141,7 @@ func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.Use
 	var body struct {
 		Prompt  string          `json:"prompt"`
 		Current json.RawMessage `json:"current"`
+		VideoID *uuid.UUID      `json:"video_id"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
@@ -148,7 +161,21 @@ func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.Use
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 70*time.Second)
 	defer cancel()
-	spec, explanation, err := s.planner.Plan(ctx, prompt, current)
+	var videoID *uuid.UUID
+	if body.VideoID != nil {
+		if _, verr := s.ownedVideo(r.Context(), *body.VideoID, u); verr == nil {
+			videoID = body.VideoID
+		}
+	}
+	spec, explanation, usage, err := s.planner.Plan(ctx, prompt, current)
+	// The money is spent even when the plan is rejected, so record it either way.
+	if usage.CostUSD > 0 || usage.PromptTokens > 0 {
+		rec := store.PlanUsage{Model: usage.Model, PromptTokens: usage.PromptTokens,
+			CompletionTokens: usage.CompletionTokens, CostUSD: usage.CostUSD}
+		if rerr := s.store.InsertPlanUsage(context.WithoutCancel(r.Context()), u.ID, videoID, rec); rerr != nil {
+			slog.Warn("could not record planner usage", "err", rerr)
+		}
+	}
 	if err != nil {
 		var ve editor.ValidationError
 		if errors.As(err, &ve) {
@@ -158,7 +185,17 @@ func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.Use
 		// 424, not 502: the ingress replaces 5xx bodies, which hid the reason from the UI.
 		return httpErr(http.StatusFailedDependency, "The AI planner is unavailable, try again")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"spec": spec, "explanation": explanation})
+	pending := usage.CostUSD
+	if videoID != nil {
+		if c, perr := s.store.PendingPlanCost(r.Context(), u.ID, *videoID); perr == nil {
+			pending = c
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"spec": spec, "explanation": explanation,
+		"cost_usd":         usage.CostUSD, // this request
+		"pending_cost_usd": pending,       // all planner calls for this video not yet in a job
+	})
 	return nil
 }
 
@@ -182,6 +219,14 @@ func (s *Server) createEditJob(w http.ResponseWriter, r *http.Request, u *model.
 	spec, err := editor.Parse(body.Spec, editor.IsLUT)
 	if err != nil {
 		return asHTTP(err)
+	}
+	if spec.Custom != nil {
+		tctx, tcancel := context.WithTimeout(ctx, 25*time.Second)
+		err := editor.TrialRun(tctx, spec.Custom.VF)
+		tcancel()
+		if err != nil {
+			return asHTTP(err)
+		}
 	}
 	if spec.HasAI() && !s.gpuEnabled() {
 		return unprocessable("AI effects are not available: the GPU worker is not configured")
@@ -208,8 +253,15 @@ func (s *Server) createEditJob(w http.ResponseWriter, r *http.Request, u *model.
 	if err := s.store.InsertEditJob(ctx, j); err != nil {
 		return err
 	}
-	slog.Info("edit job created", "job", j.ID, "video", src.ID, "stages", spec.Stages())
-	writeJSON(w, http.StatusCreated, toJobOut(j))
+	if err := s.store.AttachPlanUsage(ctx, u.ID, src.ID, j.ID); err != nil {
+		slog.Warn("could not attach planner usage to the job", "job", j.ID, "err", err)
+	}
+	out := toJobOut(j)
+	if costs, err := s.store.JobCosts(ctx, []uuid.UUID{j.ID}); err == nil {
+		out.CostUSD = costs[j.ID]
+	}
+	slog.Info("edit job created", "job", j.ID, "video", src.ID, "stages", spec.Stages(), "cost_usd", out.CostUSD)
+	writeJSON(w, http.StatusCreated, out)
 	return nil
 }
 
@@ -218,9 +270,19 @@ func (s *Server) listEditJobs(w http.ResponseWriter, r *http.Request, u *model.U
 	if err != nil {
 		return err
 	}
+	ids := make([]uuid.UUID, len(jobs))
+	for i, j := range jobs {
+		ids[i] = j.ID
+	}
+	costs, err := s.store.JobCosts(r.Context(), ids)
+	if err != nil {
+		return err
+	}
 	out := make([]jobOut, 0, len(jobs))
 	for _, j := range jobs {
-		out = append(out, toJobOut(j))
+		o := toJobOut(j)
+		o.CostUSD = costs[j.ID]
+		out = append(out, o)
 	}
 	writeJSON(w, http.StatusOK, out)
 	return nil
@@ -246,7 +308,11 @@ func (s *Server) getEditJob(w http.ResponseWriter, r *http.Request, u *model.Use
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, toJobOut(j))
+	o := toJobOut(j)
+	if costs, err := s.store.JobCosts(r.Context(), []uuid.UUID{j.ID}); err == nil {
+		o.CostUSD = costs[j.ID]
+	}
+	writeJSON(w, http.StatusOK, o)
 	return nil
 }
 

@@ -57,6 +57,7 @@ EditSpec fields (all optional, ranges are hard limits):
 - color {brightness -0.5..0.5 (0), contrast 0.5..2 (1), saturation 0..2 (1), gamma 0.5..2 (1), temperature -1..1 (+ warmer), tint -1..1, shadows -1..1, highlights -1..1, vibrance 0..1, vignette 0..1, sharpen 0..1, grain 0..1, lut: one of [` + strings.Join(luts, ", ") + `] or "", lut_strength 0..1}
 - fade {in 0..3, out 0..3} seconds
 - audio {normalize bool, denoise bool}
+- custom {vf: "<ffmpeg video filter chain>", description: "<what it does>"}: a FREE-FORM effect for anything the fields above cannot express (bloom/glow, film halation, chromatic aberration, duotone, teal shadows, dreamy blur, ...). Use it sparingly, only when no field fits; keep color/lut for ordinary grades. Rules for vf: only these filters are allowed: eq, hue, vibrance, colorbalance, colorchannelmixer, colorlevels, colortemperature, curves, selectivecolor, lutrgb, lutyuv, negate, unsharp, smartblur, gblur, boxblur, avgblur, vignette, noise, chromashift, rgbashift, tmix, tblend, blend, split, format, setsar, fade, colorize, monochrome, pseudocolor. No scale/crop/fps/overlay/drawtext/movie/files. Labels [x] and ";" are allowed for split/blend graphs, e.g. a bloom: split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45. Keep it under 1500 characters and 14 filters. The graph is test-rendered by ffmpeg; if it fails you will be told why.
 - ai (heavy GPU effects, use only if explicitly asked): remove_bg {background:{kind:"color",color:"#rrggbb"} | {kind:"blur",radius 5..60}}, glow {color:"#rrggbb" (default golden #ffb43c), intensity 0.05..1, size 2..60} = coloured glow/halo around the person's outline (rim glow, aura, neon outline), relight {direction: left|right|top|bottom|front, intensity 0..1, warmth -1..1}, captions {language:"auto"|"ru"|"en"|..., style: classic|bold|karaoke}
 
 Notes: remove_bg cannot be combined with reframe "blur". Look ideas you can reproduce with color fields (these are NOT lut ids; "lut" must be EXACTLY one of the ids listed above, e.g. a retro/vintage look = lut "warm_film"): ` + strings.Join(presets, "; ") + `.
@@ -68,30 +69,50 @@ type chatMsg struct {
 	Content string `json:"content"`
 }
 
-// chat sends one chat-completions request and returns the assistant text.
-func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, error) {
+// Usage is what one or more OpenRouter calls cost.
+type Usage struct {
+	Model            string
+	PromptTokens     int
+	CompletionTokens int
+	CostUSD          float64
+}
+
+func (u *Usage) add(o Usage) {
+	u.PromptTokens += o.PromptTokens
+	u.CompletionTokens += o.CompletionTokens
+	u.CostUSD += o.CostUSD
+}
+
+// chat sends one chat-completions request and returns the assistant text and its cost.
+func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, error) {
 	body, _ := json.Marshal(map[string]any{
 		"model":           p.model,
 		"temperature":     0.3,
 		"response_format": map[string]string{"type": "json_object"},
 		"messages":        msgs,
+		"usage":           map[string]bool{"include": true}, // OpenRouter adds usage.cost (USD)
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", Usage{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(p.apiKey))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("openrouter: %w", err)
+		return "", Usage{}, fmt.Errorf("openrouter: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("openrouter: HTTP %d: %s", resp.StatusCode, tail(string(raw)))
+		return "", Usage{}, fmt.Errorf("openrouter: HTTP %d: %s", resp.StatusCode, tail(string(raw)))
 	}
 	var doc struct {
+		Usage struct {
+			PromptTokens     int     `json:"prompt_tokens"`
+			CompletionTokens int     `json:"completion_tokens"`
+			Cost             float64 `json:"cost"`
+		} `json:"usage"`
 		Choices []struct {
 			Message struct {
 				Content string `json:"content"`
@@ -99,15 +120,18 @@ func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, error) {
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil || len(doc.Choices) == 0 {
-		return "", errors.New("openrouter: unexpected response")
+		return "", Usage{}, errors.New("openrouter: unexpected response")
 	}
-	return doc.Choices[0].Message.Content, nil
+	u := Usage{Model: p.model, PromptTokens: doc.Usage.PromptTokens,
+		CompletionTokens: doc.Usage.CompletionTokens, CostUSD: doc.Usage.Cost}
+	return doc.Choices[0].Message.Content, u, nil
 }
 
-// Plan asks the model for a new spec. The result is normalized. If the model produced an
-// invalid edit, it is shown the error once and asked to fix it, so one wrong field does not
-// fail the whole request.
-func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec, string, error) {
+// Plan asks the model for a new spec and reports what the call(s) cost. The result is
+// normalized. If the model produced an invalid edit (including a custom ffmpeg graph that
+// ffmpeg rejects), it is shown the error once and asked to fix it, so one wrong field does not
+// fail the whole request. The usage is returned even on error (the money was spent).
+func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec, string, Usage, error) {
 	cur := []byte("{}")
 	if current != nil {
 		if b, err := json.Marshal(current); err == nil {
@@ -118,15 +142,20 @@ func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec
 		{"system", systemPrompt()},
 		{"user", "CURRENT SPEC:\n" + string(cur) + "\n\nREQUEST:\n" + prompt},
 	}
+	total := Usage{Model: p.model}
 	for attempt := 0; ; attempt++ {
-		content, err := p.chat(ctx, msgs)
+		content, u, err := p.chat(ctx, msgs)
+		total.add(u)
 		if err != nil {
-			return nil, "", err
+			return nil, "", total, err
 		}
 		spec, explanation, perr := ParsePlan(content)
+		if perr == nil && spec.Custom != nil {
+			perr = TrialRun(ctx, spec.Custom.VF)
+		}
 		var ve ValidationError
 		if perr == nil || !errors.As(perr, &ve) || attempt >= 1 {
-			return spec, explanation, perr
+			return spec, explanation, total, perr
 		}
 		msgs = append(msgs, chatMsg{"assistant", content},
 			chatMsg{"user", "Your spec was rejected: " + ve.Error() + ". Return the corrected JSON object only."})
