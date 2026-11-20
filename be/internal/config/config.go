@@ -62,6 +62,10 @@ type Config struct {
 	EditorInternalAddr   string
 	OpenRouterAPIKey     string
 	OpenRouterModel      string
+	AnthropicAPIKey      string
+	AnthropicModel       string
+	EditorLLMProvider    string
+	EditorLLMEffort      string
 	EditorCPUConcurrency int
 	EditorLUTDir         string
 }
@@ -154,6 +158,10 @@ func Load() (*Config, error) {
 		EditorInternalAddr:   internalAddr,
 		OpenRouterAPIKey:     os.Getenv("OPENROUTER_API_KEY"),
 		OpenRouterModel:      str("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5"),
+		AnthropicAPIKey:      os.Getenv("ANTHROPIC_API_KEY"),
+		AnthropicModel:       str("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
+		EditorLLMProvider:    str("EDITOR_LLM_PROVIDER", "openrouter"),
+		EditorLLMEffort:      os.Getenv("EDITOR_LLM_EFFORT"),
 		EditorCPUConcurrency: integer("EDITOR_CPU_CONCURRENCY", 1, 1),
 		EditorLUTDir:         str("EDITOR_LUT_DIR", filepath.Join(os.TempDir(), "naeb-luts")),
 	}

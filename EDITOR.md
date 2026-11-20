@@ -78,6 +78,7 @@ editor-gpu (Python, ru-lt-inc, nvidia.com/gpu, time-slicing) ─► MinIO нап
 | GET | `/editor/capabilities` | → `{ gpu_online, planner_enabled, luts:[{id,name}], presets:[{id,name,description,color:{…}}], limits:{max_duration_sec} }` |
 | POST | `/editor/preview` | multipart: `frame` (JPEG, ≤2 МБ), `spec` (JSON-строка EditSpec) → `image/jpeg`. Применяет только `color` (+ `denoise` не применяется). Кадр обычно берётся с `<video>` через canvas |
 | POST | `/editor/plan` | `{ prompt, current?: EditSpec, video_id? }` → `{ spec, explanation, cost_usd, pending_cost_usd }` (cost_usd — цена этого запроса в OpenRouter в USD, pending_cost_usd — всё, что потрачено на это видео и ещё не привязано к заданию) (LLM через OpenRouter; 503 если `planner_enabled=false`). Результат валидируется и зажимается тем же кодом, что и jobs |
+| GET / POST / DELETE | `/editor/looks`, `/editor/looks/{id}` | сохранённые looks пользователя: `{name, description?, color?, custom?}` (имя уникально для пользователя, до 50 штук; значения проходят ту же проверку, что и spec, custom проверяется пробным рендером). Последние 10 передаются планировщику как примеры |
 | POST | `/editor/jobs` | `{ video_id, spec, title? }` → `Job` (201) |
 | GET | `/editor/jobs` | → `Job[]` (новые первыми, последние 50) |
 | GET | `/editor/jobs/{id}` | → `Job` |
@@ -137,6 +138,19 @@ interface Job {
 | `OPENROUTER_API_KEY` | ключ OpenRouter для `/editor/plan` (в `naeb-secret`); пусто → `planner_enabled=false` |
 | `OPENROUTER_MODEL` | модель планировщика (по умолчанию `anthropic/claude-sonnet-4.5`) |
 | `EDITOR_CPU_CONCURRENCY` | параллельных ffmpeg-заданий в naeb-be (по умолчанию 1) |
+
+## Выбор ИИ (вкладка AI панели terex)
+
+Планировщик работает через OpenRouter или Anthropic; провайдер и модель выбираются в панели terex (scope `quedula`) и читаются из таблицы `llm_settings` при каждом запросе, без рестарта. Пока выбор не сохранён, берутся значения из env (`EDITOR_LLM_PROVIDER`, `OPENROUTER_MODEL`, `ANTHROPIC_MODEL`).
+Панель ходит в кластерный порт `:8001` naeb-be (тот же, что у GPU-воркера, наружу не публикуется):
+
+| Метод | Путь | Ответ |
+|---|---|---|
+| GET | `/internal/llm` | `llmctl.Overview`: сохранённый выбор, эффективные настройки, какие ключи есть, расход ключа OpenRouter |
+| PUT | `/internal/llm` | сохраняет `llmctl.Settings` (422 + `detail`, если значение неверно или нет ключа выбранного провайдера) |
+| GET | `/internal/llm/usage?days=N` | `llmctl.UsageReport` по дням, провайдерам и моделям (`service=quedula`, `operation=editor-plan`) |
+
+Формат повторяет `terex/proto/llmctl` (копия в `be/internal/llmctl`): менять поля нельзя без правки terex.
 
 ## Что НЕ входит в первую версию
 

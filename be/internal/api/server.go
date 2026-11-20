@@ -118,6 +118,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /editor/capabilities", s.authed(s.editorCapabilities))
 	mux.HandleFunc("POST /editor/preview", s.authed(s.editorPreview))
 	mux.HandleFunc("POST /editor/plan", s.authed(s.editorPlan))
+	mux.HandleFunc("GET /editor/looks", s.authed(s.listLooks))
+	mux.HandleFunc("POST /editor/looks", s.authed(s.createLook))
+	mux.HandleFunc("DELETE /editor/looks/{id}", s.authed(s.deleteLook))
 	mux.HandleFunc("POST /editor/jobs", s.authed(s.createEditJob))
 	mux.HandleFunc("GET /editor/jobs", s.authed(s.listEditJobs))
 	mux.HandleFunc("GET /editor/jobs/{id}", s.authed(s.getEditJob))
@@ -141,6 +144,9 @@ func (s *Server) Handler() http.Handler {
 // cluster-internal address only (never exposed through the ingress).
 func (s *Server) InternalHandler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /internal/llm", s.internal(s.getLLM))
+	mux.HandleFunc("PUT /internal/llm", s.internal(s.putLLM))
+	mux.HandleFunc("GET /internal/llm/usage", s.internal(s.getLLMUsage))
 	mux.HandleFunc("POST /internal/editor/claim", s.internal(s.gpuClaim))
 	mux.HandleFunc("POST /internal/editor/heartbeat", s.internal(s.gpuHeartbeat))
 	mux.HandleFunc("POST /internal/editor/jobs/{id}/progress", s.internal(s.gpuProgress))

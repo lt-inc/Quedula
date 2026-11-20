@@ -7,32 +7,80 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/lt-inc/naebalus/be/internal/llmctl"
 )
 
-// Planner turns a natural-language request into an EditSpec via OpenRouter.
+// PlannerConfig wires the planner to its providers. Load returns the choice saved from the
+// terex panel's AI tab (nil = none); Defaults come from the environment.
+type PlannerConfig struct {
+	OpenRouterKey string
+	AnthropicKey  string
+	Defaults      llmctl.Settings
+	Load          func(ctx context.Context) (*llmctl.Settings, error)
+}
+
+// Planner turns a natural-language request into an EditSpec through the chosen provider
+// (OpenRouter or Anthropic), switchable at runtime.
 type Planner struct {
-	apiKey  string
-	model   string
-	baseURL string
-	client  *http.Client
+	cfg          PlannerConfig
+	baseURL      string // OpenRouter API root
+	anthropicURL string
+	client       *http.Client
 }
 
-func NewPlanner(apiKey, model string) *Planner {
-	return &Planner{apiKey: apiKey, model: model, baseURL: "https://openrouter.ai/api/v1",
-		client: &http.Client{Timeout: 60 * time.Second}}
+func NewPlanner(cfg PlannerConfig) *Planner {
+	if cfg.Defaults.Provider == "" {
+		cfg.Defaults.Provider = llmctl.ProviderOpenRouter
+	}
+	return &Planner{cfg: cfg, baseURL: "https://openrouter.ai/api/v1", anthropicURL: "https://api.anthropic.com",
+		client: &http.Client{Timeout: 90 * time.Second}}
 }
 
-// Enabled reports whether a usable API key is configured. An Infisical template renders a
-// secret that does not exist as "<no value>"; that must count as "not configured", not as a key.
-func (p *Planner) Enabled() bool {
+// usableKey reports whether k looks like a key. An Infisical template renders a secret that does
+// not exist as "<no value>"; that must count as "not configured", not as a key.
+func usableKey(k string) bool {
+	k = strings.TrimSpace(k)
+	return k != "" && !strings.Contains(k, "<no value>")
+}
+
+// Keys reports which providers have a usable key.
+func (p *Planner) Keys() map[string]bool {
+	if p == nil {
+		return map[string]bool{}
+	}
+	return map[string]bool{
+		llmctl.ProviderOpenRouter: usableKey(p.cfg.OpenRouterKey),
+		llmctl.ProviderAnthropic:  usableKey(p.cfg.AnthropicKey),
+	}
+}
+
+// Defaults are the environment defaults of the settings.
+func (p *Planner) Defaults() llmctl.Settings { return p.cfg.Defaults }
+
+// Effective is what the next request uses: the saved choice, completed by the defaults.
+func (p *Planner) Effective(ctx context.Context) llmctl.Settings {
+	var saved llmctl.Settings
+	if p.cfg.Load != nil {
+		if v, err := p.cfg.Load(ctx); err == nil && v != nil {
+			saved = *v
+		} else if err != nil {
+			slog.Warn("llm settings unavailable; using the defaults", "err", err)
+		}
+	}
+	return saved.Merge(p.cfg.Defaults)
+}
+
+// Enabled reports whether the provider that would be used has a key.
+func (p *Planner) Enabled(ctx context.Context) bool {
 	if p == nil {
 		return false
 	}
-	k := strings.TrimSpace(p.apiKey)
-	return k != "" && !strings.Contains(k, "<no value>")
+	return p.Keys()[p.Effective(ctx).Provider]
 }
 
 func systemPrompt() string {
@@ -57,7 +105,7 @@ EditSpec fields (all optional, ranges are hard limits):
 - color {brightness -0.5..0.5 (0), contrast 0.5..2 (1), saturation 0..2 (1), gamma 0.5..2 (1), temperature -1..1 (+ warmer), tint -1..1, shadows -1..1, highlights -1..1, vibrance 0..1, vignette 0..1, sharpen 0..1, grain 0..1, lut: one of [` + strings.Join(luts, ", ") + `] or "", lut_strength 0..1}
 - fade {in 0..3, out 0..3} seconds
 - audio {normalize bool, denoise bool}
-- custom {vf: "<ffmpeg video filter chain>", description: "<what it does>"}: a FREE-FORM effect for anything the fields above cannot express (bloom/glow, film halation, chromatic aberration, duotone, teal shadows, dreamy blur, ...). Use it sparingly, only when no field fits; keep color/lut for ordinary grades. Rules for vf: only these filters are allowed: eq, hue, vibrance, colorbalance, colorchannelmixer, colorlevels, colortemperature, curves, selectivecolor, lutrgb, lutyuv, negate, unsharp, smartblur, gblur, boxblur, avgblur, vignette, noise, chromashift, rgbashift, tmix, tblend, blend, split, format, setsar, fade, colorize, monochrome, pseudocolor. No scale/crop/fps/overlay/drawtext/movie/files. Labels [x] and ";" are allowed for split/blend graphs, e.g. a bloom: split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45. Keep it under 1500 characters and 14 filters. The graph is test-rendered by ffmpeg; if it fails you will be told why.
+- custom {vf: "<ffmpeg video filter chain>", description: "<what it does>"}: a FREE-FORM effect for anything the fields above cannot express (bloom/glow, film halation, chromatic aberration, duotone, teal shadows, dreamy blur, ...). Use it when the request asks for a specific look that no field or lut can express; keep color/lut for ordinary grades. Rules for vf: only these filters are allowed: eq, hue, vibrance, colorbalance, colorchannelmixer, colorlevels, colortemperature, curves, selectivecolor, lutrgb, lutyuv, negate, unsharp, smartblur, gblur, boxblur, avgblur, vignette, noise, chromashift, rgbashift, tmix, tblend, blend, split, format, setsar, fade, colorize, monochrome, pseudocolor. No scale/crop/fps/overlay/drawtext/movie/files. Labels [x] and ";" are allowed for split/blend graphs, e.g. a bloom: split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45. Keep it under 1500 characters and 14 filters. The graph is test-rendered by ffmpeg; if it fails you will be told why. TESTED RECIPES (copy and adjust the numbers; combine with commas, a recipe that starts with split can be followed by other filters only after its last blend): ` + recipesText() + `
 - ai (heavy GPU effects, use only if explicitly asked): remove_bg {background:{kind:"color",color:"#rrggbb"} | {kind:"blur",radius 5..60}}, glow {color:"#rrggbb" (default golden #ffb43c), intensity 0.05..1, size 2..60} = coloured glow/halo around the person's outline (rim glow, aura, neon outline), relight {direction: left|right|top|bottom|front, intensity 0..1, warmth -1..1}, captions {language:"auto"|"ru"|"en"|..., style: classic|bold|karaoke}
 
 Notes: remove_bg cannot be combined with reframe "blur". Look ideas you can reproduce with color fields (these are NOT lut ids; "lut" must be EXACTLY one of the ids listed above, e.g. a retro/vintage look = lut "warm_film"): ` + strings.Join(presets, "; ") + `.
@@ -69,8 +117,9 @@ type chatMsg struct {
 	Content string `json:"content"`
 }
 
-// Usage is what one or more OpenRouter calls cost.
+// Usage is what one or more LLM calls cost.
 type Usage struct {
+	Provider         string
 	Model            string
 	PromptTokens     int
 	CompletionTokens int
@@ -83,10 +132,21 @@ func (u *Usage) add(o Usage) {
 	u.CostUSD += o.CostUSD
 }
 
-// chat sends one chat-completions request and returns the assistant text and its cost.
-func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, error) {
+// chat sends one request through the chosen provider and returns the assistant text and its cost.
+func (p *Planner) chat(ctx context.Context, eff llmctl.Settings, msgs []chatMsg) (string, Usage, error) {
+	if eff.Provider == llmctl.ProviderAnthropic {
+		return p.chatAnthropic(ctx, eff, msgs)
+	}
+	return p.chatOpenRouter(ctx, eff, msgs)
+}
+
+func (p *Planner) chatOpenRouter(ctx context.Context, eff llmctl.Settings, msgs []chatMsg) (string, Usage, error) {
+	if !usableKey(p.cfg.OpenRouterKey) {
+		return "", Usage{}, errors.New("openrouter: no API key configured")
+	}
+	model := eff.OpenRouterModel
 	body, _ := json.Marshal(map[string]any{
-		"model":           p.model,
+		"model":           model,
 		"temperature":     0.3,
 		"response_format": map[string]string{"type": "json_object"},
 		"messages":        msgs,
@@ -96,7 +156,7 @@ func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, erro
 	if err != nil {
 		return "", Usage{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(p.apiKey))
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(p.cfg.OpenRouterKey))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := p.client.Do(req)
 	if err != nil {
@@ -122,16 +182,93 @@ func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, erro
 	if err := json.Unmarshal(raw, &doc); err != nil || len(doc.Choices) == 0 {
 		return "", Usage{}, errors.New("openrouter: unexpected response")
 	}
-	u := Usage{Model: p.model, PromptTokens: doc.Usage.PromptTokens,
+	u := Usage{Provider: llmctl.ProviderOpenRouter, Model: model, PromptTokens: doc.Usage.PromptTokens,
 		CompletionTokens: doc.Usage.CompletionTokens, CostUSD: doc.Usage.Cost}
 	return doc.Choices[0].Message.Content, u, nil
+}
+
+// chatAnthropic calls the Messages API directly (system prompt on top level, JSON cut out of the
+// text because there is no json_object mode). Cost comes from the price list.
+func (p *Planner) chatAnthropic(ctx context.Context, eff llmctl.Settings, msgs []chatMsg) (string, Usage, error) {
+	if !usableKey(p.cfg.AnthropicKey) {
+		return "", Usage{}, errors.New("anthropic: no API key configured")
+	}
+	model := eff.AnthropicModel
+	var system string
+	var conv []chatMsg
+	for _, m := range msgs {
+		if m.Role == "system" {
+			system += m.Content + "\n"
+		} else {
+			conv = append(conv, m)
+		}
+	}
+	payload := map[string]any{"model": model, "max_tokens": 8000, "system": strings.TrimSpace(system), "messages": conv}
+	if eff.Effort != "" {
+		payload["output_config"] = map[string]string{"effort": eff.Effort}
+	}
+	body, _ := json.Marshal(payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.anthropicURL+"/v1/messages", bytes.NewReader(body))
+	if err != nil {
+		return "", Usage{}, err
+	}
+	req.Header.Set("x-api-key", strings.TrimSpace(p.cfg.AnthropicKey))
+	req.Header.Set("anthropic-version", "2023-06-01")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return "", Usage{}, fmt.Errorf("anthropic: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return "", Usage{}, fmt.Errorf("anthropic: HTTP %d: %s", resp.StatusCode, tail(string(raw)))
+	}
+	var doc struct {
+		Model      string `json:"model"`
+		StopReason string `json:"stop_reason"`
+		Content    []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+		Usage struct {
+			InputTokens         int `json:"input_tokens"`
+			OutputTokens        int `json:"output_tokens"`
+			CacheCreationTokens int `json:"cache_creation_input_tokens"`
+			CacheReadTokens     int `json:"cache_read_input_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return "", Usage{}, errors.New("anthropic: unexpected response")
+	}
+	in := doc.Usage.InputTokens + doc.Usage.CacheCreationTokens + doc.Usage.CacheReadTokens
+	u := Usage{Provider: llmctl.ProviderAnthropic, Model: model, PromptTokens: in, CompletionTokens: doc.Usage.OutputTokens}
+	if doc.Model != "" {
+		u.Model = doc.Model
+	}
+	if c, ok := llmctl.AnthropicCost(u.Model, int64(in), int64(doc.Usage.OutputTokens)); ok {
+		u.CostUSD = c
+	}
+	if doc.StopReason == "refusal" {
+		return "", u, errors.New("anthropic declined the request")
+	}
+	var text strings.Builder
+	for _, b := range doc.Content {
+		if b.Type == "text" {
+			text.WriteString(b.Text)
+		}
+	}
+	if strings.TrimSpace(text.String()) == "" {
+		return "", u, fmt.Errorf("anthropic returned no text (stop_reason %s)", doc.StopReason)
+	}
+	return text.String(), u, nil
 }
 
 // Plan asks the model for a new spec and reports what the call(s) cost. The result is
 // normalized. If the model produced an invalid edit (including a custom ffmpeg graph that
 // ffmpeg rejects), it is shown the error once and asked to fix it, so one wrong field does not
 // fail the whole request. The usage is returned even on error (the money was spent).
-func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec, string, Usage, error) {
+func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec, looks []Look) (*Spec, string, Usage, error) {
 	cur := []byte("{}")
 	if current != nil {
 		if b, err := json.Marshal(current); err == nil {
@@ -139,12 +276,13 @@ func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec
 		}
 	}
 	msgs := []chatMsg{
-		{"system", systemPrompt()},
+		{"system", systemPrompt() + looksText(looks)},
 		{"user", "CURRENT SPEC:\n" + string(cur) + "\n\nREQUEST:\n" + prompt},
 	}
-	total := Usage{Model: p.model}
+	eff := p.Effective(ctx)
+	total := Usage{Provider: eff.Provider, Model: eff.Model()}
 	for attempt := 0; ; attempt++ {
-		content, u, err := p.chat(ctx, msgs)
+		content, u, err := p.chat(ctx, eff, msgs)
 		total.add(u)
 		if err != nil {
 			return nil, "", total, err
@@ -240,4 +378,56 @@ func ParsePlan(content string) (*Spec, string, error) {
 		return nil, "", err
 	}
 	return spec, out.Explanation, nil
+}
+
+// Look is a look the user saved (a colour grade and/or a custom effect). The planner sees the
+// recent ones as examples so a request like "do my sunset look again" reproduces it exactly.
+type Look struct {
+	Name        string
+	Description string
+	Color       *Color
+	Custom      *Custom
+}
+
+const maxLooksInPrompt = 10
+
+func looksText(looks []Look) string {
+	if len(looks) == 0 {
+		return ""
+	}
+	if len(looks) > maxLooksInPrompt {
+		looks = looks[:maxLooksInPrompt]
+	}
+	var b strings.Builder
+	b.WriteString("\n\nSAVED LOOKS of this user (reuse one when the request names it or clearly resembles it: copy its color and/or custom values exactly and change only what the request asks to change):")
+	for _, l := range looks {
+		line := "\n- \"" + l.Name + "\""
+		if l.Description != "" {
+			line += " (" + l.Description + ")"
+		}
+		if l.Color != nil {
+			if c, err := json.Marshal(l.Color); err == nil {
+				line += ": color=" + string(c)
+			}
+		}
+		if l.Custom != nil {
+			line += " custom.vf=" + l.Custom.VF
+		}
+		if len(line) > 900 {
+			line = line[:900]
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
+func recipesText() string {
+	var b strings.Builder
+	for _, r := range effectRecipes {
+		b.WriteString("\n- " + r.Name + ": " + r.VF)
+		if r.Note != "" {
+			b.WriteString("  (" + r.Note + ")")
+		}
+	}
+	return b.String()
 }

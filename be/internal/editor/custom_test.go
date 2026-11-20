@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/lt-inc/naebalus/be/internal/llmctl"
 )
 
 const bloom = `split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45`
@@ -130,9 +132,9 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 	good := `{"spec":{"custom":{"vf":"` + bloom + `","description":"bloom"}},"explanation":"added a glow"}`
 	srv := fakeOpenRouter(t, []string{bad, good}, &calls)
 	defer srv.Close()
-	p := NewPlanner("sk-or-test", "m")
+	p := newTestPlanner("sk-or-test", "m")
 	p.baseURL = srv.URL
-	spec, expl, usage, err := p.Plan(context.Background(), "make it glow", nil)
+	spec, expl, usage, err := p.Plan(context.Background(), "make it glow", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,8 +150,31 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 	srv2 := fakeOpenRouter(t, []string{bad}, &calls)
 	defer srv2.Close()
 	p.baseURL = srv2.URL
-	_, _, usage, err = p.Plan(context.Background(), "x", nil)
+	_, _, usage, err = p.Plan(context.Background(), "x", nil, nil)
 	if err == nil || usage.CostUSD < 0.0041 {
 		t.Fatalf("expected an error with the spend recorded, got %v %+v", err, usage)
+	}
+}
+
+func newTestPlanner(key, model string) *Planner {
+	return NewPlanner(PlannerConfig{
+		OpenRouterKey: key,
+		Defaults:      llmctl.Settings{Provider: llmctl.ProviderOpenRouter, OpenRouterModel: model},
+	})
+}
+
+func TestEffectRecipesAreValidAndRender(t *testing.T) {
+	needFFmpeg(t)
+	for _, r := range effectRecipes {
+		if err := ValidateGraph(r.VF); err != nil {
+			t.Errorf("%s: %v", r.Name, err)
+			continue
+		}
+		if err := TrialRun(context.Background(), r.VF); err != nil {
+			t.Errorf("%s: %v", r.Name, err)
+		}
+	}
+	if !strings.Contains(systemPrompt(), "hue=s=0") {
+		t.Error("recipes are not part of the planner prompt")
 	}
 }

@@ -301,6 +301,32 @@ export function planEdit(prompt: string, current?: EditSpec, videoId?: string): 
   return apiPost('/editor/plan', { prompt, current, video_id: videoId });
 }
 
+export interface Look {
+  id: string;
+  name: string;
+  description: string;
+  color?: ColorSpec;
+  custom?: { vf: string; description?: string };
+  created_at: string;
+}
+
+export function listLooks(): Promise<Look[]> {
+  return apiGet<Look[]>('/editor/looks');
+}
+
+export function createLook(body: {
+  name: string;
+  description?: string;
+  color?: ColorSpec;
+  custom?: { vf: string; description?: string };
+}): Promise<Look> {
+  return apiPost<Look>('/editor/looks', body);
+}
+
+export function removeLook(id: string): Promise<void> {
+  return apiDelete('/editor/looks/' + id);
+}
+
 export function createEditJob(videoId: string, spec: EditSpec, title?: string): Promise<EditJob> {
   return apiPost<EditJob>('/editor/jobs', { video_id: videoId, spec, title: title || undefined });
 }

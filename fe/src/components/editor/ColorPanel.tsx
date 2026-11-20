@@ -2,17 +2,22 @@
 
 import Button from '@/components/ui/Button';
 import Slider, { Select } from './Slider';
-import type { ColorSpec, EditSpec, EditorCapabilities } from '@/lib/api';
+import type { ColorSpec, EditSpec, EditorCapabilities, Look } from '@/lib/api';
+import { LookChips, SaveLook } from './Looks';
 import { COLOR_SLIDERS, cleanSpec } from '@/lib/editor';
 import { cn } from '@/lib/utils';
 
 interface Props {
   spec: EditSpec;
   caps: EditorCapabilities | null;
+  looks: Look[];
+  onApplyLook: (look: Look) => void;
+  onLookSaved: (look: Look) => void;
+  onRemoveLook: (look: Look) => void;
   onChange: (spec: EditSpec) => void;
 }
 
-export default function ColorPanel({ spec, caps, onChange }: Props) {
+export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved, onRemoveLook, onChange }: Props) {
   const color: ColorSpec = spec.color ?? {};
 
   const setColor = (next: ColorSpec) => onChange({ ...spec, color: next });
@@ -20,6 +25,7 @@ export default function ColorPanel({ spec, caps, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-5">
+      <LookChips looks={looks} onApply={onApplyLook} onRemove={onRemoveLook} />
       {caps && caps.presets.length > 0 && (
         <div>
           <p className="text-xs font-medium text-text-secondary tracking-wide mb-2">Presets</p>
@@ -98,6 +104,8 @@ export default function ColorPanel({ spec, caps, onChange }: Props) {
           Reset colour
         </Button>
       </div>
+
+      <SaveLook spec={spec} onSaved={onLookSaved} />
     </div>
   );
 }

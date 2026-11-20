@@ -278,12 +278,12 @@ func TestPlannerRejectsPlaceholderKeys(t *testing.T) {
 		"sk-or-v1-abc": true, " sk-or-v1-abc\n": true,
 		"": false, "   ": false, "<no value>": false, "Bearer <no value>": false,
 	} {
-		if got := NewPlanner(key, "m").Enabled(); got != want {
+		if got := newTestPlanner(key, "m").Enabled(context.Background()); got != want {
 			t.Errorf("Enabled(%q) = %v, want %v", key, got, want)
 		}
 	}
 	var nilPlanner *Planner
-	if nilPlanner.Enabled() {
+	if nilPlanner.Enabled(context.Background()) {
 		t.Error("nil planner must be disabled")
 	}
 }
