@@ -17,6 +17,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/config"
 	"github.com/lt-inc/naebalus/be/internal/crypto"
 	"github.com/lt-inc/naebalus/be/internal/editor"
+	"github.com/lt-inc/naebalus/be/internal/llmctl"
 	"github.com/lt-inc/naebalus/be/internal/mail"
 	"github.com/lt-inc/naebalus/be/internal/migrate"
 	"github.com/lt-inc/naebalus/be/internal/obs"
@@ -106,7 +107,13 @@ func run() error {
 	edWorker := editor.NewWorker(st, sto, luts, cfg.EditorCPUConcurrency)
 
 	srv := api.New(api.Deps{
-		LUTs: luts, Planner: editor.NewPlanner(cfg.OpenRouterAPIKey, cfg.OpenRouterModel),
+		LUTs: luts, Planner: editor.NewPlanner(editor.PlannerConfig{
+			OpenRouterKey: cfg.OpenRouterAPIKey,
+			AnthropicKey:  cfg.AnthropicAPIKey,
+			Defaults: llmctl.Settings{Provider: cfg.EditorLLMProvider, OpenRouterModel: cfg.OpenRouterModel,
+				AnthropicModel: cfg.AnthropicModel, Effort: cfg.EditorLLMEffort},
+			Load: func(ctx context.Context) (*llmctl.Settings, error) { return st.LLMSettings(ctx, llmctl.ScopeQuedula) },
+		}),
 		Config: cfg, Store: st, Box: box, Storage: sto, TikTok: tt, Metrics: metrics, Pub: pub,
 		Mailer: mail.New(mail.Config{
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername,

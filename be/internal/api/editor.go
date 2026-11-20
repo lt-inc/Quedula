@@ -69,7 +69,7 @@ func (s *Server) editorCapabilities(w http.ResponseWriter, r *http.Request, u *m
 	writeJSON(w, http.StatusOK, map[string]any{
 		"gpu_online":      s.gpuOnline(),
 		"gpu_caps":        s.supportedAI(),
-		"planner_enabled": s.planner.Enabled(),
+		"planner_enabled": s.planner.Enabled(r.Context()),
 		"luts":            editor.ListLUTs(),
 		"presets":         editor.Presets(),
 		"limits":          map[string]int{"max_duration_sec": editor.MaxDurationSec},
@@ -135,7 +135,7 @@ func (s *Server) editorPreview(w http.ResponseWriter, r *http.Request, u *model.
 }
 
 func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.User) error {
-	if !s.planner.Enabled() {
+	if !s.planner.Enabled(r.Context()) {
 		return httpErr(http.StatusServiceUnavailable, "The AI planner is not configured")
 	}
 	var body struct {
@@ -170,8 +170,8 @@ func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.Use
 	spec, explanation, usage, err := s.planner.Plan(ctx, prompt, current)
 	// The money is spent even when the plan is rejected, so record it either way.
 	if usage.CostUSD > 0 || usage.PromptTokens > 0 {
-		rec := store.PlanUsage{Model: usage.Model, PromptTokens: usage.PromptTokens,
-			CompletionTokens: usage.CompletionTokens, CostUSD: usage.CostUSD}
+		rec := store.PlanUsage{Provider: usage.Provider, Model: usage.Model, PromptTokens: usage.PromptTokens,
+			CompletionTokens: usage.CompletionTokens, CostUSD: usage.CostUSD, OK: err == nil}
 		if rerr := s.store.InsertPlanUsage(context.WithoutCancel(r.Context()), u.ID, videoID, rec); rerr != nil {
 			slog.Warn("could not record planner usage", "err", rerr)
 		}

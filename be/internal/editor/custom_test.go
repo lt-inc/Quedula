@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/lt-inc/naebalus/be/internal/llmctl"
 )
 
 const bloom = `split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45`
@@ -130,7 +132,7 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 	good := `{"spec":{"custom":{"vf":"` + bloom + `","description":"bloom"}},"explanation":"added a glow"}`
 	srv := fakeOpenRouter(t, []string{bad, good}, &calls)
 	defer srv.Close()
-	p := NewPlanner("sk-or-test", "m")
+	p := newTestPlanner("sk-or-test", "m")
 	p.baseURL = srv.URL
 	spec, expl, usage, err := p.Plan(context.Background(), "make it glow", nil)
 	if err != nil {
@@ -152,4 +154,11 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 	if err == nil || usage.CostUSD < 0.0041 {
 		t.Fatalf("expected an error with the spend recorded, got %v %+v", err, usage)
 	}
+}
+
+func newTestPlanner(key, model string) *Planner {
+	return NewPlanner(PlannerConfig{
+		OpenRouterKey: key,
+		Defaults:      llmctl.Settings{Provider: llmctl.ProviderOpenRouter, OpenRouterModel: model},
+	})
 }

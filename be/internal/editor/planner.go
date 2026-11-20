@@ -7,32 +7,80 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/lt-inc/naebalus/be/internal/llmctl"
 )
 
-// Planner turns a natural-language request into an EditSpec via OpenRouter.
+// PlannerConfig wires the planner to its providers. Load returns the choice saved from the
+// terex panel's AI tab (nil = none); Defaults come from the environment.
+type PlannerConfig struct {
+	OpenRouterKey string
+	AnthropicKey  string
+	Defaults      llmctl.Settings
+	Load          func(ctx context.Context) (*llmctl.Settings, error)
+}
+
+// Planner turns a natural-language request into an EditSpec through the chosen provider
+// (OpenRouter or Anthropic), switchable at runtime.
 type Planner struct {
-	apiKey  string
-	model   string
-	baseURL string
-	client  *http.Client
+	cfg          PlannerConfig
+	baseURL      string // OpenRouter API root
+	anthropicURL string
+	client       *http.Client
 }
 
-func NewPlanner(apiKey, model string) *Planner {
-	return &Planner{apiKey: apiKey, model: model, baseURL: "https://openrouter.ai/api/v1",
-		client: &http.Client{Timeout: 60 * time.Second}}
+func NewPlanner(cfg PlannerConfig) *Planner {
+	if cfg.Defaults.Provider == "" {
+		cfg.Defaults.Provider = llmctl.ProviderOpenRouter
+	}
+	return &Planner{cfg: cfg, baseURL: "https://openrouter.ai/api/v1", anthropicURL: "https://api.anthropic.com",
+		client: &http.Client{Timeout: 90 * time.Second}}
 }
 
-// Enabled reports whether a usable API key is configured. An Infisical template renders a
-// secret that does not exist as "<no value>"; that must count as "not configured", not as a key.
-func (p *Planner) Enabled() bool {
+// usableKey reports whether k looks like a key. An Infisical template renders a secret that does
+// not exist as "<no value>"; that must count as "not configured", not as a key.
+func usableKey(k string) bool {
+	k = strings.TrimSpace(k)
+	return k != "" && !strings.Contains(k, "<no value>")
+}
+
+// Keys reports which providers have a usable key.
+func (p *Planner) Keys() map[string]bool {
+	if p == nil {
+		return map[string]bool{}
+	}
+	return map[string]bool{
+		llmctl.ProviderOpenRouter: usableKey(p.cfg.OpenRouterKey),
+		llmctl.ProviderAnthropic:  usableKey(p.cfg.AnthropicKey),
+	}
+}
+
+// Defaults are the environment defaults of the settings.
+func (p *Planner) Defaults() llmctl.Settings { return p.cfg.Defaults }
+
+// Effective is what the next request uses: the saved choice, completed by the defaults.
+func (p *Planner) Effective(ctx context.Context) llmctl.Settings {
+	var saved llmctl.Settings
+	if p.cfg.Load != nil {
+		if v, err := p.cfg.Load(ctx); err == nil && v != nil {
+			saved = *v
+		} else if err != nil {
+			slog.Warn("llm settings unavailable; using the defaults", "err", err)
+		}
+	}
+	return saved.Merge(p.cfg.Defaults)
+}
+
+// Enabled reports whether the provider that would be used has a key.
+func (p *Planner) Enabled(ctx context.Context) bool {
 	if p == nil {
 		return false
 	}
-	k := strings.TrimSpace(p.apiKey)
-	return k != "" && !strings.Contains(k, "<no value>")
+	return p.Keys()[p.Effective(ctx).Provider]
 }
 
 func systemPrompt() string {
@@ -69,8 +117,9 @@ type chatMsg struct {
 	Content string `json:"content"`
 }
 
-// Usage is what one or more OpenRouter calls cost.
+// Usage is what one or more LLM calls cost.
 type Usage struct {
+	Provider         string
 	Model            string
 	PromptTokens     int
 	CompletionTokens int
@@ -83,10 +132,21 @@ func (u *Usage) add(o Usage) {
 	u.CostUSD += o.CostUSD
 }
 
-// chat sends one chat-completions request and returns the assistant text and its cost.
-func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, error) {
+// chat sends one request through the chosen provider and returns the assistant text and its cost.
+func (p *Planner) chat(ctx context.Context, eff llmctl.Settings, msgs []chatMsg) (string, Usage, error) {
+	if eff.Provider == llmctl.ProviderAnthropic {
+		return p.chatAnthropic(ctx, eff, msgs)
+	}
+	return p.chatOpenRouter(ctx, eff, msgs)
+}
+
+func (p *Planner) chatOpenRouter(ctx context.Context, eff llmctl.Settings, msgs []chatMsg) (string, Usage, error) {
+	if !usableKey(p.cfg.OpenRouterKey) {
+		return "", Usage{}, errors.New("openrouter: no API key configured")
+	}
+	model := eff.OpenRouterModel
 	body, _ := json.Marshal(map[string]any{
-		"model":           p.model,
+		"model":           model,
 		"temperature":     0.3,
 		"response_format": map[string]string{"type": "json_object"},
 		"messages":        msgs,
@@ -96,7 +156,7 @@ func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, erro
 	if err != nil {
 		return "", Usage{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(p.apiKey))
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(p.cfg.OpenRouterKey))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := p.client.Do(req)
 	if err != nil {
@@ -122,9 +182,86 @@ func (p *Planner) chat(ctx context.Context, msgs []chatMsg) (string, Usage, erro
 	if err := json.Unmarshal(raw, &doc); err != nil || len(doc.Choices) == 0 {
 		return "", Usage{}, errors.New("openrouter: unexpected response")
 	}
-	u := Usage{Model: p.model, PromptTokens: doc.Usage.PromptTokens,
+	u := Usage{Provider: llmctl.ProviderOpenRouter, Model: model, PromptTokens: doc.Usage.PromptTokens,
 		CompletionTokens: doc.Usage.CompletionTokens, CostUSD: doc.Usage.Cost}
 	return doc.Choices[0].Message.Content, u, nil
+}
+
+// chatAnthropic calls the Messages API directly (system prompt on top level, JSON cut out of the
+// text because there is no json_object mode). Cost comes from the price list.
+func (p *Planner) chatAnthropic(ctx context.Context, eff llmctl.Settings, msgs []chatMsg) (string, Usage, error) {
+	if !usableKey(p.cfg.AnthropicKey) {
+		return "", Usage{}, errors.New("anthropic: no API key configured")
+	}
+	model := eff.AnthropicModel
+	var system string
+	var conv []chatMsg
+	for _, m := range msgs {
+		if m.Role == "system" {
+			system += m.Content + "\n"
+		} else {
+			conv = append(conv, m)
+		}
+	}
+	payload := map[string]any{"model": model, "max_tokens": 8000, "system": strings.TrimSpace(system), "messages": conv}
+	if eff.Effort != "" {
+		payload["output_config"] = map[string]string{"effort": eff.Effort}
+	}
+	body, _ := json.Marshal(payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.anthropicURL+"/v1/messages", bytes.NewReader(body))
+	if err != nil {
+		return "", Usage{}, err
+	}
+	req.Header.Set("x-api-key", strings.TrimSpace(p.cfg.AnthropicKey))
+	req.Header.Set("anthropic-version", "2023-06-01")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return "", Usage{}, fmt.Errorf("anthropic: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return "", Usage{}, fmt.Errorf("anthropic: HTTP %d: %s", resp.StatusCode, tail(string(raw)))
+	}
+	var doc struct {
+		Model      string `json:"model"`
+		StopReason string `json:"stop_reason"`
+		Content    []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+		Usage struct {
+			InputTokens         int `json:"input_tokens"`
+			OutputTokens        int `json:"output_tokens"`
+			CacheCreationTokens int `json:"cache_creation_input_tokens"`
+			CacheReadTokens     int `json:"cache_read_input_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return "", Usage{}, errors.New("anthropic: unexpected response")
+	}
+	in := doc.Usage.InputTokens + doc.Usage.CacheCreationTokens + doc.Usage.CacheReadTokens
+	u := Usage{Provider: llmctl.ProviderAnthropic, Model: model, PromptTokens: in, CompletionTokens: doc.Usage.OutputTokens}
+	if doc.Model != "" {
+		u.Model = doc.Model
+	}
+	if c, ok := llmctl.AnthropicCost(u.Model, int64(in), int64(doc.Usage.OutputTokens)); ok {
+		u.CostUSD = c
+	}
+	if doc.StopReason == "refusal" {
+		return "", u, errors.New("anthropic declined the request")
+	}
+	var text strings.Builder
+	for _, b := range doc.Content {
+		if b.Type == "text" {
+			text.WriteString(b.Text)
+		}
+	}
+	if strings.TrimSpace(text.String()) == "" {
+		return "", u, fmt.Errorf("anthropic returned no text (stop_reason %s)", doc.StopReason)
+	}
+	return text.String(), u, nil
 }
 
 // Plan asks the model for a new spec and reports what the call(s) cost. The result is
@@ -142,9 +279,10 @@ func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec
 		{"system", systemPrompt()},
 		{"user", "CURRENT SPEC:\n" + string(cur) + "\n\nREQUEST:\n" + prompt},
 	}
-	total := Usage{Model: p.model}
+	eff := p.Effective(ctx)
+	total := Usage{Provider: eff.Provider, Model: eff.Model()}
 	for attempt := 0; ; attempt++ {
-		content, u, err := p.chat(ctx, msgs)
+		content, u, err := p.chat(ctx, eff, msgs)
 		total.add(u)
 		if err != nil {
 			return nil, "", total, err

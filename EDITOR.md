@@ -138,6 +138,19 @@ interface Job {
 | `OPENROUTER_MODEL` | модель планировщика (по умолчанию `anthropic/claude-sonnet-4.5`) |
 | `EDITOR_CPU_CONCURRENCY` | параллельных ffmpeg-заданий в naeb-be (по умолчанию 1) |
 
+## Выбор ИИ (вкладка AI панели terex)
+
+Планировщик работает через OpenRouter или Anthropic; провайдер и модель выбираются в панели terex (scope `quedula`) и читаются из таблицы `llm_settings` при каждом запросе, без рестарта. Пока выбор не сохранён, берутся значения из env (`EDITOR_LLM_PROVIDER`, `OPENROUTER_MODEL`, `ANTHROPIC_MODEL`).
+Панель ходит в кластерный порт `:8001` naeb-be (тот же, что у GPU-воркера, наружу не публикуется):
+
+| Метод | Путь | Ответ |
+|---|---|---|
+| GET | `/internal/llm` | `llmctl.Overview`: сохранённый выбор, эффективные настройки, какие ключи есть, расход ключа OpenRouter |
+| PUT | `/internal/llm` | сохраняет `llmctl.Settings` (422 + `detail`, если значение неверно или нет ключа выбранного провайдера) |
+| GET | `/internal/llm/usage?days=N` | `llmctl.UsageReport` по дням, провайдерам и моделям (`service=quedula`, `operation=editor-plan`) |
+
+Формат повторяет `terex/proto/llmctl` (копия в `be/internal/llmctl`): менять поля нельзя без правки terex.
+
 ## Что НЕ входит в первую версию
 
 Таймлайн/нарезка по нескольким клипам, замена фона картинкой, апскейл (Real-ESRGAN слишком тяжёл для GTX 1060),

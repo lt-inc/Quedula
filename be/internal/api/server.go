@@ -141,6 +141,9 @@ func (s *Server) Handler() http.Handler {
 // cluster-internal address only (never exposed through the ingress).
 func (s *Server) InternalHandler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /internal/llm", s.internal(s.getLLM))
+	mux.HandleFunc("PUT /internal/llm", s.internal(s.putLLM))
+	mux.HandleFunc("GET /internal/llm/usage", s.internal(s.getLLMUsage))
 	mux.HandleFunc("POST /internal/editor/claim", s.internal(s.gpuClaim))
 	mux.HandleFunc("POST /internal/editor/heartbeat", s.internal(s.gpuHeartbeat))
 	mux.HandleFunc("POST /internal/editor/jobs/{id}/progress", s.internal(s.gpuProgress))
