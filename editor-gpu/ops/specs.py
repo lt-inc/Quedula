@@ -34,6 +34,13 @@ def parse_hex(value: Any, default: tuple[int, int, int] = (0, 177, 64)) -> tuple
 def parse_remove_bg(spec: Any) -> dict:
     bg = (spec or {}).get("background") or {}
     kind = bg.get("kind", "color")
+    if kind == "video":
+        path = bg.get("path")
+        if not path:
+            raise ValueError("background video was not downloaded (no path)")
+        return {"kind": "video", "path": str(path),
+                "x": clamp(bg.get("x"), 0, 1, 0.5), "y": clamp(bg.get("y"), 0, 1, 0.5),
+                "zoom": clamp(bg.get("zoom"), 1, 4, 1)}
     if kind == "blur":
         return {"kind": "blur", "radius": clamp(bg.get("radius"), 5, 60, 25)}
     return {"kind": "color", "color": parse_hex(bg.get("color"))}

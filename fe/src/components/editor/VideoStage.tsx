@@ -3,18 +3,25 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import Spinner from '@/components/ui/Spinner';
 import { getVideoPreviewUrl, previewFrame, type EditSpec, type Video } from '@/lib/api';
+import BgPositioner, { type BgPos } from './BgPositioner';
 
 interface Props {
   video: Video;
   spec: EditSpec;
   videoRef: RefObject<HTMLVideoElement | null>;
   onMetadata: (durationSec: number) => void;
+  /** a video background is chosen: its id and position (editable by dragging over the player) */
+  bg?: ({ video_id: string } & BgPos) | null;
+  editBg: boolean;
+  onEditBg: (on: boolean) => void;
+  onBgChange: (pos: BgPos) => void;
 }
 
 const MAX_FRAME_WIDTH = 640;
 
 /** Player plus a before/after still: the still is graded server-side by the same ffmpeg chain as the render. */
-export default function VideoStage({ video, spec, videoRef, onMetadata }: Props) {
+export default function VideoStage({ video, spec, videoRef, onMetadata, bg, editBg, onEditBg, onBgChange }: Props) {
+  const [dims, setDims] = useState({ w: 0, h: 0 });
   const [frame, setFrame] = useState<Blob | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [gradedUrl, setGradedUrl] = useState<string | null>(null);
@@ -101,19 +108,36 @@ export default function VideoStage({ video, spec, videoRef, onMetadata }: Props)
 
   return (
     <div className="flex flex-col gap-4">
-      <video
-        key={video.id}
-        ref={videoRef}
-        src={getVideoPreviewUrl(video.id)}
-        controls
-        playsInline
-        preload="metadata"
-        onLoadedMetadata={(e) => onMetadata(e.currentTarget.duration)}
-        onLoadedData={grabFrame}
-        onSeeked={grabFrame}
-        onPause={grabFrame}
-        className="w-full max-h-[420px] bg-black rounded-card border border-border-subtle"
-      />
+      <div className="relative">
+        <video
+          key={video.id}
+          ref={videoRef}
+          src={getVideoPreviewUrl(video.id)}
+          controls
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={(e) => {
+            onMetadata(e.currentTarget.duration);
+            setDims({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight });
+          }}
+          onLoadedData={grabFrame}
+          onSeeked={grabFrame}
+          onPause={grabFrame}
+          className="w-full max-h-[420px] bg-black rounded-card border border-border-subtle"
+        />
+        {bg && editBg && dims.w > 0 && (
+          <BgPositioner bgVideoId={bg.video_id} pos={bg} srcW={dims.w} srcH={dims.h} onChange={onBgChange} />
+        )}
+        {bg && (
+          <button
+            type="button"
+            onClick={() => onEditBg(!editBg)}
+            className="absolute top-2 right-2 z-10 rounded-standard border border-border-subtle bg-black/70 px-2.5 py-1 text-xs text-white hover:border-[rgba(178,182,189,0.65)]"
+          >
+            {editBg ? 'Done' : 'Position background'}
+          </button>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <StillBox label="Original" url={originalUrl} empty="Pause or seek the video to capture a frame." />

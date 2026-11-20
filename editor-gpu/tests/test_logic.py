@@ -26,6 +26,14 @@ class SpecTests(unittest.TestCase):
                          {"kind": "blur", "radius": 60})
         self.assertEqual(specs.parse_remove_bg({})["kind"], "color")
 
+    def test_video_background_needs_a_downloaded_path(self):
+        self.assertEqual(specs.parse_remove_bg({"background": {"kind": "video", "path": "/w/bg.mp4"}}),
+                         {"kind": "video", "path": "/w/bg.mp4", "x": 0.5, "y": 0.5, "zoom": 1})
+        g = specs.parse_remove_bg({"background": {"kind": "video", "path": "p", "x": -1, "y": 7, "zoom": 99}})
+        self.assertEqual((g["x"], g["y"], g["zoom"]), (0, 1, 4))
+        with self.assertRaises(ValueError):
+            specs.parse_remove_bg({"background": {"kind": "video", "key": "videos/a.mp4"}})
+
     def test_glow_clamped_and_defaults(self):
         g = specs.parse_glow({"color": "nope", "intensity": 9, "size": -5})
         self.assertEqual(g["color"], (255, 180, 60))  # default golden
@@ -389,6 +397,35 @@ class JobRunnerTests(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_video_background_is_downloaded_and_its_path_passed_on(self):
+        import jobrunner
+        seen, s3 = [], FakeS3()
+
+        def loader(name):
+            class Op:
+                @staticmethod
+                def run(src, dst, info, spec, on_progress):
+                    seen.append(spec)
+                    with open(dst, "wb") as f:
+                        f.write(b"x")
+                    on_progress(1.0)
+            return Op
+        d = tempfile.mkdtemp()
+        try:
+            ai = {"remove_bg": {"background": {"kind": "video", "key": "videos/u/bg.mp4"}}}
+            jobrunner.run_job({"input_key": "in", "output_key": "out", "ai": ai}, s3=s3,
+                              report=lambda *a, **k: None, workdir=d, caps=["remove_bg"],
+                              should_stop=lambda: False, op_loader=loader, probe_fn=lambda p: self._info())
+            self.assertEqual(sorted(s3.downloaded), ["in", "videos/u/bg.mp4"])
+            self.assertTrue(seen[0]["background"]["path"].endswith("bg.mp4"))
+            with self.assertRaisesRegex(RuntimeError, "key is missing"):
+                jobrunner.run_job({"input_key": "in", "output_key": "out",
+                                   "ai": {"remove_bg": {"background": {"kind": "video"}}}}, s3=FakeS3(),
+                                  report=lambda *a, **k: None, workdir=d, caps=["remove_bg"],
+                                  should_stop=lambda: False, op_loader=loader, probe_fn=lambda p: self._info())
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_missing_cap_and_stop(self):
         import jobrunner
         from ffutil import Aborted
@@ -468,3 +505,94 @@ class FfmpegPlumbingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class LoopingVideoTests(unittest.TestCase):
+    def test_covers_target_size_and_loops(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        from ops.bgvideo import LoopingVideo
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(d, "bg.mp4")
+            # 1 s at 5 fps = 5 frames, 128x64 (landscape) -> must cover a portrait 64x96 target
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=128x64:r=5:d=1",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", src], check=True)
+            v = LoopingVideo(src, 64, 96, "5")
+            try:
+                frames = [v.read() for _ in range(12)]  # more than the 5 frames the clip has
+            finally:
+                v.close()
+            self.assertEqual(frames[0].shape, (96, 64, 3))
+            self.assertTrue((frames[0] == frames[5]).all())  # restarted from the beginning
+            self.assertFalse((frames[0] == frames[2]).all())  # but it does move
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_broken_file_is_a_clear_error(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        from ops.bgvideo import LoopingVideo
+        d = tempfile.mkdtemp()
+        try:
+            bad = os.path.join(d, "bad.mp4")
+            with open(bad, "wb") as f:
+                f.write(b"not a video")
+            v = LoopingVideo(bad, 64, 96, "5")
+            try:
+                with self.assertRaisesRegex(RuntimeError, "no frames"):
+                    v.read()
+            finally:
+                v.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class BackgroundPositionTests(unittest.TestCase):
+    """The window can be moved over a landscape clip and zoomed; the output keeps the frame size."""
+
+    def _frame(self, src, **kw):
+        from ops.bgvideo import LoopingVideo
+        v = LoopingVideo(src, 64, 96, "5", **kw)
+        try:
+            return v.read()
+        finally:
+            v.close()
+
+    def test_pan_and_zoom_change_the_crop_but_not_the_size(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(d, "bg.mp4")
+            # left half red, right half blue, landscape 192x96: a portrait 64x96 window sees only a slice
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                            "color=c=red:s=96x96:r=5:d=1[a];color=c=blue:s=96x96:r=5:d=1[b];[a][b]hstack",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", src], check=True)
+            left = self._frame(src, x=0.0)
+            right = self._frame(src, x=1.0)
+            center = self._frame(src)
+            zoomed = self._frame(src, x=0.0, zoom=2.0)
+            for f in (left, right, center, zoomed):
+                self.assertEqual(f.shape, (96, 64, 3))
+            self.assertGreater(int(left[48, 32, 0]), 150)    # red at the left edge
+            self.assertGreater(int(right[48, 32, 2]), 150)   # blue at the right edge
+            self.assertFalse((left == right).all())
+            self.assertFalse((left == zoomed).all())
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_filter_string_is_the_css_cover_formula(self):
+        from ops.bgvideo import cover_filter
+        f = cover_filter(1080, 1920, "30", 0.25, 0.75, 2)
+        self.assertIn("max(1080/iw,1920/ih)*2.0000", f)
+        self.assertIn("(in_w-1080)*0.2500", f)
+        self.assertIn("(in_h-1920)*0.7500", f)

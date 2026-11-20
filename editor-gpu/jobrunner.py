@@ -41,6 +41,16 @@ def run_job(job: dict, *, s3, report: Callable[..., None], workdir: str, caps: l
     if not steps:
         raise RuntimeError("job has no ai operations")
     ai = dict(job["ai"])
+    rb = ai.get("remove_bg")
+    if rb and (rb.get("background") or {}).get("kind") == "video":
+        # the backend resolved the library video to an object key; fetch it next to the input
+        key = rb["background"].get("key")
+        if not key:
+            raise RuntimeError("background video key is missing")
+        bg_path = os.path.join(workdir, "bg.mp4")
+        report(1, "Скачиваю фоновое видео…", force=True)
+        s3.download(key, bg_path)
+        ai["remove_bg"] = {**rb, "background": {**rb["background"], "path": bg_path}}
     if "remove_bg" in steps and "glow" in steps:
         # one matting pass instead of two: remove_bg applies the glow itself
         steps.remove("glow")

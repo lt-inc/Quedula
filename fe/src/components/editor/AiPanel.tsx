@@ -2,12 +2,17 @@
 
 import Badge from '@/components/ui/Badge';
 import Slider, { Select, Toggle } from './Slider';
-import type { CaptionStyle, EditSpec, RelightDirection } from '@/lib/api';
+import type { CaptionStyle, EditSpec, RelightDirection, Video } from '@/lib/api';
+import { formatDuration } from '@/lib/utils';
 
 interface Props {
   spec: EditSpec;
   gpuOnline: boolean | null;
   gpuCaps: string[] | null;
+  videos: Video[];
+  sourceVideoId: string;
+  editingBg: boolean;
+  onEditBg: (on: boolean) => void;
   onChange: (spec: EditSpec) => void;
 }
 
@@ -27,8 +32,19 @@ function setAi(spec: EditSpec, patch: NonNullable<EditSpec['ai']>, drop?: keyof 
   return { ...spec, ai };
 }
 
-export default function AiPanel({ spec, gpuOnline, gpuCaps, onChange }: Props) {
+export default function AiPanel({
+  spec,
+  gpuOnline,
+  gpuCaps,
+  videos,
+  sourceVideoId,
+  editingBg,
+  onEditBg,
+  onChange,
+}: Props) {
   const ai = spec.ai ?? {};
+  // any other video of the library can be the background (not the one being edited)
+  const bgCandidates = videos.filter((v) => v.id !== sourceVideoId);
   // Only meaningful while the worker is online: it announces what it can actually run.
   const missing = (op: string) => !!gpuOnline && gpuCaps !== null && !gpuCaps.includes(op);
   const unavailable = ' Unavailable: the GPU worker has no model for this installed.';
@@ -71,7 +87,11 @@ export default function AiPanel({ spec, gpuOnline, gpuCaps, onChange }: Props) {
                   setAi(spec, {
                     remove_bg: {
                       background:
-                        k === 'blur' ? { kind: 'blur', radius: 25 } : { kind: 'color', color: '#00b140' },
+                        k === 'blur'
+                          ? { kind: 'blur', radius: 25 }
+                          : k === 'video'
+                            ? { kind: 'video', video_id: bgCandidates[0]?.id ?? '' }
+                            : { kind: 'color', color: '#00b140' },
                     },
                   }),
                 )
@@ -79,9 +99,72 @@ export default function AiPanel({ spec, gpuOnline, gpuCaps, onChange }: Props) {
               options={[
                 { value: 'color', label: 'Solid colour' },
                 { value: 'blur', label: 'Blur' },
+                { value: 'video', label: 'Video from library' },
               ]}
             />
-            {bg.kind === 'color' ? (
+            {bg.kind === 'video' ? (
+              bgCandidates.length === 0 ? (
+                <p className="text-xs text-text-helper">
+                  Upload another video to the library first: it becomes the background.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  <Select
+                    label="Background video"
+                    value={bg.video_id}
+                    onChange={(id) =>
+                      onChange(
+                        setAi(spec, {
+                          remove_bg: { background: { kind: 'video', video_id: id, x: bg.x, y: bg.y, zoom: bg.zoom } },
+                        }),
+                      )
+                    }
+                    options={bgCandidates.map((v) => ({
+                      value: v.id,
+                      label: v.title + (v.duration_sec != null ? ' (' + formatDuration(v.duration_sec) + ')' : ''),
+                    }))}
+                  />
+                  <p className="text-xs text-text-helper">
+                    It fills the frame, is looped if it is shorter and is cut at the edges of your video. Its
+                    sound is not used.
+                  </p>
+                  <Slider
+                    label="Background zoom"
+                    value={bg.zoom ?? 1}
+                    min={1}
+                    max={4}
+                    step={0.01}
+                    def={1}
+                    format={(v) => v.toFixed(2) + 'x'}
+                    onChange={(v) =>
+                      onChange(setAi(spec, { remove_bg: { background: { ...bg, kind: 'video', zoom: v } } }))
+                    }
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onEditBg(!editingBg)}
+                      className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-secondary hover:border-[rgba(178,182,189,0.65)]"
+                    >
+                      {editingBg ? 'Done positioning' : 'Position in the player'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange(
+                          setAi(spec, {
+                            remove_bg: { background: { kind: 'video', video_id: bg.video_id } },
+                          }),
+                        )
+                      }
+                      className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-helper hover:text-text-secondary"
+                    >
+                      Reset position
+                    </button>
+                  </div>
+                </div>
+              )
+            ) : bg.kind === 'color' ? (
               <div className="flex items-center gap-3">
                 <input
                   type="color"

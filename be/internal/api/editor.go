@@ -235,6 +235,16 @@ func (s *Server) createEditJob(w http.ResponseWriter, r *http.Request, u *model.
 			return asHTTP(err)
 		}
 	}
+	if spec.AI != nil && spec.AI.RemoveBG != nil && spec.AI.RemoveBG.Background.Kind == "video" {
+		bgID, _ := uuid.Parse(spec.AI.RemoveBG.Background.VideoID) // validated by Normalize
+		bg, err := s.ownedVideo(ctx, bgID, u)
+		if err != nil {
+			return err
+		}
+		if bg.DurationSec != nil && *bg.DurationSec > editor.MaxDurationSec {
+			return unprocessable("The background video is longer than the editor limit")
+		}
+	}
 	if spec.HasAI() && !s.gpuEnabled() {
 		return unprocessable("AI effects are not available: the GPU worker is not configured")
 	}
@@ -425,6 +435,19 @@ func (s *Server) gpuClaim(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || spec.AI == nil {
 		return fail("Некорректное задание")
 	}
+	ai := *spec.AI
+	if rb := ai.RemoveBG; rb != nil && rb.Background.Kind == "video" {
+		// The worker gets the object key of the background video, never the user's video id.
+		bgID, _ := uuid.Parse(rb.Background.VideoID)
+		bg, berr := s.store.VideoByID(ctx, bgID)
+		if berr != nil || bg.UserID != j.UserID {
+			return fail("Фоновое видео удалено")
+		}
+		copyRB := *rb
+		copyRB.Background.Key = bg.MinioObjectKey
+		copyRB.Background.VideoID = ""
+		ai.RemoveBG = &copyRB
+	}
 	have := map[string]bool{}
 	for _, c := range body.Caps {
 		have[gpuCaps[c]] = true
@@ -448,7 +471,7 @@ func (s *Server) gpuClaim(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id": j.ID, "input_key": inKey, "output_key": editor.GPUKey(j.UserID, j.ID),
-		"ai": spec.AI, "duration_sec": dur,
+		"ai": &ai, "duration_sec": dur,
 	})
 	return nil
 }

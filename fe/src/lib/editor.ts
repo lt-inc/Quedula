@@ -82,6 +82,15 @@ export function isEmptySpec(spec: EditSpec): boolean {
   return Object.keys(cleanSpec(spec)).length === 0;
 }
 
+/** The video background (if one is chosen) with its position: x/y in 0..1 (0.5 = centred), zoom >= 1. */
+export function videoBackground(
+  spec: EditSpec,
+): { video_id: string; x: number; y: number; zoom: number } | null {
+  const bg = spec.ai?.remove_bg?.background;
+  if (!bg || bg.kind !== 'video' || !bg.video_id) return null;
+  return { video_id: bg.video_id, x: bg.x ?? 0.5, y: bg.y ?? 0.5, zoom: bg.zoom ?? 1 };
+}
+
 export function usesAI(spec: EditSpec): boolean {
   return !!spec.ai && Object.keys(spec.ai).length > 0;
 }
@@ -93,6 +102,8 @@ export function specProblems(spec: EditSpec, caps: EditorCapabilities | null): s
   if (spec.ai?.remove_bg && spec.reframe?.mode === 'blur') {
     problems.push('Remove background cannot be combined with the blur reframe: choose crop or fit.');
   }
+  const bg = spec.ai?.remove_bg?.background;
+  if (bg?.kind === 'video' && !bg.video_id) problems.push('Remove background: choose a background video.');
   if (usesAI(spec) && caps && !caps.gpu_online) {
     problems.push('AI effects need the GPU worker, which is offline right now.');
   } else if (caps) {
