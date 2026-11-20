@@ -113,6 +113,56 @@ export default function AiPanel({ spec, gpuOnline, gpuCaps, onChange }: Props) {
 
       <section className="flex flex-col gap-3">
         <Toggle
+          label="Rim glow"
+          hint={
+            'A coloured glow around the outline of the person.' + (missing('glow') ? unavailable : '')
+          }
+          checked={!!ai.glow}
+          onChange={(on) =>
+            onChange(
+              on
+                ? setAi(spec, { glow: { color: '#ffb43c', intensity: 0.8, size: 18 } })
+                : setAi(spec, {}, 'glow'),
+            )
+          }
+        />
+        {ai.glow && (
+          <>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={ai.glow.color}
+                onChange={(e) => onChange(setAi(spec, { glow: { ...ai.glow!, color: e.target.value } }))}
+                className="h-9 w-12 bg-transparent border border-[rgb(97,104,117)] rounded-comfortable cursor-pointer"
+              />
+              <span className="text-xs text-text-helper tabular-nums">{ai.glow.color}</span>
+            </div>
+            <Slider
+              label="Glow intensity"
+              value={ai.glow.intensity}
+              min={0.05}
+              max={1}
+              step={0.01}
+              def={0.8}
+              format={(v) => v.toFixed(2)}
+              onChange={(v) => onChange(setAi(spec, { glow: { ...ai.glow!, intensity: v } }))}
+            />
+            <Slider
+              label="Glow size"
+              value={ai.glow.size}
+              min={2}
+              max={60}
+              step={1}
+              def={18}
+              format={(v) => `${v}`}
+              onChange={(v) => onChange(setAi(spec, { glow: { ...ai.glow!, size: v } }))}
+            />
+          </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <Toggle
           label="Relight"
           hint={
             'Adds a directional light using depth estimation. Subtle by design.' +

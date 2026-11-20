@@ -9,7 +9,7 @@ from typing import Any
 
 DIRECTIONS = ("left", "right", "top", "bottom", "front")
 CAPTION_STYLES = ("classic", "bold", "karaoke")
-STEP_ORDER = ("remove_bg", "relight", "captions")  # fixed execution order inside a job
+STEP_ORDER = ("remove_bg", "glow", "relight", "captions")  # fixed execution order inside a job
 _HEX = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
 
@@ -39,6 +39,15 @@ def parse_remove_bg(spec: Any) -> dict:
     return {"kind": "color", "color": parse_hex(bg.get("color"))}
 
 
+def parse_glow(spec: Any) -> dict:
+    spec = spec or {}
+    return {
+        "color": parse_hex(spec.get("color"), (255, 180, 60)),
+        "intensity": clamp(spec.get("intensity"), 0, 1, 0.8),
+        "size": clamp(spec.get("size"), 2, 60, 18),
+    }
+
+
 def parse_relight(spec: Any) -> dict:
     spec = spec or {}
     d = spec.get("direction")
@@ -65,7 +74,7 @@ def steps_for(ai: Any) -> list[str]:
 
 
 # Relative cost of each op, used to spread job progress across the requested ops.
-STEP_WEIGHT = {"remove_bg": 3.0, "relight": 4.0, "captions": 2.0}
+STEP_WEIGHT = {"remove_bg": 3.0, "glow": 3.0, "relight": 4.0, "captions": 2.0}
 
 
 def progress_windows(steps: list[str], reserve_download: float = 0.02,

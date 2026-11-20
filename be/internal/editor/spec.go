@@ -115,6 +115,13 @@ type RemoveBG struct {
 	Background Background `json:"background"`
 }
 
+// Glow is a coloured halo around the subject's silhouette (uses the RVM matte on the GPU).
+type Glow struct {
+	Color     string  `json:"color"`
+	Intensity float64 `json:"intensity"`
+	Size      float64 `json:"size"`
+}
+
 type Relight struct {
 	Direction string  `json:"direction"`
 	Intensity float64 `json:"intensity"`
@@ -128,6 +135,7 @@ type Captions struct {
 
 type AI struct {
 	RemoveBG *RemoveBG `json:"remove_bg,omitempty"`
+	Glow     *Glow     `json:"glow,omitempty"`
 	Relight  *Relight  `json:"relight,omitempty"`
 	Captions *Captions `json:"captions,omitempty"`
 }
@@ -227,7 +235,7 @@ func (s *Spec) Normalize(isLUT func(string) bool) error {
 		if err := ai.normalize(); err != nil {
 			return err
 		}
-		if ai.RemoveBG == nil && ai.Relight == nil && ai.Captions == nil {
+		if ai.RemoveBG == nil && ai.Glow == nil && ai.Relight == nil && ai.Captions == nil {
 			s.AI = nil
 		}
 	}
@@ -256,6 +264,22 @@ func (ai *AI) normalize() error {
 		default:
 			return ValidationError(`remove_bg.background.kind must be "color" or "blur"`)
 		}
+	}
+	if g := ai.Glow; g != nil {
+		if g.Color == "" {
+			g.Color = "#ffb43c" // golden
+		}
+		if !hexColor.MatchString(g.Color) {
+			return ValidationError("glow.color must look like #ffb43c")
+		}
+		if g.Intensity == 0 {
+			g.Intensity = 0.8
+		}
+		if g.Size == 0 {
+			g.Size = 18
+		}
+		g.Intensity = clamp(g.Intensity, 0.05, 1)
+		g.Size = clamp(g.Size, 2, 60)
 	}
 	if r := ai.Relight; r != nil {
 		switch r.Direction {

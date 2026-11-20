@@ -251,6 +251,7 @@ export interface EditSpec {
   audio?: { normalize?: boolean; denoise?: boolean };
   ai?: {
     remove_bg?: { background: { kind: 'color'; color: string } | { kind: 'blur'; radius: number } };
+    glow?: { color: string; intensity: number; size: number };
     relight?: { direction: RelightDirection; intensity: number; warmth: number };
     captions?: { language: string; style: CaptionStyle };
   };
@@ -258,7 +259,7 @@ export interface EditSpec {
 
 export interface EditorCapabilities {
   gpu_online: boolean;
-  gpu_caps: string[]; // AI ops the worker can run: remove_bg | relight | captions
+  gpu_caps: string[]; // AI ops the worker can run: remove_bg | glow | relight | captions
   planner_enabled: boolean;
   luts: { id: string; name: string }[];
   presets: { id: string; name: string; description: string; color: ColorSpec }[];

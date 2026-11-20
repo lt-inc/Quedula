@@ -57,7 +57,7 @@ EditSpec fields (all optional, ranges are hard limits):
 - color {brightness -0.5..0.5 (0), contrast 0.5..2 (1), saturation 0..2 (1), gamma 0.5..2 (1), temperature -1..1 (+ warmer), tint -1..1, shadows -1..1, highlights -1..1, vibrance 0..1, vignette 0..1, sharpen 0..1, grain 0..1, lut: one of [` + strings.Join(luts, ", ") + `] or "", lut_strength 0..1}
 - fade {in 0..3, out 0..3} seconds
 - audio {normalize bool, denoise bool}
-- ai (heavy GPU effects, use only if explicitly asked): remove_bg {background:{kind:"color",color:"#rrggbb"} | {kind:"blur",radius 5..60}}, relight {direction: left|right|top|bottom|front, intensity 0..1, warmth -1..1}, captions {language:"auto"|"ru"|"en"|..., style: classic|bold|karaoke}
+- ai (heavy GPU effects, use only if explicitly asked): remove_bg {background:{kind:"color",color:"#rrggbb"} | {kind:"blur",radius 5..60}}, glow {color:"#rrggbb" (default golden #ffb43c), intensity 0.05..1, size 2..60} = coloured glow/halo around the person's outline (rim glow, aura, neon outline), relight {direction: left|right|top|bottom|front, intensity 0..1, warmth -1..1}, captions {language:"auto"|"ru"|"en"|..., style: classic|bold|karaoke}
 
 Notes: remove_bg cannot be combined with reframe "blur". Look ideas you can reproduce with color fields (these are NOT lut ids; "lut" must be EXACTLY one of the ids listed above, e.g. a retro/vintage look = lut "warm_film"): ` + strings.Join(presets, "; ") + `.
 Be moderate with color values: subtle, professional grades beat extreme ones. If the request is unrelated to editing, return the current spec unchanged and say so in the explanation.`

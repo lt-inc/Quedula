@@ -69,6 +69,7 @@ export function cleanSpec(spec: EditSpec): EditSpec {
   if (spec.ai) {
     const ai: NonNullable<EditSpec['ai']> = {};
     if (spec.ai.remove_bg) ai.remove_bg = spec.ai.remove_bg;
+    if (spec.ai.glow) ai.glow = spec.ai.glow;
     if (spec.ai.relight) ai.relight = spec.ai.relight;
     if (spec.ai.captions) ai.captions = spec.ai.captions;
     if (Object.keys(ai).length) out.ai = ai;
@@ -94,7 +95,7 @@ export function specProblems(spec: EditSpec, caps: EditorCapabilities | null): s
   if (usesAI(spec) && caps && !caps.gpu_online) {
     problems.push('AI effects need the GPU worker, which is offline right now.');
   } else if (caps) {
-    const names: Record<string, string> = { remove_bg: 'Remove background', relight: 'Relight', captions: 'Auto captions' };
+    const names: Record<string, string> = { remove_bg: 'Remove background', glow: 'Rim glow', relight: 'Relight', captions: 'Auto captions' };
     for (const op of Object.keys(spec.ai ?? {})) {
       if (spec.ai?.[op as keyof NonNullable<EditSpec['ai']>] && !caps.gpu_caps.includes(op)) {
         problems.push(`${names[op] ?? op} is not available on the GPU worker (its model is not installed).`);
@@ -121,6 +122,7 @@ export function describeSpec(spec: EditSpec): string[] {
   if (s.audio?.normalize) out.push('Normalize audio');
   if (s.audio?.denoise) out.push('Denoise audio');
   if (s.ai?.remove_bg) out.push('Remove background');
+  if (s.ai?.glow) out.push('Rim glow');
   if (s.ai?.relight) out.push('Relight');
   if (s.ai?.captions) out.push(`Captions (${s.ai.captions.style})`);
   return out;

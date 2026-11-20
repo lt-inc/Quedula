@@ -303,3 +303,20 @@ func TestParsePlanFixesUnknownLUT(t *testing.T) {
 		}
 	}
 }
+
+func TestGlowSpec(t *testing.T) {
+	s, err := parse(t, `{"ai":{"glow":{}}}`)
+	if err != nil || s.AI.Glow.Color != "#ffb43c" || s.AI.Glow.Intensity != 0.8 || s.AI.Glow.Size != 18 {
+		t.Fatalf("defaults: %+v %v", s, err)
+	}
+	s, err = parse(t, `{"ai":{"glow":{"color":"#00ff00","intensity":5,"size":999}}}`)
+	if err != nil || s.AI.Glow.Intensity != 1 || s.AI.Glow.Size != 60 {
+		t.Fatalf("clamp: %+v %v", s, err)
+	}
+	if _, err := parse(t, `{"ai":{"glow":{"color":"gold"}}}`); err == nil {
+		t.Fatal("non-hex colour accepted")
+	}
+	if got := strings.Join(s.Stages(), ","); got != "gpu,post" {
+		t.Fatalf("stages %s", got)
+	}
+}

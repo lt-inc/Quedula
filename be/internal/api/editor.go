@@ -293,12 +293,15 @@ func (s *Server) gpuHeartbeat(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-var gpuCaps = map[string]string{"remove_bg": "remove_bg", "relight": "relight", "captions": "captions"}
+var gpuCaps = map[string]string{"remove_bg": "remove_bg", "glow": "glow", "relight": "relight", "captions": "captions"}
 
 func requiredCaps(ai *editor.AI) []string {
 	var out []string
 	if ai.RemoveBG != nil {
 		out = append(out, "remove_bg")
+	}
+	if ai.Glow != nil {
+		out = append(out, "glow")
 	}
 	if ai.Relight != nil {
 		out = append(out, "relight")
