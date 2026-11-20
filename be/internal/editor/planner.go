@@ -57,7 +57,7 @@ EditSpec fields (all optional, ranges are hard limits):
 - color {brightness -0.5..0.5 (0), contrast 0.5..2 (1), saturation 0..2 (1), gamma 0.5..2 (1), temperature -1..1 (+ warmer), tint -1..1, shadows -1..1, highlights -1..1, vibrance 0..1, vignette 0..1, sharpen 0..1, grain 0..1, lut: one of [` + strings.Join(luts, ", ") + `] or "", lut_strength 0..1}
 - fade {in 0..3, out 0..3} seconds
 - audio {normalize bool, denoise bool}
-- custom {vf: "<ffmpeg video filter chain>", description: "<what it does>"}: a FREE-FORM effect for anything the fields above cannot express (bloom/glow, film halation, chromatic aberration, duotone, teal shadows, dreamy blur, ...). Use it sparingly, only when no field fits; keep color/lut for ordinary grades. Rules for vf: only these filters are allowed: eq, hue, vibrance, colorbalance, colorchannelmixer, colorlevels, colortemperature, curves, selectivecolor, lutrgb, lutyuv, negate, unsharp, smartblur, gblur, boxblur, avgblur, vignette, noise, chromashift, rgbashift, tmix, tblend, blend, split, format, setsar, fade, colorize, monochrome, pseudocolor. No scale/crop/fps/overlay/drawtext/movie/files. Labels [x] and ";" are allowed for split/blend graphs, e.g. a bloom: split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45. Keep it under 1500 characters and 14 filters. The graph is test-rendered by ffmpeg; if it fails you will be told why.
+- custom {vf: "<ffmpeg video filter chain>", description: "<what it does>"}: a FREE-FORM effect for anything the fields above cannot express (bloom/glow, film halation, chromatic aberration, duotone, teal shadows, dreamy blur, ...). Use it when the request asks for a specific look that no field or lut can express; keep color/lut for ordinary grades. Rules for vf: only these filters are allowed: eq, hue, vibrance, colorbalance, colorchannelmixer, colorlevels, colortemperature, curves, selectivecolor, lutrgb, lutyuv, negate, unsharp, smartblur, gblur, boxblur, avgblur, vignette, noise, chromashift, rgbashift, tmix, tblend, blend, split, format, setsar, fade, colorize, monochrome, pseudocolor. No scale/crop/fps/overlay/drawtext/movie/files. Labels [x] and ";" are allowed for split/blend graphs, e.g. a bloom: split[a][b];[b]gblur=sigma=20,eq=brightness=0.1[g];[a][g]blend=all_mode=screen:all_opacity=0.45. Keep it under 1500 characters and 14 filters. The graph is test-rendered by ffmpeg; if it fails you will be told why. TESTED RECIPES (copy and adjust the numbers; combine with commas, a recipe that starts with split can be followed by other filters only after its last blend): ` + recipesText() + `
 - ai (heavy GPU effects, use only if explicitly asked): remove_bg {background:{kind:"color",color:"#rrggbb"} | {kind:"blur",radius 5..60}}, glow {color:"#rrggbb" (default golden #ffb43c), intensity 0.05..1, size 2..60} = coloured glow/halo around the person's outline (rim glow, aura, neon outline), relight {direction: left|right|top|bottom|front, intensity 0..1, warmth -1..1}, captions {language:"auto"|"ru"|"en"|..., style: classic|bold|karaoke}
 
 Notes: remove_bg cannot be combined with reframe "blur". Look ideas you can reproduce with color fields (these are NOT lut ids; "lut" must be EXACTLY one of the ids listed above, e.g. a retro/vintage look = lut "warm_film"): ` + strings.Join(presets, "; ") + `.
@@ -240,4 +240,15 @@ func ParsePlan(content string) (*Spec, string, error) {
 		return nil, "", err
 	}
 	return spec, out.Explanation, nil
+}
+
+func recipesText() string {
+	var b strings.Builder
+	for _, r := range effectRecipes {
+		b.WriteString("\n- " + r.Name + ": " + r.VF)
+		if r.Note != "" {
+			b.WriteString("  (" + r.Note + ")")
+		}
+	}
+	return b.String()
 }

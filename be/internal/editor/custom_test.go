@@ -153,3 +153,19 @@ func TestPlannerCostAndSelfCorrection(t *testing.T) {
 		t.Fatalf("expected an error with the spend recorded, got %v %+v", err, usage)
 	}
 }
+
+func TestEffectRecipesAreValidAndRender(t *testing.T) {
+	needFFmpeg(t)
+	for _, r := range effectRecipes {
+		if err := ValidateGraph(r.VF); err != nil {
+			t.Errorf("%s: %v", r.Name, err)
+			continue
+		}
+		if err := TrialRun(context.Background(), r.VF); err != nil {
+			t.Errorf("%s: %v", r.Name, err)
+		}
+	}
+	if !strings.Contains(systemPrompt(), "hue=s=0") {
+		t.Error("recipes are not part of the planner prompt")
+	}
+}
