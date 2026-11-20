@@ -57,7 +57,8 @@ editor-gpu (Python, ru-lt-inc, nvidia.com/gpu, time-slicing) ─► MinIO нап
                                                            // перед постановкой задания проверяется пробным рендером кадра в ffmpeg
   "ai": {
     "remove_bg": { "background": { "kind": "color", "color": "#00b140" } },
-                                                           // kind: "color" (hex) | "blur" (radius 5..60, поле "radius")
+                                                           // kind: "color" (hex) | "blur" (radius 5..60, поле "radius") | "video" (video_id видео из библиотеки пользователя;
+                                                           // воркер получает вместо id объектный ключ в background.key, фон масштабируется «cover», зацикливается, звук фона не используется)
     "glow":      { "color": "#ffb43c", "intensity": 0.8, "size": 18 },
                                                            // цветное свечение по контуру человека; intensity 0.05..1, size 2..60 (для кадра 1080x1920), color — hex
     "relight":   { "direction": "left", "intensity": 0.6, "warmth": 0.2 },

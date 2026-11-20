@@ -29,6 +29,11 @@ def process(src: str, dst: str, info: VideoInfo, bg_spec: Optional[dict], glow_s
         solid = torch.tensor([r, g, b], device=device, dtype=torch.float32).view(1, 3, 1, 1) / 255.0
     blur_sigma = (bg_cfg.get("radius", 0) * scale) if bg_cfg else 0.0
 
+    bgvid = None
+    if bg_cfg and bg_cfg["kind"] == "video":
+        from ops.bgvideo import LoopingVideo
+        bgvid = LoopingVideo(bg_cfg["path"], info.width, info.height, info.fps)
+
     glow_rgb = None
     if glow_cfg:
         r, g, b = glow_cfg["color"]
@@ -41,6 +46,8 @@ def process(src: str, dst: str, info: VideoInfo, bg_spec: Optional[dict], glow_s
             fgr, pha = matter.matte(src)
             if bg_cfg is None:
                 bg = src  # keep the original scene
+            elif bgvid is not None:
+                bg = frame_to_tensor(bgvid.read(), device)  # next frame of the (looped) background clip
             elif solid is not None:
                 bg = solid
             else:
@@ -53,6 +60,8 @@ def process(src: str, dst: str, info: VideoInfo, bg_spec: Optional[dict], glow_s
     try:
         process_frames(src, dst, info, frame_fn, on_progress)
     finally:
+        if bgvid is not None:
+            bgvid.close()
         matter.close()
         release_gpu()
 

@@ -8,6 +8,8 @@ import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 // MaxDurationSec is the longest source video the editor accepts.
@@ -107,9 +109,13 @@ func (c *Color) Normalize(isLUT func(string) bool) error {
 }
 
 type Background struct {
-	Kind   string `json:"kind"` // color | blur
-	Color  string `json:"color,omitempty"`
-	Radius int    `json:"radius,omitempty"`
+	Kind    string `json:"kind"` // color | blur | video
+	Color   string `json:"color,omitempty"`
+	Radius  int    `json:"radius,omitempty"`
+	VideoID string `json:"video_id,omitempty"` // kind=video: a video of the user's library
+	// Key is the object key of that video. It is filled in by the backend when the GPU worker
+	// claims the job; whatever a client sends here is discarded.
+	Key string `json:"key,omitempty"`
 }
 
 type RemoveBG struct {
@@ -274,8 +280,13 @@ func (ai *AI) normalize() error {
 				bg.Radius = 25
 			}
 			bg.Radius = int(clamp(float64(bg.Radius), 5, 60))
+		case "video":
+			bg.Key = ""
+			if _, err := uuid.Parse(bg.VideoID); err != nil {
+				return ValidationError("remove_bg.background.video_id must be the id of a library video")
+			}
 		default:
-			return ValidationError(`remove_bg.background.kind must be "color" or "blur"`)
+			return ValidationError(`remove_bg.background.kind must be "color", "blur" or "video"`)
 		}
 	}
 	if g := ai.Glow; g != nil {

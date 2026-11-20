@@ -252,7 +252,12 @@ export interface EditSpec {
   /** Free-form effect written by the AI planner: an ffmpeg filter chain (allowlisted on the server). */
   custom?: { vf: string; description?: string };
   ai?: {
-    remove_bg?: { background: { kind: 'color'; color: string } | { kind: 'blur'; radius: number } };
+    remove_bg?: {
+      background:
+        | { kind: 'color'; color: string }
+        | { kind: 'blur'; radius: number }
+        | { kind: 'video'; video_id: string };
+    };
     glow?: { color: string; intensity: number; size: number };
     relight?: { direction: RelightDirection; intensity: number; warmth: number };
     captions?: { language: string; style: CaptionStyle };

@@ -93,6 +93,8 @@ export function specProblems(spec: EditSpec, caps: EditorCapabilities | null): s
   if (spec.ai?.remove_bg && spec.reframe?.mode === 'blur') {
     problems.push('Remove background cannot be combined with the blur reframe: choose crop or fit.');
   }
+  const bg = spec.ai?.remove_bg?.background;
+  if (bg?.kind === 'video' && !bg.video_id) problems.push('Remove background: choose a background video.');
   if (usesAI(spec) && caps && !caps.gpu_online) {
     problems.push('AI effects need the GPU worker, which is offline right now.');
   } else if (caps) {

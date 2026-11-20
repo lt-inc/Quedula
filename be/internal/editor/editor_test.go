@@ -320,3 +320,24 @@ func TestGlowSpec(t *testing.T) {
 		t.Fatalf("stages %s", got)
 	}
 }
+
+func TestVideoBackgroundSpec(t *testing.T) {
+	id := "6f1d2c3e-1111-4222-8333-444455556666"
+	s, err := parse(t, `{"ai":{"remove_bg":{"background":{"kind":"video","video_id":"`+id+`","key":"videos/other-users/secret.mp4"}}}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bg := s.AI.RemoveBG.Background
+	if bg.VideoID != id || bg.Key != "" {
+		t.Fatalf("client-supplied key must be dropped: %+v", bg)
+	}
+	for _, js := range []string{
+		`{"ai":{"remove_bg":{"background":{"kind":"video"}}}}`,
+		`{"ai":{"remove_bg":{"background":{"kind":"video","video_id":"not-a-uuid"}}}}`,
+		`{"reframe":{"mode":"blur"},"ai":{"remove_bg":{"background":{"kind":"video","video_id":"` + id + `"}}}}`,
+	} {
+		if _, err := parse(t, js); err == nil {
+			t.Errorf("accepted %s", js)
+		}
+	}
+}

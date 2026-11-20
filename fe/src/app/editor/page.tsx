@@ -317,6 +317,8 @@ function EditorWorkspace() {
                     spec={spec}
                     gpuOnline={caps ? caps.gpu_online : null}
                     gpuCaps={caps ? caps.gpu_caps : null}
+                    videos={videos}
+                    sourceVideoId={videoId}
                     onChange={setSpec}
                   />
                 )}

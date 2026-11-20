@@ -26,6 +26,12 @@ class SpecTests(unittest.TestCase):
                          {"kind": "blur", "radius": 60})
         self.assertEqual(specs.parse_remove_bg({})["kind"], "color")
 
+    def test_video_background_needs_a_downloaded_path(self):
+        self.assertEqual(specs.parse_remove_bg({"background": {"kind": "video", "path": "/w/bg.mp4"}}),
+                         {"kind": "video", "path": "/w/bg.mp4"})
+        with self.assertRaises(ValueError):
+            specs.parse_remove_bg({"background": {"kind": "video", "key": "videos/a.mp4"}})
+
     def test_glow_clamped_and_defaults(self):
         g = specs.parse_glow({"color": "nope", "intensity": 9, "size": -5})
         self.assertEqual(g["color"], (255, 180, 60))  # default golden
@@ -389,6 +395,35 @@ class JobRunnerTests(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_video_background_is_downloaded_and_its_path_passed_on(self):
+        import jobrunner
+        seen, s3 = [], FakeS3()
+
+        def loader(name):
+            class Op:
+                @staticmethod
+                def run(src, dst, info, spec, on_progress):
+                    seen.append(spec)
+                    with open(dst, "wb") as f:
+                        f.write(b"x")
+                    on_progress(1.0)
+            return Op
+        d = tempfile.mkdtemp()
+        try:
+            ai = {"remove_bg": {"background": {"kind": "video", "key": "videos/u/bg.mp4"}}}
+            jobrunner.run_job({"input_key": "in", "output_key": "out", "ai": ai}, s3=s3,
+                              report=lambda *a, **k: None, workdir=d, caps=["remove_bg"],
+                              should_stop=lambda: False, op_loader=loader, probe_fn=lambda p: self._info())
+            self.assertEqual(sorted(s3.downloaded), ["in", "videos/u/bg.mp4"])
+            self.assertTrue(seen[0]["background"]["path"].endswith("bg.mp4"))
+            with self.assertRaisesRegex(RuntimeError, "key is missing"):
+                jobrunner.run_job({"input_key": "in", "output_key": "out",
+                                   "ai": {"remove_bg": {"background": {"kind": "video"}}}}, s3=FakeS3(),
+                                  report=lambda *a, **k: None, workdir=d, caps=["remove_bg"],
+                                  should_stop=lambda: False, op_loader=loader, probe_fn=lambda p: self._info())
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_missing_cap_and_stop(self):
         import jobrunner
         from ffutil import Aborted
@@ -468,3 +503,49 @@ class FfmpegPlumbingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class LoopingVideoTests(unittest.TestCase):
+    def test_covers_target_size_and_loops(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        from ops.bgvideo import LoopingVideo
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(d, "bg.mp4")
+            # 1 s at 5 fps = 5 frames, 128x64 (landscape) -> must cover a portrait 64x96 target
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=128x64:r=5:d=1",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", src], check=True)
+            v = LoopingVideo(src, 64, 96, "5")
+            try:
+                frames = [v.read() for _ in range(12)]  # more than the 5 frames the clip has
+            finally:
+                v.close()
+            self.assertEqual(frames[0].shape, (96, 64, 3))
+            self.assertTrue((frames[0] == frames[5]).all())  # restarted from the beginning
+            self.assertFalse((frames[0] == frames[2]).all())  # but it does move
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_broken_file_is_a_clear_error(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        from ops.bgvideo import LoopingVideo
+        d = tempfile.mkdtemp()
+        try:
+            bad = os.path.join(d, "bad.mp4")
+            with open(bad, "wb") as f:
+                f.write(b"not a video")
+            v = LoopingVideo(bad, 64, 96, "5")
+            try:
+                with self.assertRaisesRegex(RuntimeError, "no frames"):
+                    v.read()
+            finally:
+                v.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
