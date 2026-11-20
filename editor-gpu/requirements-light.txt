@@ -1,0 +1,3 @@
+# Лёгкие зависимости: ставятся в образ (см. Dockerfile).
+minio            # S3-клиент (+ certifi, urllib3, argon2-cffi, pycryptodome)
+more-itertools   # зависимость whisper, которой нет в ~/.local хоста
