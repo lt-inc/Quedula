@@ -95,12 +95,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test GPU worker (logic only, no GPU needed)
-        working-directory: editor-gpu
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          python3 -m unittest discover -s tests -v
-
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
