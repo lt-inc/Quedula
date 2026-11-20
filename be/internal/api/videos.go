@@ -346,6 +346,15 @@ func (s *Server) generateThumbnail(ctx context.Context, v *model.Video) (string,
 
 // preview streams the video with Range support (for the <video> element).
 func (s *Server) preview(w http.ResponseWriter, r *http.Request, u *model.User) error {
+	return s.serveVideo(w, r, u, false)
+}
+
+// download streams the same bytes as an attachment, so the browser saves the file.
+func (s *Server) download(w http.ResponseWriter, r *http.Request, u *model.User) error {
+	return s.serveVideo(w, r, u, true)
+}
+
+func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, u *model.User, attachment bool) error {
 	id, err := pathUUID(r, "id")
 	if err != nil {
 		return err
@@ -365,6 +374,14 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request, u *model.User) 
 	h := w.Header()
 	h.Set("Content-Type", "video/mp4")
 	h.Set("Accept-Ranges", "bytes")
+	if attachment {
+		// FormatMediaType encodes non-ASCII names per RFC 2231 (filename*=UTF-8''...).
+		if cd := mime.FormatMediaType("attachment", map[string]string{"filename": v.Filename}); cd != "" {
+			h.Set("Content-Disposition", cd)
+		} else {
+			h.Set("Content-Disposition", "attachment")
+		}
+	}
 	if ranged {
 		status = http.StatusPartialContent
 		h.Set("Content-Range", "bytes "+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(end, 10)+"/"+strconv.FormatInt(size, 10))

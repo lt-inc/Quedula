@@ -104,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /videos/{id}", s.authed(s.updateVideo))
 	mux.HandleFunc("GET /videos/{id}/thumbnail", s.authed(s.thumbnail))
 	mux.HandleFunc("GET /videos/{id}/preview", s.authed(s.preview))
+	mux.HandleFunc("GET /videos/{id}/download", s.authed(s.download))
 	mux.HandleFunc("DELETE /videos/{id}", s.authed(s.deleteVideo))
 
 	// schedules
