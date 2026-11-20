@@ -270,3 +270,18 @@ func TestPreviewFrame(t *testing.T) {
 		t.Fatal("preview did not change the frame")
 	}
 }
+
+func TestPlannerRejectsPlaceholderKeys(t *testing.T) {
+	for key, want := range map[string]bool{
+		"sk-or-v1-abc": true, " sk-or-v1-abc\n": true,
+		"": false, "   ": false, "<no value>": false, "Bearer <no value>": false,
+	} {
+		if got := NewPlanner(key, "m").Enabled(); got != want {
+			t.Errorf("Enabled(%q) = %v, want %v", key, got, want)
+		}
+	}
+	var nilPlanner *Planner
+	if nilPlanner.Enabled() {
+		t.Error("nil planner must be disabled")
+	}
+}

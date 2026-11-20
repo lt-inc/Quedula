@@ -25,8 +25,15 @@ func NewPlanner(apiKey, model string) *Planner {
 		client: &http.Client{Timeout: 60 * time.Second}}
 }
 
-// Enabled reports whether an API key is configured.
-func (p *Planner) Enabled() bool { return p != nil && p.apiKey != "" }
+// Enabled reports whether a usable API key is configured. An Infisical template renders a
+// secret that does not exist as "<no value>"; that must count as "not configured", not as a key.
+func (p *Planner) Enabled() bool {
+	if p == nil {
+		return false
+	}
+	k := strings.TrimSpace(p.apiKey)
+	return k != "" && !strings.Contains(k, "<no value>")
+}
 
 func systemPrompt() string {
 	var luts, presets []string
@@ -77,7 +84,7 @@ func (p *Planner) Plan(ctx context.Context, prompt string, current *Spec) (*Spec
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+p.apiKey)
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(p.apiKey))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := p.client.Do(req)
 	if err != nil {
