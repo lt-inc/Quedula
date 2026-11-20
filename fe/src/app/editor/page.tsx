@@ -287,7 +287,12 @@ function EditorWorkspace() {
                 )}
                 {tab === 'audio' && <AudioPanel spec={spec} onChange={setSpec} />}
                 {tab === 'ai' && (
-                  <AiPanel spec={spec} gpuOnline={caps ? caps.gpu_online : null} onChange={setSpec} />
+                  <AiPanel
+                    spec={spec}
+                    gpuOnline={caps ? caps.gpu_online : null}
+                    gpuCaps={caps ? caps.gpu_caps : null}
+                    onChange={setSpec}
+                  />
                 )}
               </div>
             </Card>

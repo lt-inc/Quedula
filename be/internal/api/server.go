@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/lt-inc/naebalus/be/internal/config"
@@ -38,6 +39,8 @@ type Server struct {
 	planner    *editor.Planner
 	previewSem chan struct{}
 	gpuSeen    atomic.Int64 // unix nano of the last GPU worker contact
+	gpuCapsMu  sync.RWMutex
+	gpuCaps    []string // operations the GPU worker announced in its last claim
 }
 
 type Deps struct {
