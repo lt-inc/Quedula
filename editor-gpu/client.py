@@ -15,16 +15,17 @@ class JobCancelled(Exception):
 
 
 class BEClient:
-    def __init__(self, base_url: str, token: str, timeout: float = 20.0):
+    def __init__(self, base_url: str, token: str = "", timeout: float = 20.0):
         self.base = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
 
     def _call(self, method: str, path: str, body: Optional[dict] = None) -> tuple[int, Any]:
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(
-            self.base + path, data=data, method=method,
-            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+        headers = {"Content-Type": "application/json"}
+        if self.token:  # optional: the internal port is cluster-only
+            headers["Authorization"] = f"Bearer {self.token}"
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 raw = resp.read()

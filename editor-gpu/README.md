@@ -14,7 +14,7 @@ Python-воркер: забирает задания с `ai.*` у `naeb-be` (`/i
 ## Локальный запуск
 ```bash
 cd naebalus/editor-gpu
-export BE_URL=http://localhost:8000 EDITOR_WORKER_TOKEN=... \
+export BE_URL=http://localhost:8001 \
        S3_ENDPOINT=localhost:9000 S3_ACCESS_KEY=... S3_SECRET_KEY=... S3_BUCKET=naeb \
        MODEL_CACHE_DIR=$PWD/.models
 python3 warmup.py        # один раз: скачать веса
@@ -25,7 +25,7 @@ Env: `WORKER_ID` (по умолчанию hostname), `WHISPER_MODEL` (small), `U
 
 ## Деплой
 1. На хосте ru-lt-inc поставить зависимости (`requirements.txt`, как для terex-gpu-be, hostPath `~/.local`).
-2. Секрет `EDITOR_WORKER_TOKEN` в `naeb-secret` (Infisical) — тот же, что у `naeb-be`.
+2. Воркер ходит во внутренний порт naeb-be (`:8001`, только внутри кластера); секретов для этого не нужно.
 3. Собрать/запушить образ, `kubectl apply -f k3s/admin/naeb-editor-gpu.yml`.
 4. `kubectl exec deploy/naeb-editor-gpu -n admin -- python3 warmup.py` (веса попадут в PVC `/models`).
 

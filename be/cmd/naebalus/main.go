@@ -123,6 +123,15 @@ func run() error {
 		// No Read/WriteTimeout: uploads and video streaming can legitimately take long.
 	}
 
+	var internalSrv *http.Server
+	if cfg.EditorInternalAddr != "" {
+		internalSrv = &http.Server{
+			Addr:              cfg.EditorInternalAddr,
+			Handler:           srv.InternalHandler(),
+			ReadHeaderTimeout: 10 * time.Second,
+		}
+	}
+
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -136,7 +145,15 @@ func run() error {
 		edWorker.Run(ctx)
 	}()
 
-	serveErr := make(chan error, 1)
+	serveErr := make(chan error, 2)
+	if internalSrv != nil {
+		go func() {
+			slog.Info("editor internal API started (cluster only)", "addr", cfg.EditorInternalAddr)
+			if err := internalSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serveErr <- err
+			}
+		}()
+	}
 	go func() {
 		slog.Info("naebalus API started", "addr", cfg.HTTPAddr)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -157,6 +174,9 @@ func run() error {
 	defer cancel()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("HTTP shutdown", "err", err)
+	}
+	if internalSrv != nil {
+		_ = internalSrv.Shutdown(shutdownCtx)
 	}
 	wg.Wait()
 	slog.Info("naebalus API stopped")

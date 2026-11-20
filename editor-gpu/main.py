@@ -103,10 +103,7 @@ def main() -> None:
     caps = detect_caps()
     if not caps:
         log.warning("no capabilities detected — the worker will idle (claim with empty caps)")
-    token = os.environ.get("EDITOR_WORKER_TOKEN", "")
-    if not token:
-        raise SystemExit("EDITOR_WORKER_TOKEN is required")
-    client = BEClient(os.environ.get("BE_URL", "http://naeb-be.admin.svc:8000"), token)
+    client = BEClient(os.environ.get("BE_URL", "http://naeb-be.admin.svc:8001"))
     s3 = S3(os.environ.get("S3_ENDPOINT", "minio.infra.svc:9000"),
             os.environ["S3_ACCESS_KEY"], os.environ["S3_SECRET_KEY"],
             os.environ.get("S3_BUCKET", "naeb"),

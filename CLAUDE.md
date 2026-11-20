@@ -100,7 +100,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 | `MEDIA_PUBLIC_BASE_URL` | ConfigMap | https://www.quedula.me/api/media/ — префикс, с которого TikTok скачивает видео (PULL_FROM_URL) |
 | `TOKEN_REFRESH_BUFFER_SEC` | ConfigMap | 600 — обновлять access token, если до истечения меньше |
 | `PUBLISH_STATUS_TIMEOUT_HOURS` | ConfigMap | 24 — сколько ждать финальный статус TikTok до `unconfirmed` |
-| `EDITOR_WORKER_TOKEN` | `naeb-secret` | токен GPU-воркера редактора; пусто → стадия GPU (`ai.*`) отключена |
+| `EDITOR_INTERNAL_ADDR` | — | внутренний listener для GPU-воркера (`:8001`, только в кластере); пусто → стадия GPU (`ai.*`) отключена |
 | `OPENROUTER_API_KEY` | `naeb-secret` | ключ для текстового планировщика редактора; пусто → планировщик выключен |
 | `OPENROUTER_MODEL` | — | модель планировщика (по умолчанию `anthropic/claude-sonnet-4.5`) |
 | `EDITOR_CPU_CONCURRENCY` | — | параллельных ffmpeg-заданий редактора в naeb-be (1) |

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -54,8 +53,11 @@ func asHTTP(err error) error {
 	return err
 }
 
+// gpuEnabled reports whether the internal listener for the GPU worker is configured.
+func (s *Server) gpuEnabled() bool { return s.cfg.EditorInternalAddr != "" }
+
 func (s *Server) gpuOnline() bool {
-	if s.cfg.EditorWorkerToken == "" {
+	if !s.gpuEnabled() {
 		return false
 	}
 	seen := s.gpuSeen.Load()
@@ -179,7 +181,7 @@ func (s *Server) createEditJob(w http.ResponseWriter, r *http.Request, u *model.
 	if err != nil {
 		return asHTTP(err)
 	}
-	if spec.HasAI() && s.cfg.EditorWorkerToken == "" {
+	if spec.HasAI() && !s.gpuEnabled() {
 		return unprocessable("AI effects are not available: the GPU worker is not configured")
 	}
 	title := strings.TrimSpace(body.Title)
@@ -266,21 +268,9 @@ func (s *Server) deleteEditJob(w http.ResponseWriter, r *http.Request, u *model.
 
 // ---- internal API for the GPU worker (EDITOR.md) ----
 
-// internal guards /internal/editor/*: a bearer token, and no proxy headers (requests that came
-// through the public ingress carry X-Forwarded-For; the in-cluster worker does not).
-func (s *Server) internal(fn handlerFunc) http.HandlerFunc {
-	return s.h(func(w http.ResponseWriter, r *http.Request) error {
-		token := s.cfg.EditorWorkerToken
-		if token == "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-Ip") != "" {
-			return httpErr(http.StatusNotFound, "Not Found")
-		}
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
-			return httpErr(http.StatusUnauthorized, "Unauthorized")
-		}
-		return fn(w, r)
-	})
-}
+// internal wraps the GPU-worker handlers. They are served only by InternalHandler, on a
+// cluster-internal port that the ingress never routes to, so no further auth is needed.
+func (s *Server) internal(fn handlerFunc) http.HandlerFunc { return s.h(fn) }
 
 func (s *Server) touchGPU() { s.gpuSeen.Store(time.Now().UnixNano()) }
 

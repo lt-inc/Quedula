@@ -118,11 +118,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /editor/jobs", s.authed(s.listEditJobs))
 	mux.HandleFunc("GET /editor/jobs/{id}", s.authed(s.getEditJob))
 	mux.HandleFunc("DELETE /editor/jobs/{id}", s.authed(s.deleteEditJob))
-	mux.HandleFunc("POST /internal/editor/claim", s.internal(s.gpuClaim))
-	mux.HandleFunc("POST /internal/editor/heartbeat", s.internal(s.gpuHeartbeat))
-	mux.HandleFunc("POST /internal/editor/jobs/{id}/progress", s.internal(s.gpuProgress))
-	mux.HandleFunc("POST /internal/editor/jobs/{id}/complete", s.internal(s.gpuComplete))
-	mux.HandleFunc("POST /internal/editor/jobs/{id}/fail", s.internal(s.gpuFail))
 
 	// public media link for TikTok PULL_FROM_URL (GET also serves HEAD)
 	mux.HandleFunc("GET /media/{token}", s.h(s.media))
@@ -136,6 +131,18 @@ func (s *Server) Handler() http.Handler {
 		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
 	)
 	return recoverPanics(h)
+}
+
+// InternalHandler serves /internal/editor/* for the GPU worker. It must be bound to a
+// cluster-internal address only (never exposed through the ingress).
+func (s *Server) InternalHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /internal/editor/claim", s.internal(s.gpuClaim))
+	mux.HandleFunc("POST /internal/editor/heartbeat", s.internal(s.gpuHeartbeat))
+	mux.HandleFunc("POST /internal/editor/jobs/{id}/progress", s.internal(s.gpuProgress))
+	mux.HandleFunc("POST /internal/editor/jobs/{id}/complete", s.internal(s.gpuComplete))
+	mux.HandleFunc("POST /internal/editor/jobs/{id}/fail", s.internal(s.gpuFail))
+	return recoverPanics(mux)
 }
 
 // stripAPIPrefix serves the app both behind the ingress (which keeps the /api

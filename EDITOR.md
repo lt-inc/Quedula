@@ -100,7 +100,7 @@ interface Job {
 ## Внутренний API для GPU-воркера (`/internal/editor/*`)
 
 Не проходит через ingress наружу (доступен по `http://naeb-be.admin.svc:8000`); авторизация —
-`Authorization: Bearer $EDITOR_WORKER_TOKEN` (если токен не задан в naeb-be — маршруты отдают 404).
+отдельный порт naeb-be `:8001` (`EDITOR_INTERNAL_ADDR`), который есть только в Service внутри кластера и не проходит через ingress; поэтому токена нет.
 
 | Метод | Путь | Тело → ответ |
 |---|---|---|
@@ -126,7 +126,7 @@ interface Job {
 
 | Переменная | Описание |
 |---|---|
-| `EDITOR_WORKER_TOKEN` | секрет для `/internal/editor/*` (в `naeb-secret`); пусто → GPU-стадия отключена, задания с `ai.*` отклоняются 422 |
+| `EDITOR_INTERNAL_ADDR` | адрес внутреннего listener для GPU-воркера (по умолчанию `:8001`); пусто → GPU-стадия отключена, задания с `ai.*` отклоняются 422 |
 | `OPENROUTER_API_KEY` | ключ OpenRouter для `/editor/plan` (в `naeb-secret`); пусто → `planner_enabled=false` |
 | `OPENROUTER_MODEL` | модель планировщика (по умолчанию `anthropic/claude-sonnet-4.5`) |
 | `EDITOR_CPU_CONCURRENCY` | параллельных ffmpeg-заданий в naeb-be (по умолчанию 1) |
