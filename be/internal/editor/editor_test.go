@@ -341,3 +341,19 @@ func TestVideoBackgroundSpec(t *testing.T) {
 		}
 	}
 }
+
+func TestVideoBackgroundPosition(t *testing.T) {
+	id := "6f1d2c3e-1111-4222-8333-444455556666"
+	s, err := parse(t, `{"ai":{"remove_bg":{"background":{"kind":"video","video_id":"`+id+`","x":-3,"y":0.25,"zoom":99}}}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bg := s.AI.RemoveBG.Background
+	if *bg.X != 0 || *bg.Y != 0.25 || *bg.Zoom != 4 {
+		t.Fatalf("not clamped: x=%v y=%v zoom=%v", *bg.X, *bg.Y, *bg.Zoom)
+	}
+	s, err = parse(t, `{"ai":{"remove_bg":{"background":{"kind":"video","video_id":"`+id+`","zoom":0.2}}}}`)
+	if err != nil || *s.AI.RemoveBG.Background.Zoom != 1 || s.AI.RemoveBG.Background.X != nil {
+		t.Fatalf("zoom floor / absent x: %+v %v", s.AI.RemoveBG.Background, err)
+	}
+}

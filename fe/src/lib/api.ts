@@ -256,7 +256,7 @@ export interface EditSpec {
       background:
         | { kind: 'color'; color: string }
         | { kind: 'blur'; radius: number }
-        | { kind: 'video'; video_id: string };
+        | { kind: 'video'; video_id: string; x?: number; y?: number; zoom?: number };
     };
     glow?: { color: string; intensity: number; size: number };
     relight?: { direction: RelightDirection; intensity: number; warmth: number };

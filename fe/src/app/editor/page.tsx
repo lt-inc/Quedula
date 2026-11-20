@@ -29,7 +29,14 @@ import {
   type Video,
 } from '@/lib/api';
 import { applyLook } from '@/components/editor/Looks';
-import { cleanSpec, describeSpec, isEmptySpec, jobIsActive, specProblems } from '@/lib/editor';
+import {
+  cleanSpec,
+  describeSpec,
+  isEmptySpec,
+  jobIsActive,
+  specProblems,
+  videoBackground,
+} from '@/lib/editor';
 import { cn, formatDuration } from '@/lib/utils';
 
 type Tab = 'prompt' | 'color' | 'cut' | 'audio' | 'ai';
@@ -90,6 +97,23 @@ function EditorWorkspace() {
   const setSpec = useCallback((next: EditSpec) => setSpecRaw(cleanSpec(next)), []);
 
   const video = useMemo(() => videos.find((v) => v.id === videoId) ?? null, [videos, videoId]);
+
+  // Video background: positioned by dragging it over the main player.
+  const [editBg, setEditBg] = useState(false);
+  const bg = videoBackground(spec);
+  useEffect(() => {
+    if (!bg) setEditBg(false);
+  }, [bg]);
+  const setBgPos = useCallback((p: { x: number; y: number; zoom: number }) => {
+    setSpecRaw((prev) => {
+      const cur = prev.ai?.remove_bg?.background;
+      if (!cur || cur.kind !== 'video') return prev;
+      return cleanSpec({
+        ...prev,
+        ai: { ...prev.ai, remove_bg: { background: { ...cur, x: p.x, y: p.y, zoom: p.zoom } } },
+      });
+    });
+  }, []);
   const duration = mediaDuration ?? video?.duration_sec ?? 0;
 
   // Library + capabilities.
@@ -241,6 +265,10 @@ function EditorWorkspace() {
                   video={video}
                   spec={spec}
                   videoRef={videoRef}
+                  bg={bg}
+                  editBg={editBg}
+                  onEditBg={setEditBg}
+                  onBgChange={setBgPos}
                   onMetadata={(d) => setMediaDuration(Number.isFinite(d) ? Math.round(d * 10) / 10 : null)}
                 />
               )}
@@ -319,6 +347,8 @@ function EditorWorkspace() {
                     gpuCaps={caps ? caps.gpu_caps : null}
                     videos={videos}
                     sourceVideoId={videoId}
+                    editingBg={editBg}
+                    onEditBg={setEditBg}
                     onChange={setSpec}
                   />
                 )}

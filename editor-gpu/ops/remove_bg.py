@@ -32,7 +32,8 @@ def process(src: str, dst: str, info: VideoInfo, bg_spec: Optional[dict], glow_s
     bgvid = None
     if bg_cfg and bg_cfg["kind"] == "video":
         from ops.bgvideo import LoopingVideo
-        bgvid = LoopingVideo(bg_cfg["path"], info.width, info.height, info.fps)
+        bgvid = LoopingVideo(bg_cfg["path"], info.width, info.height, info.fps,
+                             bg_cfg["x"], bg_cfg["y"], bg_cfg["zoom"])
 
     glow_rgb = None
     if glow_cfg:

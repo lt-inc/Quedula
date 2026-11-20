@@ -28,7 +28,9 @@ class SpecTests(unittest.TestCase):
 
     def test_video_background_needs_a_downloaded_path(self):
         self.assertEqual(specs.parse_remove_bg({"background": {"kind": "video", "path": "/w/bg.mp4"}}),
-                         {"kind": "video", "path": "/w/bg.mp4"})
+                         {"kind": "video", "path": "/w/bg.mp4", "x": 0.5, "y": 0.5, "zoom": 1})
+        g = specs.parse_remove_bg({"background": {"kind": "video", "path": "p", "x": -1, "y": 7, "zoom": 99}})
+        self.assertEqual((g["x"], g["y"], g["zoom"]), (0, 1, 4))
         with self.assertRaises(ValueError):
             specs.parse_remove_bg({"background": {"kind": "video", "key": "videos/a.mp4"}})
 
@@ -549,3 +551,48 @@ class LoopingVideoTests(unittest.TestCase):
                 v.close()
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class BackgroundPositionTests(unittest.TestCase):
+    """The window can be moved over a landscape clip and zoomed; the output keeps the frame size."""
+
+    def _frame(self, src, **kw):
+        from ops.bgvideo import LoopingVideo
+        v = LoopingVideo(src, 64, 96, "5", **kw)
+        try:
+            return v.read()
+        finally:
+            v.close()
+
+    def test_pan_and_zoom_change_the_crop_but_not_the_size(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy not installed")
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(d, "bg.mp4")
+            # left half red, right half blue, landscape 192x96: a portrait 64x96 window sees only a slice
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                            "color=c=red:s=96x96:r=5:d=1[a];color=c=blue:s=96x96:r=5:d=1[b];[a][b]hstack",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", src], check=True)
+            left = self._frame(src, x=0.0)
+            right = self._frame(src, x=1.0)
+            center = self._frame(src)
+            zoomed = self._frame(src, x=0.0, zoom=2.0)
+            for f in (left, right, center, zoomed):
+                self.assertEqual(f.shape, (96, 64, 3))
+            self.assertGreater(int(left[48, 32, 0]), 150)    # red at the left edge
+            self.assertGreater(int(right[48, 32, 2]), 150)   # blue at the right edge
+            self.assertFalse((left == right).all())
+            self.assertFalse((left == zoomed).all())
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_filter_string_is_the_css_cover_formula(self):
+        from ops.bgvideo import cover_filter
+        f = cover_filter(1080, 1920, "30", 0.25, 0.75, 2)
+        self.assertIn("max(1080/iw,1920/ih)*2.0000", f)
+        self.assertIn("(in_w-1080)*0.2500", f)
+        self.assertIn("(in_h-1920)*0.7500", f)

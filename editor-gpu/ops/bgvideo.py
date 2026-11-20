@@ -6,16 +6,25 @@ import subprocess
 import numpy as np
 
 
+def cover_filter(width: int, height: int, fps: str, x: float = 0.5, y: float = 0.5, zoom: float = 1.0) -> str:
+    """ffmpeg filter that scales a clip to cover width x height (times `zoom`), then crops the
+    window at (x, y) in 0..1 of the overflow: the same maths as CSS object-fit: cover with
+    object-position and a zoom, so the browser preview and the render agree. Expressions are
+    evaluated by ffmpeg on the decoded (already rotated) frame, so no probing is needed."""
+    s = f"max({width}/iw,{height}/ih)*{zoom:.4f}"
+    return (f"scale=w='ceil(iw*{s})':h='ceil(ih*{s})',"
+            f"crop={width}:{height}:x='(in_w-{width})*{x:.4f}':y='(in_h-{height})*{y:.4f}',fps={fps}")
+
+
 class LoopingVideo:
     """Yields RGB frames of `path` at the target size and fps, restarting from the beginning
     when the clip ends, so a short background covers a longer video. Audio is ignored."""
 
-    def __init__(self, path: str, width: int, height: int, fps: str):
+    def __init__(self, path: str, width: int, height: int, fps: str,
+                 x: float = 0.5, y: float = 0.5, zoom: float = 1.0):
         self.w, self.h = width, height
         self.size = width * height * 3
-        # cover: scale up until both sides are covered, then crop the overflow (like CSS cover)
-        vf = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-              f"crop={width}:{height},fps={fps}")
+        vf = cover_filter(width, height, fps, x, y, zoom)
         self.proc = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-nostdin", "-stream_loop", "-1", "-i", path, "-an",
              "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
