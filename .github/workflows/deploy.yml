@@ -10,6 +10,7 @@ on:
 env:
   IMAGE_BE: registry.legendary-trio.me/lt-inc/naebalus-be
   IMAGE_FE: registry.legendary-trio.me/lt-inc/naebalus-fe
+  IMAGE_EDITOR_GPU: registry.legendary-trio.me/lt-inc/naebalus-editor-gpu
 
 jobs:
   build-be:
@@ -87,6 +88,44 @@ jobs:
           no-cache: true
           tags: ${{ steps.meta.outputs.tags }}
 
+  build-editor-gpu:
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test GPU worker (logic only, no GPU needed)
+        working-directory: editor-gpu
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m unittest discover -s tests -v
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: registry.legendary-trio.me
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE_EDITOR_GPU }}
+          tags: |
+            type=sha,prefix=
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v5
+        with:
+          context: editor-gpu
+          file: editor-gpu/Dockerfile
+          push: true
+          provenance: false
+          no-cache: true
+          tags: ${{ steps.meta.outputs.tags }}
+
   deploy:
     runs-on: ubuntu-latest
     needs: [build-be, build-fe]
@@ -122,3 +161,16 @@ jobs:
           KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
         with:
           args: rollout restart deployment/naeb-fe -n admin
+
+  # Independent of `deploy`: a broken GPU image or a missing Deployment must not block be/fe.
+  deploy-editor-gpu:
+    runs-on: ubuntu-latest
+    needs: [build-editor-gpu]
+    steps:
+      - uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: set image deployment/naeb-editor-gpu naeb-editor-gpu=${{ env.IMAGE_EDITOR_GPU }}:${{ needs.build-editor-gpu.outputs.image-tag }} -n admin
