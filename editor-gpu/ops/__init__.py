@@ -34,6 +34,7 @@ def detect_caps() -> list[str]:
     caps = []
     if torch_ok:
         caps.append("remove_bg")
+        caps.append("glow")
         if _has("transformers"):
             caps.append("relight")
         else:

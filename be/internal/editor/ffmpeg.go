@@ -113,12 +113,18 @@ func (s *LUTStore) colorChain(c *Color) ([]string, error) {
 
 // RenderPreview applies only the colour grade to a single JPEG frame.
 func (s *LUTStore) RenderPreview(ctx context.Context, spec *Spec, jpeg []byte) ([]byte, error) {
-	if spec.Color == nil {
+	if spec.Color == nil && spec.Custom == nil {
 		return jpeg, nil
 	}
-	chain, err := s.colorChain(spec.Color)
-	if err != nil {
-		return nil, err
+	var chain []string
+	if spec.Color != nil {
+		var err error
+		if chain, err = s.colorChain(spec.Color); err != nil {
+			return nil, err
+		}
+	}
+	if spec.Custom != nil {
+		chain = append(chain, spec.Custom.VF)
 	}
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-nostdin", "-v", "error",
 		"-f", "image2pipe", "-i", "pipe:0", "-vf", strings.Join(chain, ","),
@@ -280,6 +286,9 @@ func (s *LUTStore) RenderPost(ctx context.Context, spec *Spec, in, out string, p
 			return err
 		}
 		vf = append(vf, chain...)
+	}
+	if c := spec.Custom; c != nil {
+		vf = append(vf, c.VF)
 	}
 	if fd := spec.Fade; fd != nil {
 		if fd.In > 0 && p.Duration > fd.In {

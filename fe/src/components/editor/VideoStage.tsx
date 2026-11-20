@@ -55,8 +55,9 @@ export default function VideoStage({ video, spec, videoRef, onMetadata }: Props)
     return () => URL.revokeObjectURL(url);
   }, [frame]);
 
-  // Only the colour group is previewed (contract: /editor/preview applies `color`).
-  const colorKey = spec.color && Object.keys(spec.color).length ? JSON.stringify(spec.color) : '';
+  // Only the look is previewed (contract: /editor/preview applies `color` and `custom`).
+  const hasLook = !!(spec.color && Object.keys(spec.color).length) || !!spec.custom?.vf?.trim();
+  const colorKey = hasLook ? JSON.stringify({ color: spec.color, custom: spec.custom }) : '';
 
   useEffect(() => {
     if (!frame || !colorKey) {
@@ -69,7 +70,7 @@ export default function VideoStage({ video, spec, videoRef, onMetadata }: Props)
     setBusy(true);
     const timer = setTimeout(async () => {
       try {
-        const blob = await previewFrame(frame, { color: JSON.parse(colorKey) }, ctrl.signal);
+        const blob = await previewFrame(frame, JSON.parse(colorKey) as EditSpec, ctrl.signal);
         if (ctrl.signal.aborted) return;
         setGradedUrl(URL.createObjectURL(blob));
         setError('');

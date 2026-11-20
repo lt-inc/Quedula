@@ -5,7 +5,7 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card, { CardHeader } from '@/components/ui/Card';
 import type { EditJob, JobStatus } from '@/lib/api';
-import { describeSpec, jobIsActive } from '@/lib/editor';
+import { describeSpec, formatCost, jobIsActive } from '@/lib/editor';
 import { formatDateShort } from '@/lib/utils';
 
 const BADGE: Record<JobStatus, { status: 'pending' | 'publishing' | 'published' | 'failed'; label: string }> = {
@@ -43,6 +43,11 @@ export default function JobsPanel({ jobs, error, onDelete }: Props) {
                     <p className="text-xs text-text-helper mt-0.5">
                       {formatDateShort(job.created_at)}
                       {ops.length > 0 && ` · ${ops.join(', ')}`}
+                      {job.cost_usd > 0 && (
+                        <span className="tabular-nums" title="OpenRouter spend of the AI planner for this video">
+                          {' · ' + formatCost(job.cost_usd)}
+                        </span>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

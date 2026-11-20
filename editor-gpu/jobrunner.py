@@ -12,6 +12,7 @@ log = logging.getLogger("editor-gpu.job")
 
 MESSAGES = {
     "remove_bg": "Удаляю фон…",
+    "glow": "Добавляю свечение по контуру…",
     "relight": "Переосвещаю сцену…",
     "captions": "Генерирую субтитры…",
 }
@@ -21,6 +22,8 @@ def load_op(name: str):
     """Import the op module lazily so a broken optional dep only breaks its own op."""
     if name == "remove_bg":
         from ops import remove_bg as m
+    elif name == "glow":
+        from ops import glow as m
     elif name == "relight":
         from ops import relight as m
     elif name == "captions":
@@ -37,6 +40,11 @@ def run_job(job: dict, *, s3, report: Callable[..., None], workdir: str, caps: l
     steps = specs.steps_for(job.get("ai"))
     if not steps:
         raise RuntimeError("job has no ai operations")
+    ai = dict(job["ai"])
+    if "remove_bg" in steps and "glow" in steps:
+        # one matting pass instead of two: remove_bg applies the glow itself
+        steps.remove("glow")
+        ai["remove_bg"] = {**(ai["remove_bg"] or {}), "glow": ai["glow"] or {}}
     missing = [s for s in steps if s not in caps]
     if missing:
         raise RuntimeError(f"worker cannot run: {', '.join(missing)}")
@@ -59,7 +67,7 @@ def run_job(job: dict, *, s3, report: Callable[..., None], workdir: str, caps: l
 
         out = os.path.join(workdir, f"step{i}_{step}.mp4")
         mod = op_loader(step)
-        mod.run(cur, out, info, job["ai"][step], on_progress)
+        mod.run(cur, out, info, ai[step], on_progress)
         if not os.path.exists(out) or os.path.getsize(out) == 0:
             raise RuntimeError(f"{step} produced no output")
         if cur != os.path.join(workdir, "in.mp4"):

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
 )
 
 // MaxDurationSec is the longest source video the editor accepts.
@@ -115,6 +116,13 @@ type RemoveBG struct {
 	Background Background `json:"background"`
 }
 
+// Glow is a coloured halo around the subject's silhouette (uses the RVM matte on the GPU).
+type Glow struct {
+	Color     string  `json:"color"`
+	Intensity float64 `json:"intensity"`
+	Size      float64 `json:"size"`
+}
+
 type Relight struct {
 	Direction string  `json:"direction"`
 	Intensity float64 `json:"intensity"`
@@ -128,6 +136,7 @@ type Captions struct {
 
 type AI struct {
 	RemoveBG *RemoveBG `json:"remove_bg,omitempty"`
+	Glow     *Glow     `json:"glow,omitempty"`
 	Relight  *Relight  `json:"relight,omitempty"`
 	Captions *Captions `json:"captions,omitempty"`
 }
@@ -142,6 +151,7 @@ type Spec struct {
 	Color      *Color      `json:"color,omitempty"`
 	Fade       *Fade       `json:"fade,omitempty"`
 	Audio      *Audio      `json:"audio,omitempty"`
+	Custom     *Custom     `json:"custom,omitempty"`
 	AI         *AI         `json:"ai,omitempty"`
 }
 
@@ -223,11 +233,22 @@ func (s *Spec) Normalize(isLUT func(string) bool) error {
 	if a := s.Audio; a != nil && !a.Normalize && !a.Denoise {
 		s.Audio = nil
 	}
+	if c := s.Custom; c != nil {
+		c.VF = strings.TrimSpace(c.VF)
+		if c.VF == "" {
+			s.Custom = nil
+		} else if err := ValidateGraph(c.VF); err != nil {
+			return err
+		}
+		if s.Custom != nil && len(s.Custom.Description) > 300 {
+			s.Custom.Description = string([]rune(s.Custom.Description)[:300])
+		}
+	}
 	if ai := s.AI; ai != nil {
 		if err := ai.normalize(); err != nil {
 			return err
 		}
-		if ai.RemoveBG == nil && ai.Relight == nil && ai.Captions == nil {
+		if ai.RemoveBG == nil && ai.Glow == nil && ai.Relight == nil && ai.Captions == nil {
 			s.AI = nil
 		}
 	}
@@ -256,6 +277,22 @@ func (ai *AI) normalize() error {
 		default:
 			return ValidationError(`remove_bg.background.kind must be "color" or "blur"`)
 		}
+	}
+	if g := ai.Glow; g != nil {
+		if g.Color == "" {
+			g.Color = "#ffb43c" // golden
+		}
+		if !hexColor.MatchString(g.Color) {
+			return ValidationError("glow.color must look like #ffb43c")
+		}
+		if g.Intensity == 0 {
+			g.Intensity = 0.8
+		}
+		if g.Size == 0 {
+			g.Size = 18
+		}
+		g.Intensity = clamp(g.Intensity, 0.05, 1)
+		g.Size = clamp(g.Size, 2, 60)
 	}
 	if r := ai.Relight; r != nil {
 		switch r.Direction {
@@ -287,7 +324,7 @@ func (ai *AI) normalize() error {
 
 func (s *Spec) hasOps() bool {
 	return s.Trim != nil || s.CutSilence != nil || s.Speed != nil || s.Reframe != nil || s.Denoise != nil ||
-		s.Color != nil || s.Fade != nil || s.Audio != nil || s.AI != nil
+		s.Color != nil || s.Fade != nil || s.Audio != nil || s.Custom != nil || s.AI != nil
 }
 
 // HasAI reports whether the GPU stage is needed.
@@ -297,7 +334,9 @@ func (s *Spec) needsPre() bool {
 	return s.Trim != nil || s.CutSilence != nil || s.Speed != nil || s.Reframe != nil || s.Denoise != nil
 }
 
-func (s *Spec) needsPost() bool { return s.Color != nil || s.Fade != nil || s.Audio != nil }
+func (s *Spec) needsPost() bool {
+	return s.Color != nil || s.Fade != nil || s.Audio != nil || s.Custom != nil
+}
 
 // Stages lists the stages the job walks through, in order. The last one produces the
 // final video: after the GPU stage a "post" stage always runs (a plain remux if there

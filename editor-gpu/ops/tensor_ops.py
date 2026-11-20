@@ -26,6 +26,24 @@ def gaussian_blur(x, sigma: float):
     return y
 
 
+def outer_glow(pha, rgb, intensity: float, sigma: float):
+    """Soft coloured halo around the silhouette of `pha` (1,1,H,W in 0..1).
+
+    Returns a (1,3,H,W) light layer in 0..1 that is zero inside the subject: a wide soft falloff
+    plus a tighter bright core near the edge, tinted with rgb (1,3,1,1 in 0..1). It is meant to be
+    added to the background with a screen blend before the subject is composited on top.
+    """
+    wide = gaussian_blur(pha, sigma)
+    core = gaussian_blur(pha, max(sigma / 4.0, 0.6))
+    halo = (wide * 1.25 + core * 0.6).clamp(0, 1) * (1.0 - pha)
+    return (halo * intensity) * rgb
+
+
+def screen(a, b):
+    """Screen blend of two 0..1 tensors."""
+    return 1.0 - (1.0 - a) * (1.0 - b)
+
+
 def frame_to_tensor(frame, device):
     """HxWx3 uint8 numpy -> (1,3,H,W) float32 in 0..1 on `device`."""
     import torch

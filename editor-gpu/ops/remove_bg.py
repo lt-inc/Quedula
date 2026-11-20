@@ -1,35 +1,52 @@
-"""Background removal: RVM matte, composite over a solid colour or a blurred copy of the clip."""
+"""Matte-based ops: background removal and outer rim glow share one RVM pass."""
 from __future__ import annotations
 
 from typing import Callable, Optional
 
 from ffutil import VideoInfo
 from frames import process_frames
-from ops.specs import parse_remove_bg
+from ops.specs import parse_glow, parse_remove_bg
 
 
-def run(src: str, dst: str, info: VideoInfo, spec: dict,
-        on_progress: Optional[Callable[[float], None]] = None) -> None:
+def process(src: str, dst: str, info: VideoInfo, bg_spec: Optional[dict], glow_spec: Optional[dict],
+            on_progress: Optional[Callable[[float], None]] = None) -> None:
+    """Matte every frame; optionally replace the background (bg_spec) and/or add a coloured
+    halo around the silhouette (glow_spec). With no bg_spec the original background is kept."""
     import torch
     from ops.matting import Matter
-    from ops.tensor_ops import (frame_to_tensor, gaussian_blur, pick_device,
-                                release_gpu, tensor_to_frame)
+    from ops.tensor_ops import (frame_to_tensor, gaussian_blur, outer_glow, pick_device,
+                                release_gpu, screen, tensor_to_frame)
 
-    cfg = parse_remove_bg(spec)
+    bg_cfg = parse_remove_bg(bg_spec) if bg_spec is not None else None
+    glow_cfg = parse_glow(glow_spec) if glow_spec is not None else None
     device = pick_device()
     matter = Matter(device, info.width, info.height)
+    scale = max(info.width, info.height) / 1920.0  # radii/sizes are given for 1080x1920 frames
+
     solid = None
-    if cfg["kind"] == "color":
-        r, g, b = cfg["color"]
+    if bg_cfg and bg_cfg["kind"] == "color":
+        r, g, b = bg_cfg["color"]
         solid = torch.tensor([r, g, b], device=device, dtype=torch.float32).view(1, 3, 1, 1) / 255.0
-    # blur radius is given for 1080-wide frames; scale it to the real resolution
-    sigma = cfg.get("radius", 0) * max(info.width, info.height) / 1920.0 * 1.0
+    blur_sigma = (bg_cfg.get("radius", 0) * scale) if bg_cfg else 0.0
+
+    glow_rgb = None
+    if glow_cfg:
+        r, g, b = glow_cfg["color"]
+        glow_rgb = torch.tensor([r, g, b], device=device, dtype=torch.float32).view(1, 3, 1, 1) / 255.0
+    glow_sigma = (glow_cfg["size"] * scale / 2.0) if glow_cfg else 0.0
 
     def frame_fn(frame, idx):
         with torch.no_grad():
             src = frame_to_tensor(frame, device)
             fgr, pha = matter.matte(src)
-            bg = solid if solid is not None else gaussian_blur(src, sigma)
+            if bg_cfg is None:
+                bg = src  # keep the original scene
+            elif solid is not None:
+                bg = solid
+            else:
+                bg = gaussian_blur(src, blur_sigma)
+            if glow_cfg:
+                bg = screen(bg, outer_glow(pha, glow_rgb, glow_cfg["intensity"], glow_sigma))
             out = fgr * pha + bg * (1.0 - pha)
         return tensor_to_frame(out)
 
@@ -38,3 +55,10 @@ def run(src: str, dst: str, info: VideoInfo, spec: dict,
     finally:
         matter.close()
         release_gpu()
+
+
+def run(src: str, dst: str, info: VideoInfo, spec: dict,
+        on_progress: Optional[Callable[[float], None]] = None) -> None:
+    """remove_bg; a `glow` key (merged in by the job runner) is applied in the same pass."""
+    spec = spec or {}
+    process(src, dst, info, spec, spec.get("glow"), on_progress)

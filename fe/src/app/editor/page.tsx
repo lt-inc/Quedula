@@ -269,6 +269,7 @@ function EditorWorkspace() {
                 {tab === 'prompt' && (
                   <PromptPanel
                     spec={spec}
+                    videoId={videoId || undefined}
                     enabled={!!caps?.planner_enabled}
                     onApply={(s) => {
                       setSpec(s);

@@ -26,6 +26,15 @@ class SpecTests(unittest.TestCase):
                          {"kind": "blur", "radius": 60})
         self.assertEqual(specs.parse_remove_bg({})["kind"], "color")
 
+    def test_glow_clamped_and_defaults(self):
+        g = specs.parse_glow({"color": "nope", "intensity": 9, "size": -5})
+        self.assertEqual(g["color"], (255, 180, 60))  # default golden
+        self.assertEqual((g["intensity"], g["size"]), (1.0, 2.0))
+        self.assertEqual(specs.parse_glow({})["size"], 18)
+        self.assertEqual(specs.parse_glow({"color": "#00ff00"})["color"], (0, 255, 0))
+        self.assertEqual(specs.steps_for({"captions": {}, "glow": {}, "remove_bg": {}}),
+                         ["remove_bg", "glow", "captions"])
+
     def test_relight_and_captions(self):
         r = specs.parse_relight({"direction": "up", "intensity": 5, "warmth": "x"})
         self.assertEqual(r, {"direction": "front", "intensity": 1, "warmth": 0})
@@ -349,6 +358,36 @@ class JobRunnerTests(unittest.TestCase):
         self.assertEqual(s3.uploaded, [("out", b"captions")])
         self.assertEqual(sorted(prog), prog)                 # monotonic
         self.assertLess(max(prog), 100)
+
+    def test_glow_shares_the_matting_pass_with_remove_bg(self):
+        import jobrunner
+        seen = []
+
+        def loader(name):
+            class Op:
+                @staticmethod
+                def run(src, dst, info, spec, on_progress):
+                    seen.append((name, spec))
+                    with open(dst, "wb") as f:
+                        f.write(b"x")
+                    on_progress(1.0)
+            return Op
+        d = tempfile.mkdtemp()
+        try:
+            ai = {"remove_bg": {"background": {"kind": "color", "color": "#000000"}},
+                  "glow": {"color": "#ffb43c", "intensity": 0.8, "size": 18}}
+            jobrunner.run_job({"input_key": "in", "output_key": "out", "ai": ai}, s3=FakeS3(),
+                              report=lambda *a, **k: None, workdir=d, caps=["remove_bg", "glow"],
+                              should_stop=lambda: False, op_loader=loader, probe_fn=lambda p: self._info())
+            self.assertEqual([n for n, _ in seen], ["remove_bg"])  # no separate glow pass
+            self.assertEqual(seen[0][1]["glow"]["size"], 18)
+            seen.clear()
+            jobrunner.run_job({"input_key": "in", "output_key": "out", "ai": {"glow": {}}}, s3=FakeS3(),
+                              report=lambda *a, **k: None, workdir=d, caps=["remove_bg", "glow"],
+                              should_stop=lambda: False, op_loader=loader, probe_fn=lambda p: self._info())
+            self.assertEqual([n for n, _ in seen], ["glow"])  # alone: keeps the background
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
 
     def test_missing_cap_and_stop(self):
         import jobrunner

@@ -17,7 +17,7 @@ editor-gpu (Python, ru-lt-inc, nvidia.com/gpu, time-slicing) ─► MinIO нап
 Пайплайн задания — до трёх стадий, пустые пропускаются:
 
 1. **pre** (CPU, naeb-be): `trim` → `cut_silence` → `speed` → `reframe` → `denoise`
-2. **gpu** (editor-gpu): `ai.remove_bg` → `ai.relight` → `ai.captions` (в таком порядке)
+2. **gpu** (editor-gpu): `ai.remove_bg` → `ai.glow` → `ai.relight` → `ai.captions` (в таком порядке; `glow` вместе с `remove_bg` считается за один проход RVM)
 3. **post** (CPU, naeb-be): `color` → `fade` → `audio`; затем результат кладётся в библиотеку как новое видео
 
 Если у задания нет `ai.*` — стадия gpu пропускается, воркер GPU не нужен.
@@ -51,9 +51,15 @@ editor-gpu (Python, ru-lt-inc, nvidia.com/gpu, time-slicing) ─► MinIO нап
   },
   "fade":  { "in": 0.3, "out": 0.5 },                      // сек, 0..3
   "audio": { "normalize": true, "denoise": false },        // loudnorm -14 LUFS; afftdn
+  "custom": { "vf": "split[a][b];[b]gblur=sigma=20[g];[a][g]blend=all_mode=screen:all_opacity=0.4", "description": "bloom" },
+                                                           // свободный эффект, который пишет ИИ-планировщик: цепочка ffmpeg-фильтров в post-стадии после color.
+                                                           // Только фильтры из белого списка (be/internal/editor/customfilter.go), без файлов/scale/overlay;
+                                                           // перед постановкой задания проверяется пробным рендером кадра в ffmpeg
   "ai": {
     "remove_bg": { "background": { "kind": "color", "color": "#00b140" } },
                                                            // kind: "color" (hex) | "blur" (radius 5..60, поле "radius")
+    "glow":      { "color": "#ffb43c", "intensity": 0.8, "size": 18 },
+                                                           // цветное свечение по контуру человека; intensity 0.05..1, size 2..60 (для кадра 1080x1920), color — hex
     "relight":   { "direction": "left", "intensity": 0.6, "warmth": 0.2 },
                                                            // direction: left|right|top|bottom|front; intensity 0..1; warmth -1..1
     "captions":  { "language": "auto", "style": "bold" }   // style: classic | bold | karaoke; language: "auto"|"ru"|"en"|…
@@ -71,7 +77,7 @@ editor-gpu (Python, ru-lt-inc, nvidia.com/gpu, time-slicing) ─► MinIO нап
 |---|---|---|
 | GET | `/editor/capabilities` | → `{ gpu_online, planner_enabled, luts:[{id,name}], presets:[{id,name,description,color:{…}}], limits:{max_duration_sec} }` |
 | POST | `/editor/preview` | multipart: `frame` (JPEG, ≤2 МБ), `spec` (JSON-строка EditSpec) → `image/jpeg`. Применяет только `color` (+ `denoise` не применяется). Кадр обычно берётся с `<video>` через canvas |
-| POST | `/editor/plan` | `{ prompt, current?: EditSpec }` → `{ spec: EditSpec, explanation: string }` (LLM через OpenRouter; 503 если `planner_enabled=false`). Результат валидируется и зажимается тем же кодом, что и jobs |
+| POST | `/editor/plan` | `{ prompt, current?: EditSpec, video_id? }` → `{ spec, explanation, cost_usd, pending_cost_usd }` (cost_usd — цена этого запроса в OpenRouter в USD, pending_cost_usd — всё, что потрачено на это видео и ещё не привязано к заданию) (LLM через OpenRouter; 503 если `planner_enabled=false`). Результат валидируется и зажимается тем же кодом, что и jobs |
 | POST | `/editor/jobs` | `{ video_id, spec, title? }` → `Job` (201) |
 | GET | `/editor/jobs` | → `Job[]` (новые первыми, последние 50) |
 | GET | `/editor/jobs/{id}` | → `Job` |
@@ -89,6 +95,7 @@ interface Job {
   progress: number;                 // 0..100 по всему заданию
   message: string | null;           // «Удаляю фон…», «Рендер…»
   error: string | null;
+  cost_usd: number;                 // сумма OpenRouter-расходов планировщика по этому заданию
   created_at: string;
   finished_at: string | null;
 }
