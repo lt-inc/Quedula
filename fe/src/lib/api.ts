@@ -204,3 +204,109 @@ export interface Schedule {
   brand_organic_toggle: boolean;
   error_message?: string;
 }
+
+// ---- Video Editor (see EDITOR.md) ----
+
+export type ReframeMode = 'blur' | 'crop' | 'fit';
+export type CaptionStyle = 'classic' | 'bold' | 'karaoke';
+export type RelightDirection = 'left' | 'right' | 'top' | 'bottom' | 'front';
+
+export interface ColorSpec {
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  gamma?: number;
+  temperature?: number;
+  tint?: number;
+  shadows?: number;
+  highlights?: number;
+  vibrance?: number;
+  vignette?: number;
+  sharpen?: number;
+  grain?: number;
+  lut?: string;
+  lut_strength?: number;
+}
+
+export interface EditSpec {
+  trim?: { start: number; end: number };
+  cut_silence?: { threshold_db: number; min_silence: number };
+  speed?: number;
+  reframe?: { mode: ReframeMode };
+  denoise?: number;
+  color?: ColorSpec;
+  fade?: { in: number; out: number };
+  audio?: { normalize?: boolean; denoise?: boolean };
+  ai?: {
+    remove_bg?: { background: { kind: 'color'; color: string } | { kind: 'blur'; radius: number } };
+    relight?: { direction: RelightDirection; intensity: number; warmth: number };
+    captions?: { language: string; style: CaptionStyle };
+  };
+}
+
+export interface EditorCapabilities {
+  gpu_online: boolean;
+  planner_enabled: boolean;
+  luts: { id: string; name: string }[];
+  presets: { id: string; name: string; description: string; color: ColorSpec }[];
+  limits: { max_duration_sec: number };
+}
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface EditJob {
+  id: string;
+  video_id: string;
+  output_video_id: string | null;
+  title: string;
+  spec: EditSpec;
+  stage: 'pre' | 'gpu' | 'post';
+  status: JobStatus;
+  progress: number;
+  message: string | null;
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export function getEditorCapabilities(): Promise<EditorCapabilities> {
+  return apiGet<EditorCapabilities>('/editor/capabilities');
+}
+
+export function planEdit(
+  prompt: string,
+  current?: EditSpec,
+): Promise<{ spec: EditSpec; explanation: string }> {
+  return apiPost('/editor/plan', { prompt, current });
+}
+
+export function createEditJob(videoId: string, spec: EditSpec, title?: string): Promise<EditJob> {
+  return apiPost<EditJob>('/editor/jobs', { video_id: videoId, spec, title: title || undefined });
+}
+
+export function listEditJobs(): Promise<EditJob[]> {
+  return apiGet<EditJob[]>('/editor/jobs');
+}
+
+export function deleteEditJob(id: string): Promise<void> {
+  return apiDelete(`/editor/jobs/${id}`);
+}
+
+/** Renders one JPEG frame through the colour chain; returns the graded JPEG. */
+export async function previewFrame(frame: Blob, spec: EditSpec, signal?: AbortSignal): Promise<Blob> {
+  const form = new FormData();
+  form.append('frame', frame, 'frame.jpg');
+  form.append('spec', JSON.stringify(spec));
+  const res = await apiFetch('/editor/preview', { method: 'POST', body: form, signal });
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      message = body.detail || body.message || message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+  return res.blob();
+}

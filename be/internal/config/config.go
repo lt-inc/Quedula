@@ -7,6 +7,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -55,6 +56,14 @@ type Config struct {
 	PublishBatchSize     int
 	// How long to keep polling TikTok before marking a post as unconfirmed.
 	PublishStatusTimeoutHours int
+
+	// AI video editor (EDITOR.md). EditorInternalAddr is the cluster-only listener for the GPU
+	// worker ("" disables the GPU stage); an empty OpenRouter key disables the text planner.
+	EditorInternalAddr   string
+	OpenRouterAPIKey     string
+	OpenRouterModel      string
+	EditorCPUConcurrency int
+	EditorLUTDir         string
 }
 
 const defaultJWTSecret = "change-me-in-production"
@@ -94,6 +103,11 @@ func Load() (*Config, error) {
 			return def
 		}
 		return v
+	}
+
+	internalAddr := ":8001"
+	if v, ok := os.LookupEnv("EDITOR_INTERNAL_ADDR"); ok {
+		internalAddr = strings.TrimSpace(v)
 	}
 
 	c := &Config{
@@ -136,6 +150,12 @@ func Load() (*Config, error) {
 		PublishClaimLeaseSec:      integer("PUBLISH_CLAIM_LEASE_SEC", 600, 60),
 		PublishBatchSize:          integer("PUBLISH_BATCH_SIZE", 5, 1),
 		PublishStatusTimeoutHours: integer("PUBLISH_STATUS_TIMEOUT_HOURS", 24, 1),
+
+		EditorInternalAddr:   internalAddr,
+		OpenRouterAPIKey:     os.Getenv("OPENROUTER_API_KEY"),
+		OpenRouterModel:      str("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5"),
+		EditorCPUConcurrency: integer("EDITOR_CPU_CONCURRENCY", 1, 1),
+		EditorLUTDir:         str("EDITOR_LUT_DIR", filepath.Join(os.TempDir(), "naeb-luts")),
 	}
 	if len(errs) > 0 {
 		return nil, fmt.Errorf("invalid configuration: %s", strings.Join(errs, "; "))

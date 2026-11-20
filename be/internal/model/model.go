@@ -104,3 +104,24 @@ type Token struct {
 	UsedAt    *time.Time
 	CreatedAt time.Time
 }
+
+// EditJob is one AI-editor job (see EDITOR.md).
+type EditJob struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	VideoID        uuid.UUID
+	OutputVideoID  *uuid.UUID
+	Title          string
+	Spec           json.RawMessage
+	Stage          string // pre | gpu | post
+	Status         string // queued | running | done | failed | cancelled
+	Progress       int
+	Message        *string
+	Error          *string
+	WorkKey        *string
+	WorkerID       *string
+	Attempts       int
+	LeaseExpiresAt *time.Time
+	CreatedAt      time.Time
+	FinishedAt     *time.Time
+}

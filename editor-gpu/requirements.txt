@@ -1,0 +1,15 @@
+# Эти пакеты НЕ ставятся в образ: их нужно один раз поставить на хост GPU-ноды (ru-lt-inc)
+# тем же способом, что и для terex-gpu-be (hostPath ~/.local, python 3.14):
+#
+#   pip3 install --break-system-packages --user -r requirements.txt \
+#       --extra-index-url https://download.pytorch.org/whl/cu126
+#
+# torch/torchvision уже стоят там для terex-gpu-be (cu126) — повторно ставить не нужно.
+# Pascal (GTX 1060, sm_61): не берите сборки CUDA ≥ 12.8 — они выкинули старые архитектуры.
+torch            # cu126, уже есть
+torchvision      # нужен RVM (torch.hub)
+numpy
+minio            # S3-клиент
+openai-whisper   # captions (уже есть на хосте для terex)
+transformers     # relight: Depth Anything V2 Small
+# av/opencv не нужны: кадры идут через ffmpeg-пайпы

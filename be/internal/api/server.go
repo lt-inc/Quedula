@@ -6,9 +6,11 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/lt-inc/naebalus/be/internal/config"
 	"github.com/lt-inc/naebalus/be/internal/crypto"
+	"github.com/lt-inc/naebalus/be/internal/editor"
 	"github.com/lt-inc/naebalus/be/internal/mail"
 	"github.com/lt-inc/naebalus/be/internal/obs"
 	"github.com/lt-inc/naebalus/be/internal/publisher"
@@ -30,6 +32,12 @@ type Server struct {
 	metrics *obs.Metrics
 	// bg runs fire-and-forget work (e-mails); its context outlives requests.
 	bg context.Context
+
+	// AI video editor
+	luts       *editor.LUTStore
+	planner    *editor.Planner
+	previewSem chan struct{}
+	gpuSeen    atomic.Int64 // unix nano of the last GPU worker contact
 }
 
 type Deps struct {
@@ -43,12 +51,15 @@ type Deps struct {
 	Metrics *obs.Metrics
 	// Background is the context for fire-and-forget work such as sending e-mails.
 	Background context.Context
+	LUTs       *editor.LUTStore
+	Planner    *editor.Planner
 }
 
 func New(d Deps) *Server {
 	return &Server{
 		cfg: d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
 		pub: d.Pub, tiktok: d.TikTok, metrics: d.Metrics, bg: d.Background,
+		luts: d.LUTs, planner: d.Planner, previewSem: make(chan struct{}, 4),
 	}
 }
 
@@ -99,6 +110,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /schedules/{id}", s.authed(s.cancelSchedule))
 	mux.HandleFunc("GET /schedules/{id}/status", s.authed(s.scheduleStatus))
 
+	// AI video editor
+	mux.HandleFunc("GET /editor/capabilities", s.authed(s.editorCapabilities))
+	mux.HandleFunc("POST /editor/preview", s.authed(s.editorPreview))
+	mux.HandleFunc("POST /editor/plan", s.authed(s.editorPlan))
+	mux.HandleFunc("POST /editor/jobs", s.authed(s.createEditJob))
+	mux.HandleFunc("GET /editor/jobs", s.authed(s.listEditJobs))
+	mux.HandleFunc("GET /editor/jobs/{id}", s.authed(s.getEditJob))
+	mux.HandleFunc("DELETE /editor/jobs/{id}", s.authed(s.deleteEditJob))
+
 	// public media link for TikTok PULL_FROM_URL (GET also serves HEAD)
 	mux.HandleFunc("GET /media/{token}", s.h(s.media))
 
@@ -111,6 +131,18 @@ func (s *Server) Handler() http.Handler {
 		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
 	)
 	return recoverPanics(h)
+}
+
+// InternalHandler serves /internal/editor/* for the GPU worker. It must be bound to a
+// cluster-internal address only (never exposed through the ingress).
+func (s *Server) InternalHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /internal/editor/claim", s.internal(s.gpuClaim))
+	mux.HandleFunc("POST /internal/editor/heartbeat", s.internal(s.gpuHeartbeat))
+	mux.HandleFunc("POST /internal/editor/jobs/{id}/progress", s.internal(s.gpuProgress))
+	mux.HandleFunc("POST /internal/editor/jobs/{id}/complete", s.internal(s.gpuComplete))
+	mux.HandleFunc("POST /internal/editor/jobs/{id}/fail", s.internal(s.gpuFail))
+	return recoverPanics(mux)
 }
 
 // stripAPIPrefix serves the app both behind the ingress (which keeps the /api

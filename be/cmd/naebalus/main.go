@@ -16,6 +16,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/api"
 	"github.com/lt-inc/naebalus/be/internal/config"
 	"github.com/lt-inc/naebalus/be/internal/crypto"
+	"github.com/lt-inc/naebalus/be/internal/editor"
 	"github.com/lt-inc/naebalus/be/internal/mail"
 	"github.com/lt-inc/naebalus/be/internal/migrate"
 	"github.com/lt-inc/naebalus/be/internal/obs"
@@ -101,7 +102,11 @@ func run() error {
 	}, st, tt, box, sto)
 	pub.OnFinish = metrics.PublishFinished
 
+	luts := editor.NewLUTStore(cfg.EditorLUTDir)
+	edWorker := editor.NewWorker(st, sto, luts, cfg.EditorCPUConcurrency)
+
 	srv := api.New(api.Deps{
+		LUTs: luts, Planner: editor.NewPlanner(cfg.OpenRouterAPIKey, cfg.OpenRouterModel),
 		Config: cfg, Store: st, Box: box, Storage: sto, TikTok: tt, Metrics: metrics, Pub: pub,
 		Mailer: mail.New(mail.Config{
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername,
@@ -118,6 +123,15 @@ func run() error {
 		// No Read/WriteTimeout: uploads and video streaming can legitimately take long.
 	}
 
+	var internalSrv *http.Server
+	if cfg.EditorInternalAddr != "" {
+		internalSrv = &http.Server{
+			Addr:              cfg.EditorInternalAddr,
+			Handler:           srv.InternalHandler(),
+			ReadHeaderTimeout: 10 * time.Second,
+		}
+	}
+
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -125,7 +139,21 @@ func run() error {
 		pub.RunWorker(ctx, time.Duration(cfg.SchedulerIntervalSec)*time.Second)
 	}()
 
-	serveErr := make(chan error, 1)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		edWorker.Run(ctx)
+	}()
+
+	serveErr := make(chan error, 2)
+	if internalSrv != nil {
+		go func() {
+			slog.Info("editor internal API started (cluster only)", "addr", cfg.EditorInternalAddr)
+			if err := internalSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serveErr <- err
+			}
+		}()
+	}
 	go func() {
 		slog.Info("naebalus API started", "addr", cfg.HTTPAddr)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -146,6 +174,9 @@ func run() error {
 	defer cancel()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("HTTP shutdown", "err", err)
+	}
+	if internalSrv != nil {
+		_ = internalSrv.Shutdown(shutdownCtx)
 	}
 	wg.Wait()
 	slog.Info("naebalus API stopped")
