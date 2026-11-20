@@ -157,6 +157,18 @@ export function getVideoPreviewUrl(videoId: string): string {
   return `/api/videos/${videoId}/preview`;
 }
 
+export function getVideoDownloadUrl(videoId: string): string {
+  return `/api/videos/${videoId}/download`;
+}
+
+/**
+ * The access-token cookie is short-lived and a plain <video src> / link navigation cannot
+ * refresh it, so renew the session first (a cheap authenticated call that refreshes on 401).
+ */
+export async function ensureSession(): Promise<void> {
+  await apiGet('/auth/me').catch(() => undefined);
+}
+
 // ---- Types ----
 
 export type ScheduleStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed';
