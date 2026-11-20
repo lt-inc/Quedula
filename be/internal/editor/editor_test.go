@@ -102,8 +102,10 @@ func TestParsePlanTolerantAndSafe(t *testing.T) {
 	if err != nil || spec.hasOps() {
 		t.Fatalf("empty plan should yield an empty spec, got %+v %v", spec, err)
 	}
-	if _, _, err = ParsePlan(`{"spec":{"color":{"lut":"../../etc/passwd"}}}`); err == nil {
-		t.Fatal("unknown LUT must be rejected")
+	// A made-up LUT never reaches a file path: it is mapped to a built-in look or dropped.
+	spec, _, err = ParsePlan(`{"spec":{"color":{"contrast":1.2,"lut":"../../etc/passwd"}},"explanation":"x"}`)
+	if err != nil || spec.Color.LUT != "" {
+		t.Fatalf("path-like LUT must be dropped, got %+v %v", spec, err)
 	}
 }
 
@@ -283,5 +285,21 @@ func TestPlannerRejectsPlaceholderKeys(t *testing.T) {
 	var nilPlanner *Planner
 	if nilPlanner.Enabled() {
 		t.Error("nil planner must be disabled")
+	}
+}
+
+func TestParsePlanFixesUnknownLUT(t *testing.T) {
+	for in, want := range map[string]string{
+		"vintage": "warm_film", "Retro Film": "warm_film", "golden hour": "golden_hour",
+		"cyberpunk neon": "cyberpunk", "warm_film": "warm_film", "zzz-nothing": "",
+	} {
+		js := `{"spec":{"color":{"contrast":1.2,"lut":"` + in + `"}},"explanation":"ok"}`
+		spec, _, err := ParsePlan(js)
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+		if spec.Color.LUT != want {
+			t.Errorf("%q -> %q, want %q", in, spec.Color.LUT, want)
+		}
 	}
 }
