@@ -1,3 +1,8 @@
 # Лёгкие зависимости: ставятся в образ (см. Dockerfile).
 minio            # S3-клиент (+ certifi, urllib3, argon2-cffi, pycryptodome)
 more-itertools   # зависимость whisper, которой нет в ~/.local хоста
+# Нужны transformers (который стоит на хосте): он проверяет их через importlib.metadata,
+# поэтому они должны быть именно установлены, а не просто лежать в системных пакетах хоста.
+packaging
+pyyaml
+requests
