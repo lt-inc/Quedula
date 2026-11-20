@@ -11,6 +11,7 @@ const links = [
   { href: '/upload', label: 'Upload' },
   { href: '/library', label: 'Library' },
   { href: '/editor', label: 'Editor' },
+  { href: '/studio', label: 'Studio' },
   { href: '/schedule', label: 'Schedule' },
   { href: '/calendar', label: 'Calendar' },
   { href: '/settings', label: 'Settings' },

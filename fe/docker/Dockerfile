@@ -5,6 +5,8 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+# Studio tab: pinned browser builds of two open-source editors (see scripts/fetch-studio.sh)
+RUN apk add --no-cache curl unzip && sh scripts/fetch-studio.sh
 RUN npm run build
 
 # ----
