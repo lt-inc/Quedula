@@ -67,6 +67,7 @@ func (s *Server) gpuOnline() bool {
 func (s *Server) editorCapabilities(w http.ResponseWriter, r *http.Request, u *model.User) error {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"gpu_online":      s.gpuOnline(),
+		"gpu_caps":        s.supportedAI(),
 		"planner_enabled": s.planner.Enabled(),
 		"luts":            editor.ListLUTs(),
 		"presets":         editor.Presets(),
@@ -272,6 +273,17 @@ func (s *Server) deleteEditJob(w http.ResponseWriter, r *http.Request, u *model.
 // cluster-internal port that the ingress never routes to, so no further auth is needed.
 func (s *Server) internal(fn handlerFunc) http.HandlerFunc { return s.h(fn) }
 
+// supportedAI lists the AI operations the worker can run (empty when it is offline).
+func (s *Server) supportedAI() []string {
+	out := []string{}
+	if !s.gpuOnline() {
+		return out
+	}
+	s.gpuCapsMu.RLock()
+	defer s.gpuCapsMu.RUnlock()
+	return append(out, s.gpuCaps...)
+}
+
 func (s *Server) touchGPU() { s.gpuSeen.Store(time.Now().UnixNano()) }
 
 func (s *Server) gpuHeartbeat(w http.ResponseWriter, r *http.Request) error {
@@ -308,6 +320,15 @@ func (s *Server) gpuClaim(w http.ResponseWriter, r *http.Request) error {
 		return unprocessable("worker_id is required")
 	}
 	s.touchGPU()
+	known := []string{}
+	for _, c := range body.Caps {
+		if gpuCaps[c] != "" {
+			known = append(known, c)
+		}
+	}
+	s.gpuCapsMu.Lock()
+	s.gpuCaps = known
+	s.gpuCapsMu.Unlock()
 	ctx := r.Context()
 	j, err := s.store.ClaimEditJob(ctx, []string{editor.StageGPU}, body.WorkerID, editor.JobLease)
 	if errors.Is(err, store.ErrNotFound) {

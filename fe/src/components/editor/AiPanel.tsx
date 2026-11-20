@@ -7,6 +7,7 @@ import type { CaptionStyle, EditSpec, RelightDirection } from '@/lib/api';
 interface Props {
   spec: EditSpec;
   gpuOnline: boolean | null;
+  gpuCaps: string[] | null;
   onChange: (spec: EditSpec) => void;
 }
 
@@ -26,8 +27,11 @@ function setAi(spec: EditSpec, patch: NonNullable<EditSpec['ai']>, drop?: keyof 
   return { ...spec, ai };
 }
 
-export default function AiPanel({ spec, gpuOnline, onChange }: Props) {
+export default function AiPanel({ spec, gpuOnline, gpuCaps, onChange }: Props) {
   const ai = spec.ai ?? {};
+  // Only meaningful while the worker is online: it announces what it can actually run.
+  const missing = (op: string) => !!gpuOnline && gpuCaps !== null && !gpuCaps.includes(op);
+  const unavailable = ' Unavailable: the GPU worker has no model for this installed.';
   const bg = ai.remove_bg?.background;
 
   return (
@@ -44,7 +48,10 @@ export default function AiPanel({ spec, gpuOnline, onChange }: Props) {
       <section className="flex flex-col gap-3">
         <Toggle
           label="Remove background"
-          hint="Cuts out the subject and puts it on a solid colour or a blurred copy of the scene."
+          hint={
+            'Cuts out the subject and puts it on a solid colour or a blurred copy of the scene.' +
+            (missing('remove_bg') ? unavailable : '')
+          }
           checked={!!ai.remove_bg}
           onChange={(on) =>
             onChange(
@@ -107,7 +114,10 @@ export default function AiPanel({ spec, gpuOnline, onChange }: Props) {
       <section className="flex flex-col gap-3">
         <Toggle
           label="Relight"
-          hint="Adds a directional light using depth estimation. Subtle by design."
+          hint={
+            'Adds a directional light using depth estimation. Subtle by design.' +
+            (missing('relight') ? unavailable : '')
+          }
           checked={!!ai.relight}
           onChange={(on) =>
             onChange(
@@ -156,7 +166,10 @@ export default function AiPanel({ spec, gpuOnline, onChange }: Props) {
       <section className="flex flex-col gap-3">
         <Toggle
           label="Auto captions"
-          hint="Transcribes speech with Whisper and burns subtitles into the video."
+          hint={
+            'Transcribes speech with Whisper and burns subtitles into the video.' +
+            (missing('captions') ? unavailable : '')
+          }
           checked={!!ai.captions}
           onChange={(on) =>
             onChange(

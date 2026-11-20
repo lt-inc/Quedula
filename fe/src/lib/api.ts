@@ -246,6 +246,7 @@ export interface EditSpec {
 
 export interface EditorCapabilities {
   gpu_online: boolean;
+  gpu_caps: string[]; // AI ops the worker can run: remove_bg | relight | captions
   planner_enabled: boolean;
   luts: { id: string; name: string }[];
   presets: { id: string; name: string; description: string; color: ColorSpec }[];

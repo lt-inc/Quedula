@@ -93,6 +93,13 @@ export function specProblems(spec: EditSpec, caps: EditorCapabilities | null): s
   }
   if (usesAI(spec) && caps && !caps.gpu_online) {
     problems.push('AI effects need the GPU worker, which is offline right now.');
+  } else if (caps) {
+    const names: Record<string, string> = { remove_bg: 'Remove background', relight: 'Relight', captions: 'Auto captions' };
+    for (const op of Object.keys(spec.ai ?? {})) {
+      if (spec.ai?.[op as keyof NonNullable<EditSpec['ai']>] && !caps.gpu_caps.includes(op)) {
+        problems.push(`${names[op] ?? op} is not available on the GPU worker (its model is not installed).`);
+      }
+    }
   }
   return problems;
 }
