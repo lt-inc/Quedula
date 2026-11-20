@@ -16,6 +16,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/api"
 	"github.com/lt-inc/naebalus/be/internal/config"
 	"github.com/lt-inc/naebalus/be/internal/crypto"
+	"github.com/lt-inc/naebalus/be/internal/editor"
 	"github.com/lt-inc/naebalus/be/internal/mail"
 	"github.com/lt-inc/naebalus/be/internal/migrate"
 	"github.com/lt-inc/naebalus/be/internal/obs"
@@ -101,7 +102,11 @@ func run() error {
 	}, st, tt, box, sto)
 	pub.OnFinish = metrics.PublishFinished
 
+	luts := editor.NewLUTStore(cfg.EditorLUTDir)
+	edWorker := editor.NewWorker(st, sto, luts, cfg.EditorCPUConcurrency)
+
 	srv := api.New(api.Deps{
+		LUTs: luts, Planner: editor.NewPlanner(cfg.OpenRouterAPIKey, cfg.OpenRouterModel),
 		Config: cfg, Store: st, Box: box, Storage: sto, TikTok: tt, Metrics: metrics, Pub: pub,
 		Mailer: mail.New(mail.Config{
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername,
@@ -123,6 +128,12 @@ func run() error {
 	go func() {
 		defer wg.Done()
 		pub.RunWorker(ctx, time.Duration(cfg.SchedulerIntervalSec)*time.Second)
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		edWorker.Run(ctx)
 	}()
 
 	serveErr := make(chan error, 1)

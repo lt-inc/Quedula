@@ -50,12 +50,15 @@ naebalus/
 │   │   ├── tiktok/              # клиент TikTok API + классификация ошибок
 │   │   ├── rules/               # caption (UTF-16 лимит) и post_rules (валидация по creator_info)
 │   │   ├── storage/, media/     # MinIO; ffprobe/ffmpeg (duration, thumbnail)
+│   │   ├── editor/              # AI-видеоредактор: EditSpec, ffmpeg-фильтры, LUT, LLM-планировщик, CPU-воркер (см. EDITOR.md)
 │   │   ├── crypto/              # Fernet (совместим с токенами, зашифрованными Python-версией)
 │   │   ├── mail/                # SMTP (STARTTLS)
 │   │   └── obs/                 # Prometheus + OpenTelemetry
 │   ├── go.mod
 │   └── docker/Dockerfile
-├── fe/                          # Next.js
+├── fe/                          # Next.js (вкладка /editor — components/editor/)
+├── editor-gpu/                  # Python GPU-воркер редактора (RVM, Depth Anything, Whisper) на ru-lt-inc
+├── EDITOR.md                    # контракт редактора: EditSpec, API, внутренний API GPU-воркера
 ├── .github/workflows/deploy.yml
 ├── PLAN.md
 ├── DESIGN.md
@@ -97,6 +100,10 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 | `MEDIA_PUBLIC_BASE_URL` | ConfigMap | https://www.quedula.me/api/media/ — префикс, с которого TikTok скачивает видео (PULL_FROM_URL) |
 | `TOKEN_REFRESH_BUFFER_SEC` | ConfigMap | 600 — обновлять access token, если до истечения меньше |
 | `PUBLISH_STATUS_TIMEOUT_HOURS` | ConfigMap | 24 — сколько ждать финальный статус TikTok до `unconfirmed` |
+| `EDITOR_WORKER_TOKEN` | `naeb-secret` | токен GPU-воркера редактора; пусто → стадия GPU (`ai.*`) отключена |
+| `OPENROUTER_API_KEY` | `naeb-secret` | ключ для текстового планировщика редактора; пусто → планировщик выключен |
+| `OPENROUTER_MODEL` | — | модель планировщика (по умолчанию `anthropic/claude-sonnet-4.5`) |
+| `EDITOR_CPU_CONCURRENCY` | — | параллельных ffmpeg-заданий редактора в naeb-be (1) |
 
 ## TikTok API
 
@@ -114,6 +121,7 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 - `users` — пользователи платформы
 - `tiktok_accounts` — привязанные TikTok аккаунты (токены зашифрованы Fernet)
 - `videos` — загруженные видео (хранятся в MinIO `naeb/videos/{user_id}/{filename}`)
+- `edit_jobs` — задания AI-редактора (spec jsonb, стадии pre → gpu → post, lease; результат — новая строка в `videos`)
 - `schedules` — запланированные публикации (статусы: pending → publishing → published/failed/unconfirmed; unconfirmed = исход неизвестен, автоматически не переотправляется)
 
 ## Миграции БД
