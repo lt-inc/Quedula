@@ -249,6 +249,8 @@ export interface EditSpec {
   color?: ColorSpec;
   fade?: { in: number; out: number };
   audio?: { normalize?: boolean; denoise?: boolean };
+  /** Free-form effect written by the AI planner: an ffmpeg filter chain (allowlisted on the server). */
+  custom?: { vf: string; description?: string };
   ai?: {
     remove_bg?: { background: { kind: 'color'; color: string } | { kind: 'blur'; radius: number } };
     glow?: { color: string; intensity: number; size: number };
@@ -279,6 +281,7 @@ export interface EditJob {
   progress: number;
   message: string | null;
   error: string | null;
+  cost_usd: number; // OpenRouter spend of the AI planner calls behind this video
   created_at: string;
   finished_at: string | null;
 }
@@ -287,11 +290,15 @@ export function getEditorCapabilities(): Promise<EditorCapabilities> {
   return apiGet<EditorCapabilities>('/editor/capabilities');
 }
 
-export function planEdit(
-  prompt: string,
-  current?: EditSpec,
-): Promise<{ spec: EditSpec; explanation: string }> {
-  return apiPost('/editor/plan', { prompt, current });
+export interface PlanResult {
+  spec: EditSpec;
+  explanation: string;
+  cost_usd: number; // this request
+  pending_cost_usd: number; // all planner calls for this video that are not in a job yet
+}
+
+export function planEdit(prompt: string, current?: EditSpec, videoId?: string): Promise<PlanResult> {
+  return apiPost('/editor/plan', { prompt, current, video_id: videoId });
 }
 
 export function createEditJob(videoId: string, spec: EditSpec, title?: string): Promise<EditJob> {

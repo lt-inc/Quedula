@@ -59,6 +59,7 @@ export function cleanSpec(spec: EditSpec): EditSpec {
   }
 
   if (spec.fade && (spec.fade.in > 0 || spec.fade.out > 0)) out.fade = spec.fade;
+  if (spec.custom?.vf?.trim()) out.custom = spec.custom;
   if (spec.audio && (spec.audio.normalize || spec.audio.denoise)) {
     out.audio = {
       ...(spec.audio.normalize ? { normalize: true } : {}),
@@ -122,10 +123,16 @@ export function describeSpec(spec: EditSpec): string[] {
   if (s.audio?.normalize) out.push('Normalize audio');
   if (s.audio?.denoise) out.push('Denoise audio');
   if (s.ai?.remove_bg) out.push('Remove background');
+  if (s.custom) out.push(s.custom.description ? 'Custom: ' + s.custom.description : 'Custom effect');
   if (s.ai?.glow) out.push('Rim glow');
   if (s.ai?.relight) out.push('Relight');
   if (s.ai?.captions) out.push(`Captions (${s.ai.captions.style})`);
   return out;
+}
+
+/** USD as shown for OpenRouter spend (4 decimals, like the terex story engine). */
+export function formatCost(usd: number): string {
+  return '$' + usd.toFixed(4);
 }
 
 export function jobIsActive(job: EditJob): boolean {

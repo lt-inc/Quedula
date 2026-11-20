@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
 )
 
 // MaxDurationSec is the longest source video the editor accepts.
@@ -150,6 +151,7 @@ type Spec struct {
 	Color      *Color      `json:"color,omitempty"`
 	Fade       *Fade       `json:"fade,omitempty"`
 	Audio      *Audio      `json:"audio,omitempty"`
+	Custom     *Custom     `json:"custom,omitempty"`
 	AI         *AI         `json:"ai,omitempty"`
 }
 
@@ -231,6 +233,17 @@ func (s *Spec) Normalize(isLUT func(string) bool) error {
 	if a := s.Audio; a != nil && !a.Normalize && !a.Denoise {
 		s.Audio = nil
 	}
+	if c := s.Custom; c != nil {
+		c.VF = strings.TrimSpace(c.VF)
+		if c.VF == "" {
+			s.Custom = nil
+		} else if err := ValidateGraph(c.VF); err != nil {
+			return err
+		}
+		if s.Custom != nil && len(s.Custom.Description) > 300 {
+			s.Custom.Description = string([]rune(s.Custom.Description)[:300])
+		}
+	}
 	if ai := s.AI; ai != nil {
 		if err := ai.normalize(); err != nil {
 			return err
@@ -311,7 +324,7 @@ func (ai *AI) normalize() error {
 
 func (s *Spec) hasOps() bool {
 	return s.Trim != nil || s.CutSilence != nil || s.Speed != nil || s.Reframe != nil || s.Denoise != nil ||
-		s.Color != nil || s.Fade != nil || s.Audio != nil || s.AI != nil
+		s.Color != nil || s.Fade != nil || s.Audio != nil || s.Custom != nil || s.AI != nil
 }
 
 // HasAI reports whether the GPU stage is needed.
@@ -321,7 +334,9 @@ func (s *Spec) needsPre() bool {
 	return s.Trim != nil || s.CutSilence != nil || s.Speed != nil || s.Reframe != nil || s.Denoise != nil
 }
 
-func (s *Spec) needsPost() bool { return s.Color != nil || s.Fade != nil || s.Audio != nil }
+func (s *Spec) needsPost() bool {
+	return s.Color != nil || s.Fade != nil || s.Audio != nil || s.Custom != nil
+}
 
 // Stages lists the stages the job walks through, in order. The last one produces the
 // final video: after the GPU stage a "post" stage always runs (a plain remux if there
