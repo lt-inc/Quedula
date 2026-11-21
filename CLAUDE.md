@@ -65,6 +65,10 @@ naebalus/
 └── CLAUDE.md
 ```
 
+## Studio AI assistant
+
+Вкладка `/studio` (FilmCraft/EffectCraft в iframe) + чат `fe/src/components/studio/StudioChat.tsx`. Цикл агента живёт в браузере: страница шлёт диалог в `POST /api/studio/agent/step` (`be/internal/api/studio.go`, `be/internal/editor/agent.go`, провайдер и модель те же, что у планировщика), получает tool_use, выполняет его через `window.effectcraft` (`execute/commands/inspect/screenshot/renderFrame`) в iframe и возвращает результат следующим шагом. Бэк без состояния; расход пишется в `edit_plan_usage`. У FilmCraft в веб-сборке такого API пока нет (чат для него отключён, пока не появится `window.filmcraft.execute`).
+
 ## K8s
 
 - **Namespace:** `admin`

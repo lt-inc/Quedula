@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, ensureSession, uploadVideo, type Video } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import Spinner from '@/components/ui/Spinner';
+import StudioChat, { type StudioBridge } from './StudioChat';
 
 type Tool = 'filmcraft' | 'effectcraft';
 
@@ -29,6 +30,43 @@ const MIME: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime',
 // The two apps expose their control API on the iframe's window (same origin, so we can call it).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AppWindow = Window & { filmcraft?: any; effectcraft?: any; effectcraftLoad?: { readyMs?: number } };
+
+/** FilmCraft imports a file into the project bin only; wait for it, then make a sequence from it so it is on the timeline. */
+async function placeInFilmCraft(w: AppWindow, name: string): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    const items = await w.filmcraft?.execute?.('project.items', {}).catch(() => null);
+    const row = (items?.rows ?? []).find((r: { name?: string }) => r.name === name);
+    if (row) {
+      await w.filmcraft.execute('file.newSequenceFromClip', { items: [row.item] });
+      return;
+    }
+  }
+  throw new Error('the video was sent but did not appear in the project');
+}
+
+/** EffectCraft imports into the project panel only: make a composition of the video's size and put it in as a layer. */
+async function placeInEffectCraft(w: AppWindow, name: string, durationSec: number | null, url: string): Promise<void> {
+  const ec = w.effectcraft;
+  // a library video is usually 1080x1920, but read the real size
+  const size = await new Promise<{ w: number; h: number; d: number } | null>((resolve) => {
+    const el = document.createElement('video');
+    el.preload = 'metadata';
+    el.onloadedmetadata = () => resolve({ w: el.videoWidth, h: el.videoHeight, d: el.duration });
+    el.onerror = () => resolve(null);
+    setTimeout(() => resolve(null), 8000);
+    el.src = url;
+  });
+  const dur = durationSec ?? (size && isFinite(size.d) ? size.d : 10);
+  await ec.execute('comp.new', {
+    name: name.replace(/\.[^.]+$/, ''),
+    width: size?.w || 1080,
+    height: size?.h || 1920,
+    frameRate: 30,
+    duration: dur,
+  });
+  await ec.execute('layer.addItem', { item: name, time: 0 });
+}
 
 function mimeOf(name: string): string {
   return MIME[(name.split('.').pop() || '').toLowerCase()] ?? 'video/mp4';
@@ -137,8 +175,10 @@ export default function StudioFrame() {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const bytes = await res.arrayBuffer();
         w.postMessage({ type: 'filmcraft:open', name, bytes }, window.location.origin, [bytes]);
+        await placeInFilmCraft(w, name);
       } else {
         await w.effectcraft.addFile(url, name);
+        await placeInEffectCraft(w, name, v.duration_sec, url);
       }
       setNote({ kind: 'ok', text: 'Sent to the editor: ' + v.title });
     } catch (e) {
@@ -170,6 +210,12 @@ export default function StudioFrame() {
       setNote({ kind: 'err', text: (e as Error).message });
     }
   }
+
+  // the editor's control API (same-origin iframe); FilmCraft's web build may not have one
+  const getBridge = useCallback((): StudioBridge | null => {
+    const w = win();
+    return ((tool === 'effectcraft' ? w?.effectcraft : w?.filmcraft) as StudioBridge | undefined) ?? null;
+  }, [tool, win]);
 
   const current = TOOLS.find((t) => t.id === tool)!;
 
@@ -260,16 +306,19 @@ export default function StudioFrame() {
         </p>
       )}
 
-      <iframe
-        key={tool}
-        ref={frameRef}
-        src={current.src}
-        title={current.label}
-        allow="fullscreen; clipboard-read; clipboard-write; autoplay"
-        allowFullScreen
-        className="w-full rounded-card border border-border-subtle bg-black"
-        style={{ height: 'calc(100vh - 17rem)', minHeight: 560 }}
-      />
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <iframe
+          key={tool}
+          ref={frameRef}
+          src={current.src}
+          title={current.label}
+          allow="fullscreen; clipboard-read; clipboard-write; autoplay"
+          allowFullScreen
+          className="w-full rounded-card border border-border-subtle bg-black"
+          style={{ height: 'calc(100vh - 17rem)', minHeight: 560 }}
+        />
+        <StudioChat tool={tool} ready={ready} videos={videos} getBridge={getBridge} />
+      </div>
 
       <p className="text-xs text-text-helper">
         Experimental: both editors are alpha open-source projects. They need a browser with WebGPU (Chrome or
