@@ -173,8 +173,14 @@ export async function ensureSession(): Promise<void> {
 
 export type ScheduleStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed';
 
+export type Platform = 'tiktok' | 'youtube';
+
 export interface Account {
   id: string;
+  platform: Platform;
+  channel_id: string | null;
+  channel_title: string | null;
+  channel_url: string | null;
   tiktok_username: string;
   tiktok_nickname: string | null;
   avatar_url: string | null;
@@ -201,6 +207,7 @@ export interface Video {
 
 export interface Schedule {
   id: string;
+  platform: Platform;
   video_id: string;
   video_title: string;
   account_id: string;
@@ -214,6 +221,15 @@ export interface Schedule {
   disable_stitch: boolean;
   brand_content_toggle: boolean;
   brand_organic_toggle: boolean;
+  youtube_title: string | null;
+  youtube_description: string | null;
+  youtube_tags: string[] | null;
+  youtube_privacy: string | null;
+  youtube_made_for_kids: boolean;
+  youtube_category_id: string | null;
+  youtube_video_id: string | null;
+  youtube_url: string | null;
+  youtube_privacy_actual: string | null;
   error_message?: string;
 }
 

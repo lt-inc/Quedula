@@ -18,7 +18,17 @@ type User struct {
 	CreatedAt     time.Time
 }
 
+// Platforms.
+const (
+	PlatformTikTok  = "tiktok"
+	PlatformYouTube = "youtube"
+)
+
+// TikTokAccount is a connected publishing account. Despite the name it also holds YouTube
+// channels (Platform == PlatformYouTube): TikTokUsername is then the channel id and
+// TikTokNickname the channel title.
 type TikTokAccount struct {
+	Platform            string
 	ID                  uuid.UUID
 	UserID              uuid.UUID
 	TikTokUsername      string
@@ -86,6 +96,19 @@ type Schedule struct {
 	ErrorMessage        *string
 	PublishedAt         *time.Time
 	CreatedAt           time.Time
+
+	// Platform is tiktok (default) or youtube; the fields below are YouTube-only.
+	Platform             string
+	YouTubeTitle         *string
+	YouTubeDescription   *string
+	YouTubeTags          []string
+	YouTubePrivacy       *string // public | unlisted | private (requested)
+	YouTubeMadeForKids   bool
+	YouTubeCategoryID    string
+	YouTubeVideoID       *string
+	YouTubeSessionURI    *string // resumable upload session (never exposed)
+	YouTubeOffset        int64   // bytes confirmed by YouTube
+	YouTubePrivacyActual *string // privacy YouTube reported after upload
 }
 
 // ScheduleView is a schedule joined with the titles shown in the UI.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { getVideoPreviewUrl } from '@/lib/api';
 
 export interface BgPos {
@@ -27,6 +28,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * translucent so the person in the source video stays visible through it.
  */
 export default function BgPositioner({ bgVideoId, pos, srcW, srcH, onChange }: Props) {
+  const t = useTranslations('editor.bg');
   const wrapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ cw: 0, ch: 0 });
   const [bgDims, setBgDims] = useState<{ w: number; h: number } | null>(null);
@@ -132,7 +134,7 @@ export default function BgPositioner({ bgVideoId, pos, srcW, srcH, onChange }: P
         </div>
       )}
       <p className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-standard bg-black/70 px-2 py-1 text-[11px] text-white pointer-events-none whitespace-nowrap">
-        Drag to move the background · scroll to zoom
+        {t('hint')}
       </p>
     </div>
   );

@@ -25,6 +25,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/storage"
 	"github.com/lt-inc/naebalus/be/internal/store"
 	"github.com/lt-inc/naebalus/be/internal/tiktok"
+	"github.com/lt-inc/naebalus/be/internal/youtube"
 )
 
 func main() {
@@ -101,6 +102,11 @@ func run() error {
 		ClaimLease:         time.Duration(cfg.PublishClaimLeaseSec) * time.Second,
 		BatchSize:          cfg.PublishBatchSize,
 	}, st, tt, box, sto)
+	yt := youtube.NewClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURI)
+	if !yt.Enabled() {
+		slog.Info("YouTube publishing disabled: GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET not set")
+	}
+	pub.SetYouTube(yt)
 	pub.OnFinish = metrics.PublishFinished
 
 	luts := editor.NewLUTStore(cfg.EditorLUTDir)
@@ -114,7 +120,7 @@ func run() error {
 				AnthropicModel: cfg.AnthropicModel, Effort: cfg.EditorLLMEffort},
 			Load: func(ctx context.Context) (*llmctl.Settings, error) { return st.LLMSettings(ctx, llmctl.ScopeQuedula) },
 		}),
-		Config: cfg, Store: st, Box: box, Storage: sto, TikTok: tt, Metrics: metrics, Pub: pub,
+		Config: cfg, Store: st, Box: box, Storage: sto, TikTok: tt, YouTube: yt, Metrics: metrics, Pub: pub,
 		Mailer: mail.New(mail.Config{
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername,
 			Password: cfg.SMTPPassword, From: cfg.SMTPFromEmail, StartTLS: cfg.SMTPUseTLS,

@@ -1,0 +1,71 @@
+{
+  "accounts": {
+    "title": "Connected accounts",
+    "subtitle": "Manage your connected TikTok and YouTube accounts",
+    "emptyTitle": "No accounts connected",
+    "emptyBody": "Connect your TikTok or YouTube account to start scheduling posts."
+  },
+  "accountCard": {
+    "connected": "Connected",
+    "connectedOn": "Connected {date}",
+    "refresh": "Refresh",
+    "disconnect": "Disconnect",
+    "disconnectConfirmTiktok": "Disconnect {name}? Pending schedules for this account will be cancelled.",
+    "disconnectConfirmYoutube": "Disconnect the YouTube channel {name}? Pending schedules for this channel will be cancelled."
+  },
+  "connect": {
+    "tiktok": "Connect TikTok",
+    "youtube": "Connect YouTube"
+  },
+  "privacy": {
+    "PUBLIC_TO_EVERYONE": "Everyone",
+    "MUTUAL_FOLLOW_FRIENDS": "Friends",
+    "FOLLOWER_OF_CREATOR": "Followers",
+    "SELF_ONLY": "Only me",
+    "public": "Public",
+    "unlisted": "Unlisted",
+    "private": "Private"
+  },
+  "status": {
+    "pending": "Pending",
+    "publishing": "Publishing",
+    "published": "Published",
+    "failed": "Failed",
+    "unconfirmed": "Check TikTok",
+    "unconfirmedYoutube": "Check YouTube"
+  },
+  "scheduleList": {
+    "cancelConfirm": "Cancel this scheduled post?",
+    "empty": "No scheduled posts. <link>Create one</link>.",
+    "cancel": "Cancel",
+    "processingTiktok": "Processing on TikTok. It may take a few minutes for the post to appear on your profile.",
+    "processingYoutube": "Uploading to YouTube. Large videos can take a while to upload and process.",
+    "openOnYoutube": "Open on YouTube",
+    "privacyActual": "Published as: {privacy}",
+    "privacyActualHint": "YouTube applied a different visibility than requested (for example, unverified API projects are limited to private uploads).",
+    "privacySelect": {
+      "placeholder": "-- Select privacy --",
+      "selected": "Selected"
+    }
+  },
+  "schedulePage": {
+    "title": "Schedule Posts",
+    "subtitle": "Schedule your videos for automatic publishing to TikTok and YouTube",
+    "formTitle": "New Scheduled Post",
+    "formDescription": "Choose a video, account, and publish time",
+    "listTitle": "All Scheduled Posts",
+    "listDescription": "Upcoming and past scheduled publications"
+  },
+  "dashboardBanner": {
+    "accountAdded": "Account connected successfully.",
+    "errors": {
+      "youtube_not_configured": "YouTube publishing is not configured on this server.",
+      "youtube_channel_count": "The Google account must have exactly one YouTube channel.",
+      "callback_failed": "Could not connect the account. Please try again.",
+      "missing_code": "Google did not return an authorization code. Please try again.",
+      "missing_state": "The connection request was incomplete. Please try again.",
+      "expired_state": "The connection request expired. Please try again.",
+      "other": "Could not connect the account ({code})."
+    }
+  }
+}

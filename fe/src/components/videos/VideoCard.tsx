@@ -1,11 +1,15 @@
+'use client';
+
 import type { Video } from '@/lib/api';
-import { formatBytes, formatDate, formatDuration } from '@/lib/utils';
+import { formatDuration } from '@/lib/utils';
+import { useFormatters } from '@/lib/useFormatters';
 
 interface VideoCardProps {
   video: Video;
 }
 
 export default function VideoCard({ video }: VideoCardProps) {
+  const { formatBytes, formatDate } = useFormatters();
   return (
     <div className="flex items-center gap-4 py-3 border-b border-border-subtle last:border-0">
       {/* Thumbnail */}

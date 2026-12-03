@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import { apiPatch, apiPost } from '@/lib/api';
 import AuthGuard from '@/components/auth/AuthGuard';
@@ -10,6 +11,7 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
 export default function SettingsPage() {
+  const t = useTranslations('settings');
   const { user, refreshUser, logout } = useAuth();
   const router = useRouter();
 
@@ -48,13 +50,13 @@ export default function SettingsPage() {
         body.current_password = emailPassword;
       }
       if (Object.keys(body).length === 0) {
-        setProfileErr('No changes to save');
+        setProfileErr(t('profile.noChanges'));
         return;
       }
       await apiPatch('/auth/profile', body);
       await refreshUser();
       setEmailPassword('');
-      setProfileMsg('Profile updated');
+      setProfileMsg(t('profile.updated'));
     } catch (err) {
       setProfileErr((err as Error).message);
     } finally {
@@ -67,11 +69,11 @@ export default function SettingsPage() {
     setPwMsg('');
     setPwErr('');
     if (newPw.length < 8) {
-      setPwErr('Password must be at least 8 characters');
+      setPwErr(t('password.tooShort'));
       return;
     }
     if (newPw !== confirmPw) {
-      setPwErr('Passwords do not match');
+      setPwErr(t('password.mismatch'));
       return;
     }
     setPwLoading(true);
@@ -83,7 +85,7 @@ export default function SettingsPage() {
       setCurrentPw('');
       setNewPw('');
       setConfirmPw('');
-      setPwMsg('Password changed successfully');
+      setPwMsg(t('password.changed'));
     } catch (err) {
       setPwErr((err as Error).message);
     } finally {
@@ -94,7 +96,7 @@ export default function SettingsPage() {
   async function handleDelete() {
     setDeleteErr('');
     if (!deletePw) {
-      setDeleteErr('Password is required');
+      setDeleteErr(t('danger.passwordRequired'));
       return;
     }
     setDeleteLoading(true);
@@ -122,37 +124,37 @@ export default function SettingsPage() {
     <AuthGuard>
       <div className="max-w-2xl mx-auto px-6 py-10">
         <div className="mb-8">
-          <h1 className="text-xl font-semibold text-text-light">Settings</h1>
+          <h1 className="text-xl font-semibold text-text-light">{t('title')}</h1>
           <p className="text-sm text-text-helper mt-0.5">
-            Manage your account settings and preferences
+            {t('subtitle')}
           </p>
         </div>
 
         {/* Profile */}
         <Card padding="md" className="mb-5">
-          <CardHeader title="Profile" />
+          <CardHeader title={t('profile.title')} />
           <form onSubmit={handleProfile} className="flex flex-col gap-4 mt-4">
             <Input
-              label="Name"
+              label={t('profile.name')}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
+              placeholder={t('profile.namePlaceholder')}
             />
             <Input
-              label="Email"
+              label={t('profile.email')}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={t('profile.emailPlaceholder')}
               required
             />
             {email !== user?.email && (
               <Input
-                label="Current Password"
+                label={t('profile.currentPassword')}
                 type="password"
                 value={emailPassword}
                 onChange={(e) => setEmailPassword(e.target.value)}
-                hint="Required to change email"
+                hint={t('profile.currentPasswordHint')}
                 required
               />
             )}
@@ -164,7 +166,7 @@ export default function SettingsPage() {
                 loading={profileLoading}
                 className="bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
               >
-                Save Changes
+                {t('profile.save')}
               </Button>
             </div>
           </form>
@@ -172,25 +174,25 @@ export default function SettingsPage() {
 
         {/* Change Password */}
         <Card padding="md" className="mb-5">
-          <CardHeader title="Change Password" />
+          <CardHeader title={t('password.title')} />
           <form onSubmit={handlePassword} className="flex flex-col gap-4 mt-4">
             <Input
-              label="Current Password"
+              label={t('password.current')}
               type="password"
               value={currentPw}
               onChange={(e) => setCurrentPw(e.target.value)}
               required
             />
             <Input
-              label="New Password"
+              label={t('password.new')}
               type="password"
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
-              hint="Minimum 8 characters"
+              hint={t('password.newHint')}
               required
             />
             <Input
-              label="Confirm New Password"
+              label={t('password.confirm')}
               type="password"
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
@@ -204,7 +206,7 @@ export default function SettingsPage() {
                 loading={pwLoading}
                 className="bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
               >
-                Change Password
+                {t('password.submit')}
               </Button>
             </div>
           </form>
@@ -212,26 +214,25 @@ export default function SettingsPage() {
 
         {/* Danger Zone */}
         <Card padding="md" className="border-[#f05252]/30">
-          <CardHeader title="Danger Zone" />
+          <CardHeader title={t('danger.title')} />
           <p className="text-sm text-text-helper mt-2 mb-4">
-            Permanently delete your account and all associated data including videos,
-            schedules, and connected TikTok accounts. This action cannot be undone.
+            {t('danger.description')}
           </p>
           {!showDelete ? (
             <Button
               onClick={() => setShowDelete(true)}
               className="bg-transparent text-[#f05252] border-[#f05252]/40 hover:bg-[#f05252]/10"
             >
-              Delete Account
+              {t('danger.delete')}
             </Button>
           ) : (
             <div className="flex flex-col gap-3">
               <Input
-                label="Confirm your password"
+                label={t('danger.confirmPassword')}
                 type="password"
                 value={deletePw}
                 onChange={(e) => setDeletePw(e.target.value)}
-                placeholder="Enter your password"
+                placeholder={t('danger.enterPassword')}
                 required
               />
               {deleteErr && <p className="text-sm text-[#f05252]">{deleteErr}</p>}
@@ -241,13 +242,13 @@ export default function SettingsPage() {
                   loading={deleteLoading}
                   className="bg-[#f05252] text-white border-[#f05252]/60 hover:bg-[#dc2626]"
                 >
-                  Permanently Delete
+                  {t('danger.confirmDelete')}
                 </Button>
                 <Button
                   onClick={() => { setShowDelete(false); setDeletePw(''); setDeleteErr(''); }}
                   className="bg-transparent text-text-helper border-border-subtle hover:text-text-secondary"
                 >
-                  Cancel
+                  {t('danger.cancel')}
                 </Button>
               </div>
             </div>

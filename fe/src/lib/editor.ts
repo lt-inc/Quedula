@@ -3,28 +3,30 @@ import type { ColorSpec, EditSpec, EditorCapabilities, EditJob } from '@/lib/api
 // Defaults and ranges mirror EDITOR.md. A field equal to its default is omitted
 // from the spec, so an untouched editor yields an empty spec.
 
+/** Translator scoped to the `editor` namespace. */
+export type Tr = (key: string, values?: Record<string, string | number>) => string;
+
 export type NumericColorKey = Exclude<keyof ColorSpec, 'lut' | 'lut_strength'>;
 
 export const COLOR_SLIDERS: {
   key: NumericColorKey;
-  label: string;
   min: number;
   max: number;
   step: number;
   def: number;
 }[] = [
-  { key: 'brightness', label: 'Brightness', min: -0.5, max: 0.5, step: 0.01, def: 0 },
-  { key: 'contrast', label: 'Contrast', min: 0.5, max: 2, step: 0.01, def: 1 },
-  { key: 'saturation', label: 'Saturation', min: 0, max: 2, step: 0.01, def: 1 },
-  { key: 'gamma', label: 'Gamma', min: 0.5, max: 2, step: 0.01, def: 1 },
-  { key: 'temperature', label: 'Temperature', min: -1, max: 1, step: 0.01, def: 0 },
-  { key: 'tint', label: 'Tint', min: -1, max: 1, step: 0.01, def: 0 },
-  { key: 'shadows', label: 'Shadows', min: -1, max: 1, step: 0.01, def: 0 },
-  { key: 'highlights', label: 'Highlights', min: -1, max: 1, step: 0.01, def: 0 },
-  { key: 'vibrance', label: 'Vibrance', min: 0, max: 1, step: 0.01, def: 0 },
-  { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.01, def: 0 },
-  { key: 'sharpen', label: 'Sharpen', min: 0, max: 1, step: 0.01, def: 0 },
-  { key: 'grain', label: 'Grain', min: 0, max: 1, step: 0.01, def: 0 },
+  { key: 'brightness', min: -0.5, max: 0.5, step: 0.01, def: 0 },
+  { key: 'contrast', min: 0.5, max: 2, step: 0.01, def: 1 },
+  { key: 'saturation', min: 0, max: 2, step: 0.01, def: 1 },
+  { key: 'gamma', min: 0.5, max: 2, step: 0.01, def: 1 },
+  { key: 'temperature', min: -1, max: 1, step: 0.01, def: 0 },
+  { key: 'tint', min: -1, max: 1, step: 0.01, def: 0 },
+  { key: 'shadows', min: -1, max: 1, step: 0.01, def: 0 },
+  { key: 'highlights', min: -1, max: 1, step: 0.01, def: 0 },
+  { key: 'vibrance', min: 0, max: 1, step: 0.01, def: 0 },
+  { key: 'vignette', min: 0, max: 1, step: 0.01, def: 0 },
+  { key: 'sharpen', min: 0, max: 1, step: 0.01, def: 0 },
+  { key: 'grain', min: 0, max: 1, step: 0.01, def: 0 },
 ];
 
 const COLOR_DEF: Record<string, number> = Object.fromEntries(
@@ -96,21 +98,26 @@ export function usesAI(spec: EditSpec): boolean {
 }
 
 /** Problems that would make the server reject the job (422) or that can never run. */
-export function specProblems(spec: EditSpec, caps: EditorCapabilities | null): string[] {
+export function specProblems(spec: EditSpec, caps: EditorCapabilities | null, t: Tr): string[] {
   const problems: string[] = [];
-  if (spec.trim && spec.trim.end <= spec.trim.start) problems.push('Trim: end must be after start.');
+  if (spec.trim && spec.trim.end <= spec.trim.start) problems.push(t('problems.trimEnd'));
   if (spec.ai?.remove_bg && spec.reframe?.mode === 'blur') {
-    problems.push('Remove background cannot be combined with the blur reframe: choose crop or fit.');
+    problems.push(t('problems.bgBlurReframe'));
   }
   const bg = spec.ai?.remove_bg?.background;
-  if (bg?.kind === 'video' && !bg.video_id) problems.push('Remove background: choose a background video.');
+  if (bg?.kind === 'video' && !bg.video_id) problems.push(t('problems.bgChooseVideo'));
   if (usesAI(spec) && caps && !caps.gpu_online) {
-    problems.push('AI effects need the GPU worker, which is offline right now.');
+    problems.push(t('problems.gpuOffline'));
   } else if (caps) {
-    const names: Record<string, string> = { remove_bg: 'Remove background', glow: 'Rim glow', relight: 'Relight', captions: 'Auto captions' };
+    const names: Record<string, string> = {
+      remove_bg: t('ai.removeBg'),
+      glow: t('ai.rimGlow'),
+      relight: t('ai.relight'),
+      captions: t('ai.autoCaptions'),
+    };
     for (const op of Object.keys(spec.ai ?? {})) {
       if (spec.ai?.[op as keyof NonNullable<EditSpec['ai']>] && !caps.gpu_caps.includes(op)) {
-        problems.push(`${names[op] ?? op} is not available on the GPU worker (its model is not installed).`);
+        problems.push(t('problems.opUnavailable', { name: names[op] ?? op }));
       }
     }
   }
@@ -118,26 +125,26 @@ export function specProblems(spec: EditSpec, caps: EditorCapabilities | null): s
 }
 
 /** Short human labels of the operations in a spec (for the Render summary). */
-export function describeSpec(spec: EditSpec): string[] {
+export function describeSpec(spec: EditSpec, t: Tr): string[] {
   const s = cleanSpec(spec);
   const out: string[] = [];
-  if (s.trim) out.push(`Trim ${s.trim.start.toFixed(1)}–${s.trim.end.toFixed(1)}s`);
-  if (s.cut_silence) out.push('Cut silence');
-  if (s.speed) out.push(`Speed ×${s.speed}`);
-  if (s.reframe) out.push(`Reframe: ${s.reframe.mode}`);
-  if (s.denoise) out.push('Denoise');
+  if (s.trim) out.push(t('ops.trim', { start: s.trim.start.toFixed(1), end: s.trim.end.toFixed(1) }));
+  if (s.cut_silence) out.push(t('ops.cutSilence'));
+  if (s.speed) out.push(t('ops.speed', { speed: s.speed }));
+  if (s.reframe) out.push(t('ops.reframe', { mode: t(`cut.reframeModes.${s.reframe.mode}`) }));
+  if (s.denoise) out.push(t('ops.denoise'));
   if (s.color) {
     const n = Object.keys(s.color).filter((k) => k !== 'lut_strength').length;
-    out.push(`Colour (${n})`);
+    out.push(t('ops.colour', { count: n }));
   }
-  if (s.fade) out.push('Fade');
-  if (s.audio?.normalize) out.push('Normalize audio');
-  if (s.audio?.denoise) out.push('Denoise audio');
-  if (s.ai?.remove_bg) out.push('Remove background');
-  if (s.custom) out.push(s.custom.description ? 'Custom: ' + s.custom.description : 'Custom effect');
-  if (s.ai?.glow) out.push('Rim glow');
-  if (s.ai?.relight) out.push('Relight');
-  if (s.ai?.captions) out.push(`Captions (${s.ai.captions.style})`);
+  if (s.fade) out.push(t('ops.fade'));
+  if (s.audio?.normalize) out.push(t('ops.normalizeAudio'));
+  if (s.audio?.denoise) out.push(t('ops.denoiseAudio'));
+  if (s.ai?.remove_bg) out.push(t('ai.removeBg'));
+  if (s.custom) out.push(s.custom.description ? t('ops.customWith', { description: s.custom.description }) : t('ops.custom'));
+  if (s.ai?.glow) out.push(t('ai.rimGlow'));
+  if (s.ai?.relight) out.push(t('ai.relight'));
+  if (s.ai?.captions) out.push(t('ops.captions', { style: t(`ai.captionStyles.${s.ai.captions.style}`) }));
   return out;
 }
 

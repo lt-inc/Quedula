@@ -1,17 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { planEdit, type EditSpec, type Look } from '@/lib/api';
 import { cleanSpec, formatCost } from '@/lib/editor';
 import { SaveLook } from './Looks';
 
-const EXAMPLES = [
-  'Cinematic teal & orange look',
-  'Warm golden hour, soft vignette',
-  'Cut the silences and normalize the sound',
-  'Make it vertical, crisp and punchy',
+// Prompt payloads stay in English (sent to the AI planner); only the chip labels are translated.
+const EXAMPLES: { id: string; prompt: string }[] = [
+  { id: 'cinematic', prompt: 'Cinematic teal & orange look' },
+  { id: 'goldenHour', prompt: 'Warm golden hour, soft vignette' },
+  { id: 'silences', prompt: 'Cut the silences and normalize the sound' },
+  { id: 'vertical', prompt: 'Make it vertical, crisp and punchy' },
 ];
 
 interface Props {
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export default function PromptPanel({ spec, videoId, onLookSaved, enabled, disabled, onApply }: Props) {
+  const t = useTranslations('editor.prompt');
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -51,52 +54,52 @@ export default function PromptPanel({ spec, videoId, onLookSaved, enabled, disab
       <Input
         multiline
         rows={4}
-        label="Describe the edit"
-        placeholder="e.g. make it look like a moody night film, cut the pauses"
+        label={t('describe')}
+        placeholder={t('placeholder')}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         disabled={!enabled || loading}
         hint={
           enabled
-            ? 'The AI fills in the controls on the other tabs: review and tweak them before rendering.'
-            : 'The AI planner is not configured on the server (OPENROUTER_API_KEY).'
+            ? t('hintEnabled')
+            : t('hintDisabled')
         }
       />
       <div className="flex flex-wrap gap-1.5">
         {EXAMPLES.map((ex) => (
           <button
-            key={ex}
+            key={ex.id}
             type="button"
             disabled={!enabled || loading}
-            onClick={() => setPrompt(ex)}
+            onClick={() => setPrompt(ex.prompt)}
             className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-helper hover:text-text-secondary hover:border-[rgba(178,182,189,0.65)] transition-colors disabled:opacity-50"
           >
-            {ex}
+            {t(`examples.${ex.id}`)}
           </button>
         ))}
       </div>
       <div>
         <Button onClick={apply} loading={loading} disabled={!enabled || disabled || !prompt.trim()}>
-          Apply
+          {t('apply')}
         </Button>
       </div>
       {error && <p className="text-xs text-[#f87171]">{error}</p>}
       {cost && cost.last > 0 && (
         <p className="text-xs text-text-helper tabular-nums">
-          AI cost: {formatCost(cost.last)} for this request
-          {cost.pending > cost.last ? ' \u00b7 ' + formatCost(cost.pending) + ' for this video so far' : ''}
+          {t('costRequest', { cost: formatCost(cost.last) })}
+          {cost.pending > cost.last ? ' \u00b7 ' + t('costVideo', { cost: formatCost(cost.pending) }) : ''}
         </p>
       )}
       {spec.custom && (
         <div className="flex items-start justify-between gap-3 rounded-comfortable border border-border-subtle bg-surface-darkest p-3">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-text-light">Custom effect written by the AI</p>
+            <p className="text-xs font-medium text-text-light">{t('customTitle')}</p>
             <p className="mt-0.5 text-xs text-text-helper break-words">
-              {spec.custom.description || 'ffmpeg filter chain'}
+              {spec.custom.description || t('filterChain')}
             </p>
             <SaveLook spec={spec} onSaved={onLookSaved} className="mt-2" />
             <details className="mt-1">
-              <summary className="cursor-pointer text-xs text-text-helper">Show filter</summary>
+              <summary className="cursor-pointer text-xs text-text-helper">{t('showFilter')}</summary>
               <code className="mt-1 block break-all text-[11px] text-text-secondary">{spec.custom.vf}</code>
             </details>
           </div>
@@ -105,7 +108,7 @@ export default function PromptPanel({ spec, videoId, onLookSaved, enabled, disab
             onClick={() => onApply({ ...spec, custom: undefined })}
             className="shrink-0 text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-helper hover:text-text-secondary hover:border-[rgba(178,182,189,0.65)]"
           >
-            Remove
+            {t('remove')}
           </button>
         </div>
       )}

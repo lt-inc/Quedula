@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { createLook, type ColorSpec, type EditSpec, type Look } from '@/lib/api';
 import { cleanSpec } from '@/lib/editor';
 import { cn } from '@/lib/utils';
@@ -28,10 +29,11 @@ interface ChipsProps {
 }
 
 export function LookChips({ looks, onApply, onRemove }: ChipsProps) {
+  const t = useTranslations('editor.looks');
   if (looks.length === 0) return null;
   return (
     <div>
-      <p className="text-xs font-medium text-text-secondary tracking-wide mb-2">My looks</p>
+      <p className="text-xs font-medium text-text-secondary tracking-wide mb-2">{t('myLooks')}</p>
       <div className="flex flex-wrap gap-1.5">
         {looks.map((l) => (
           <span
@@ -40,7 +42,7 @@ export function LookChips({ looks, onApply, onRemove }: ChipsProps) {
           >
             <button
               type="button"
-              title={l.description || (l.custom ? 'Custom effect' : 'Colour grade')}
+              title={l.description || (l.custom ? t('customEffect') : t('colourGrade'))}
               onClick={() => onApply(l)}
               className="text-xs px-2.5 py-1 text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)] transition-colors"
             >
@@ -49,7 +51,7 @@ export function LookChips({ looks, onApply, onRemove }: ChipsProps) {
             </button>
             <button
               type="button"
-              aria-label={'Remove look ' + l.name}
+              aria-label={t('removeLook', { name: l.name })}
               onClick={() => onRemove(l)}
               className="px-1.5 text-xs text-text-helper hover:text-[#f87171] border-l border-border-subtle transition-colors"
             >
@@ -70,6 +72,7 @@ interface SaveProps {
 
 /** Saves the current colour grade / custom effect under a name. */
 export function SaveLook({ spec, onSaved, className }: SaveProps) {
+  const t = useTranslations('editor.looks');
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -110,7 +113,7 @@ export function SaveLook({ spec, onSaved, className }: SaveProps) {
           className,
         )}
       >
-        Save as look
+        {t('saveAsLook')}
       </button>
     );
   }
@@ -122,7 +125,7 @@ export function SaveLook({ spec, onSaved, className }: SaveProps) {
           autoFocus
           value={name}
           maxLength={60}
-          placeholder="Look name"
+          placeholder={t('lookName')}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void save();
@@ -136,14 +139,14 @@ export function SaveLook({ spec, onSaved, className }: SaveProps) {
           onClick={() => void save()}
           className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-secondary hover:border-[rgba(178,182,189,0.65)] disabled:opacity-50"
         >
-          {busy ? 'Saving…' : 'Save'}
+          {busy ? t('saving') : t('save')}
         </button>
         <button
           type="button"
           onClick={() => setOpen(false)}
           className="text-xs px-2 py-1 text-text-helper hover:text-text-secondary"
         >
-          Cancel
+          {t('cancel')}
         </button>
       </div>
       {error && <p className="text-xs text-[#f87171]">{error}</p>}

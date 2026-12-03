@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Manage your account settings and preferences",
+    "profile": {
+      "title": "Profile",
+      "name": "Name",
+      "namePlaceholder": "Your name",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "currentPassword": "Current Password",
+      "currentPasswordHint": "Required to change email",
+      "save": "Save Changes",
+      "noChanges": "No changes to save",
+      "updated": "Profile updated"
+    },
+    "password": {
+      "title": "Change Password",
+      "current": "Current Password",
+      "new": "New Password",
+      "newHint": "Minimum 8 characters",
+      "confirm": "Confirm New Password",
+      "submit": "Change Password",
+      "tooShort": "Password must be at least 8 characters",
+      "mismatch": "Passwords do not match",
+      "changed": "Password changed successfully"
+    },
+    "danger": {
+      "title": "Danger Zone",
+      "description": "Permanently delete your account and all associated data including videos, schedules, and connected TikTok accounts. This action cannot be undone.",
+      "delete": "Delete Account",
+      "confirmPassword": "Confirm your password",
+      "enterPassword": "Enter your password",
+      "passwordRequired": "Password is required",
+      "confirmDelete": "Permanently Delete",
+      "cancel": "Cancel"
+    }
+  }
+}

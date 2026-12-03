@@ -9,14 +9,14 @@ import (
 
 const accountCols = `id, user_id, tiktok_username, tiktok_nickname, avatar_url, avatar_key,
 	access_token, refresh_token, token_expires_at, privacy_level_options, max_video_duration_sec,
-	comment_disabled, duet_disabled, stitch_disabled, can_post, can_post_reason, created_at, updated_at`
+	comment_disabled, duet_disabled, stitch_disabled, can_post, can_post_reason, created_at, updated_at, platform`
 
 func scanAccount(row interface{ Scan(...any) error }) (*model.TikTokAccount, error) {
 	var a model.TikTokAccount
 	err := row.Scan(&a.ID, &a.UserID, &a.TikTokUsername, &a.TikTokNickname, &a.AvatarURL, &a.AvatarKey,
 		&a.AccessToken, &a.RefreshToken, &a.TokenExpiresAt, &a.PrivacyLevelOptions, &a.MaxVideoDurationSec,
 		&a.CommentDisabled, &a.DuetDisabled, &a.StitchDisabled, &a.CanPost, &a.CanPostReason,
-		&a.CreatedAt, &a.UpdatedAt)
+		&a.CreatedAt, &a.UpdatedAt, &a.Platform)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -27,9 +27,11 @@ func (s *Store) AccountByID(ctx context.Context, id uuid.UUID) (*model.TikTokAcc
 	return scanAccount(s.Pool.QueryRow(ctx, `SELECT `+accountCols+` FROM tiktok_accounts WHERE id = $1`, id))
 }
 
-func (s *Store) AccountByUsername(ctx context.Context, userID uuid.UUID, username string) (*model.TikTokAccount, error) {
+// AccountByUsername finds an account by TikTok username or (platform youtube) channel id.
+func (s *Store) AccountByUsername(ctx context.Context, userID uuid.UUID, platform, username string) (*model.TikTokAccount, error) {
 	return scanAccount(s.Pool.QueryRow(ctx,
-		`SELECT `+accountCols+` FROM tiktok_accounts WHERE user_id = $1 AND tiktok_username = $2`, userID, username))
+		`SELECT `+accountCols+` FROM tiktok_accounts WHERE user_id = $1 AND platform = $2 AND tiktok_username = $3`,
+		userID, platform, username))
 }
 
 func (s *Store) AccountsByUser(ctx context.Context, userID uuid.UUID) ([]*model.TikTokAccount, error) {
@@ -56,12 +58,12 @@ func (s *Store) InsertAccount(ctx context.Context, a *model.TikTokAccount) error
 		`INSERT INTO tiktok_accounts
 		 (user_id, tiktok_username, tiktok_nickname, avatar_url, avatar_key, access_token, refresh_token,
 		  token_expires_at, privacy_level_options, max_video_duration_sec, comment_disabled, duet_disabled,
-		  stitch_disabled, can_post, can_post_reason)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+		  stitch_disabled, can_post, can_post_reason, platform)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 		 RETURNING id, created_at, updated_at`,
 		a.UserID, a.TikTokUsername, a.TikTokNickname, a.AvatarURL, a.AvatarKey, a.AccessToken, a.RefreshToken,
 		a.TokenExpiresAt, a.PrivacyLevelOptions, a.MaxVideoDurationSec, a.CommentDisabled, a.DuetDisabled,
-		a.StitchDisabled, a.CanPost, a.CanPostReason).Scan(&a.ID, &a.CreatedAt, &a.UpdatedAt))
+		a.StitchDisabled, a.CanPost, a.CanPostReason, platformOrDefault(a.Platform)).Scan(&a.ID, &a.CreatedAt, &a.UpdatedAt))
 }
 
 // SaveAccount persists every mutable column of the account.
@@ -75,6 +77,13 @@ func (s *Store) SaveAccount(ctx context.Context, a *model.TikTokAccount) error {
 		a.ID, a.TikTokNickname, a.AvatarURL, a.AvatarKey, a.AccessToken, a.RefreshToken,
 		a.TokenExpiresAt, a.PrivacyLevelOptions, a.MaxVideoDurationSec, a.CommentDisabled,
 		a.DuetDisabled, a.StitchDisabled, a.CanPost, a.CanPostReason, a.UpdatedAt).Scan(&a.UpdatedAt))
+}
+
+func platformOrDefault(p string) string {
+	if p == "" {
+		return model.PlatformTikTok
+	}
+	return p
 }
 
 func (s *Store) DeleteAccount(ctx context.Context, id uuid.UUID) error {

@@ -1,0 +1,47 @@
+{
+  "uploadPage": {
+    "title": "Upload Video",
+    "subtitle": "Upload a video to your library and then schedule it for publishing",
+    "cardTitle": "Video File",
+    "cardDescription": "Accepted formats: MP4, MOV, WebM — up to 500 MB"
+  },
+  "libraryPage": {
+    "title": "Library",
+    "subtitle": "Watch your videos and download the originals or finished edits"
+  },
+  "videoFormat": {
+    "units": { "b": "B", "kb": "KB", "mb": "MB", "gb": "GB" }
+  },
+  "uploadForm": {
+    "errors": {
+      "unsupportedFormat": "Unsupported format. Use MP4, MOV or WebM.",
+      "fileTooLarge": "File too large (max {max})",
+      "noFile": "Please select a video file.",
+      "titleRequired": "Title is required."
+    },
+    "remove": "Remove",
+    "dropPrompt": "Drop video here or <link>browse</link>",
+    "dropHint": "MP4, MOV, WebM · max 500 MB",
+    "titleLabel": "Title",
+    "titlePlaceholder": "My awesome TikTok",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "What's this video about?",
+    "hashtagsLabel": "Hashtags",
+    "hashtagsPlaceholder": "#fyp #trending #viral",
+    "hashtagsHint": "Space-separated hashtags, including # symbol",
+    "success": "Upload complete. Redirecting to schedule...",
+    "submit": "Upload Video"
+  },
+  "videoList": {
+    "empty": "No videos yet. <link>Upload your first video</link>."
+  },
+  "videoLibrary": {
+    "empty": "No videos yet. <link>Upload your first video</link>."
+  },
+  "videoModal": {
+    "close": "Close",
+    "download": "Download",
+    "schedule": "Schedule",
+    "edit": "Edit"
+  }
+}

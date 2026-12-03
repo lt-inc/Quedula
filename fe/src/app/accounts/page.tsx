@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { Account } from '@/lib/api';
 import { apiGet } from '@/lib/api';
 import AccountCard from '@/components/accounts/AccountCard';
@@ -9,6 +10,7 @@ import Spinner from '@/components/ui/Spinner';
 import AuthGuard from '@/components/auth/AuthGuard';
 
 export default function AccountsPage() {
+  const t = useTranslations('accounts');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -26,12 +28,15 @@ export default function AccountsPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-xl font-semibold text-text-light">TikTok Accounts</h1>
+          <h1 className="text-xl font-semibold text-text-light">{t('title')}</h1>
           <p className="text-sm text-text-helper mt-0.5">
-            Manage your connected TikTok accounts
+            {t('subtitle')}
           </p>
         </div>
-        <ConnectButton />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ConnectButton platform="tiktok" />
+          <ConnectButton platform="youtube" />
+        </div>
       </div>
 
       {/* Body */}
@@ -51,11 +56,14 @@ export default function AccountsPage() {
               <path d="M14 9v5M14 17v1" stroke="#656a76" strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
           </div>
-          <p className="text-base font-medium text-text-secondary">No accounts connected</p>
+          <p className="text-base font-medium text-text-secondary">{t('emptyTitle')}</p>
           <p className="text-sm text-text-helper mt-1 mb-6 max-w-xs">
-            Connect your TikTok account to start scheduling posts.
+            {t('emptyBody')}
           </p>
-          <ConnectButton />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <ConnectButton platform="tiktok" />
+            <ConnectButton platform="youtube" />
+          </div>
         </div>
       ) : (
         <div className="space-y-3">

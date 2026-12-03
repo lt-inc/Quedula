@@ -1,0 +1,82 @@
+{
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Overview of your accounts, videos, and scheduled posts",
+    "uploadVideo": "Upload Video",
+    "schedulePost": "Schedule Post",
+    "verifyBanner": {
+      "title": "Email not verified",
+      "body": "Check your inbox for a verification link. Some features may be limited.",
+      "resend": "Resend",
+      "sending": "Sending…"
+    },
+    "stats": {
+      "accounts": "Connected Accounts",
+      "videos": "Uploaded Videos",
+      "pending": "Pending Posts",
+      "published": "Published"
+    },
+    "accounts": {
+      "title": "Connected Accounts",
+      "connect": "+ Connect",
+      "none": "No accounts connected",
+      "connectTikTok": "Connect TikTok",
+      "viewAll": "View all {count, plural, one {# account} other {# accounts}} →"
+    },
+    "videos": {
+      "title": "Recent Videos",
+      "upload": "Upload"
+    },
+    "schedules": {
+      "title": "Upcoming Schedules",
+      "schedule": "Schedule"
+    }
+  },
+  "landing": {
+    "metaTitle": "Quedula — Schedule TikTok Posts Automatically",
+    "tag": "Plan your TikTok posts ahead",
+    "heroLine1": "Schedule TikTok Posts",
+    "heroLine2": "Automatically",
+    "heroBody": "Connect your TikTok accounts, upload videos, set a time — and we handle the rest. No manual publishing, no missed windows.",
+    "getStarted": "Get Started Free",
+    "viewDashboard": "View Dashboard",
+    "everything": "Everything you need",
+    "features": {
+      "scheduled": {
+        "title": "Scheduled Publishing",
+        "description": "Set the exact date and time for each post. Publish while you sleep."
+      },
+      "multi": {
+        "title": "Multi-Account",
+        "description": "Connect multiple TikTok accounts and manage them from one place."
+      },
+      "upload": {
+        "title": "Simple Upload",
+        "description": "Drag & drop MP4, MOV or WebM files up to 500 MB and preview them before posting."
+      },
+      "privacy": {
+        "title": "Privacy Controls",
+        "description": "Choose visibility per post: public, friends, or private."
+      }
+    },
+    "how": {
+      "title": "How it works",
+      "step1": {
+        "title": "Connect Account",
+        "body": "Authorize via TikTok OAuth. Your credentials are encrypted and never shared."
+      },
+      "step2": {
+        "title": "Upload Video",
+        "body": "Drag & drop your video and write the caption with hashtags."
+      },
+      "step3": {
+        "title": "Schedule & Relax",
+        "body": "Review caption, privacy and disclosure settings, confirm, and pick the publish time. We publish it then and show you the status."
+      }
+    },
+    "cta": {
+      "title": "Ready to automate?",
+      "body": "Start scheduling TikTok posts in minutes."
+    }
+  }
+}

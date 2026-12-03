@@ -2,8 +2,10 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { uploadVideo } from '@/lib/api';
-import { cn, formatBytes } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { useFormatters } from '@/lib/useFormatters';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 
@@ -12,6 +14,8 @@ const MAX_SIZE = 500 * 1024 * 1024; // 500 MB
 
 export default function UploadForm() {
   const router = useRouter();
+  const t = useTranslations('uploadForm');
+  const { formatBytes } = useFormatters();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
@@ -29,11 +33,11 @@ export default function UploadForm() {
 
   function acceptFile(f: File) {
     if (!ACCEPTED.includes(f.type)) {
-      setError('Unsupported format. Use MP4, MOV or WebM.');
+      setError(t('errors.unsupportedFormat'));
       return;
     }
     if (f.size > MAX_SIZE) {
-      setError(`File too large (max ${formatBytes(MAX_SIZE)})`);
+      setError(t('errors.fileTooLarge', { max: formatBytes(MAX_SIZE) }));
       return;
     }
     setError('');
@@ -57,8 +61,8 @@ export default function UploadForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) { setError('Please select a video file.'); return; }
-    if (!title.trim()) { setError('Title is required.'); return; }
+    if (!file) { setError(t('errors.noFile')); return; }
+    if (!title.trim()) { setError(t('errors.titleRequired')); return; }
 
     setError('');
     setUploading(true);
@@ -110,7 +114,7 @@ export default function UploadForm() {
               onClick={(e) => { e.stopPropagation(); setFile(null); setPreview(null); setTitle(''); }}
               className="text-xs text-[#f87171] hover:underline"
             >
-              Remove
+              {t('remove')}
             </button>
           </div>
         ) : (
@@ -123,9 +127,9 @@ export default function UploadForm() {
             </div>
             <div>
               <p className="text-sm font-medium text-text-secondary">
-                Drop video here or <span className="text-link-blue">browse</span>
+                {t.rich('dropPrompt', { link: (chunks) => <span className="text-link-blue">{chunks}</span> })}
               </p>
-              <p className="text-xs text-text-helper mt-1">MP4, MOV, WebM &middot; max 500 MB</p>
+              <p className="text-xs text-text-helper mt-1">{t('dropHint')}</p>
             </div>
           </div>
         )}
@@ -143,16 +147,16 @@ export default function UploadForm() {
 
       {/* Fields */}
       <Input
-        label="Title"
-        placeholder="My awesome TikTok"
+        label={t('titleLabel')}
+        placeholder={t('titlePlaceholder')}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         required
       />
 
       <Input
-        label="Description"
-        placeholder="What's this video about?"
+        label={t('descriptionLabel')}
+        placeholder={t('descriptionPlaceholder')}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         multiline
@@ -160,11 +164,11 @@ export default function UploadForm() {
       />
 
       <Input
-        label="Hashtags"
-        placeholder="#fyp #trending #viral"
+        label={t('hashtagsLabel')}
+        placeholder={t('hashtagsPlaceholder')}
         value={hashtags}
         onChange={(e) => setHashtags(e.target.value)}
-        hint="Space-separated hashtags, including # symbol"
+        hint={t('hashtagsHint')}
       />
 
       {error && (
@@ -175,12 +179,12 @@ export default function UploadForm() {
 
       {success && (
         <p className="text-sm text-[#4ade80] bg-[rgba(34,197,94,0.08)] border border-[rgba(34,197,94,0.2)] rounded-standard px-3 py-2">
-          Upload complete. Redirecting to schedule...
+          {t('success')}
         </p>
       )}
 
       <Button type="submit" loading={uploading} disabled={!file}>
-        Upload Video
+        {t('submit')}
       </Button>
     </form>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useTranslations } from 'next-intl';
 import Spinner from '@/components/ui/Spinner';
 import { getVideoPreviewUrl, previewFrame, type EditSpec, type Video } from '@/lib/api';
 import BgPositioner, { type BgPos } from './BgPositioner';
@@ -21,6 +22,7 @@ const MAX_FRAME_WIDTH = 640;
 
 /** Player plus a before/after still: the still is graded server-side by the same ffmpeg chain as the render. */
 export default function VideoStage({ video, spec, videoRef, onMetadata, bg, editBg, onEditBg, onBgChange }: Props) {
+  const t = useTranslations('editor.stage');
   const [dims, setDims] = useState({ w: 0, h: 0 });
   const [frame, setFrame] = useState<Blob | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
@@ -134,19 +136,19 @@ export default function VideoStage({ video, spec, videoRef, onMetadata, bg, edit
             onClick={() => onEditBg(!editBg)}
             className="absolute top-2 right-2 z-10 rounded-standard border border-border-subtle bg-black/70 px-2.5 py-1 text-xs text-white hover:border-[rgba(178,182,189,0.65)]"
           >
-            {editBg ? 'Done' : 'Position background'}
+            {editBg ? t('done') : t('positionBackground')}
           </button>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <StillBox label="Original" url={originalUrl} empty="Pause or seek the video to capture a frame." />
+        <StillBox label={t('original')} url={originalUrl} empty={t('captureHint')} />
         <StillBox
-          label="With colour edits"
+          label={t('withEdits')}
           url={colorKey ? gradedUrl : null}
           busy={busy}
           error={error}
-          empty={colorKey ? 'Rendering…' : 'No colour changes yet.'}
+          empty={colorKey ? t('rendering') : t('noChanges')}
         />
       </div>
     </div>

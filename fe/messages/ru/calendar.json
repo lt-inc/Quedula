@@ -1,0 +1,66 @@
+{
+  "calendarPage": {
+    "title": "Календарь публикаций",
+    "subtitle": "Смотрите, когда выходит каждый пост и в какой аккаунт TikTok",
+    "newPost": "Новый пост"
+  },
+  "publicationCalendar": {
+    "status": {
+      "pending": "Ожидает",
+      "publishing": "Публикуется",
+      "published": "Опубликовано",
+      "failed": "Ошибка",
+      "unconfirmed": "Проверьте TikTok"
+    },
+    "notice": {
+      "futureTime": "Выберите время публикации в будущем.",
+      "moved": "«{title}» перенесено на {date}.",
+      "rescheduleFailed": "Не удалось перенести: {error}",
+      "cancelConfirm": "Отменить запланированный пост «{title}»?",
+      "cancelled": "Запланированный пост отменён.",
+      "dismiss": "Закрыть"
+    },
+    "chipTitle": "{time} · {account} · {title}",
+    "chipTitleDrag": "{time} · {account} · {title} (перетащите на другой день, чтобы перенести)",
+    "dayLabel": "{label}, {count, plural, one {# пост} few {# поста} many {# постов} other {# поста}}",
+    "showPostsFor": "Показать посты за {label}",
+    "showCountPostsFor": "Показать {count, plural, one {# пост} few {# поста} many {# постов} other {# поста}} за {label}",
+    "more": "ещё {count}",
+    "previous": {
+      "month": "Предыдущий месяц",
+      "week": "Предыдущая неделя"
+    },
+    "next": {
+      "month": "Следующий месяц",
+      "week": "Следующая неделя"
+    },
+    "today": "Сегодня",
+    "filterAccount": "Фильтр по аккаунту TikTok",
+    "allAccounts": "Все аккаунты",
+    "viewGroup": "Вид календаря",
+    "view": {
+      "month": "Месяц",
+      "week": "Неделя"
+    },
+    "gridLabel": "Календарь публикаций",
+    "timesIn": "Время указано в поясе {timeZone}. Перетащите ожидающий пост на другой день, чтобы перенести его.",
+    "localTime": "местное время",
+    "accounts": "Аккаунты",
+    "selectHint": "Выберите пост, чтобы увидеть детали, или день, чтобы увидеть его посты.",
+    "nothingMonth": "В этом месяце ничего не запланировано. <link>Запланировать пост</link>.",
+    "nothingWeek": "На этой неделе ничего не запланировано. <link>Запланировать пост</link>.",
+    "noPostsDay": "В этот день постов нет.",
+    "details": {
+      "close": "Закрыть детали",
+      "status": "Статус",
+      "platform": "Платформа",
+      "account": "Аккаунт",
+      "publishTime": "Время публикации",
+      "whoCanView": "Кто может смотреть",
+      "processing": "Обрабатывается в TikTok. Пост может появиться в профиле через несколько минут.",
+      "moveTo": "Перенести на",
+      "reschedule": "Перенести",
+      "cancelPost": "Отменить пост"
+    }
+  }
+}

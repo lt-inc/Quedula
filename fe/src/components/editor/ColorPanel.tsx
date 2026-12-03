@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/Button';
 import Slider, { Select } from './Slider';
 import type { ColorSpec, EditSpec, EditorCapabilities, Look } from '@/lib/api';
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved, onRemoveLook, onChange }: Props) {
+  const t = useTranslations('editor.color');
   const color: ColorSpec = spec.color ?? {};
 
   const setColor = (next: ColorSpec) => onChange({ ...spec, color: next });
@@ -28,7 +30,7 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
       <LookChips looks={looks} onApply={onApplyLook} onRemove={onRemoveLook} />
       {caps && caps.presets.length > 0 && (
         <div>
-          <p className="text-xs font-medium text-text-secondary tracking-wide mb-2">Presets</p>
+          <p className="text-xs font-medium text-text-secondary tracking-wide mb-2">{t('presets')}</p>
           <div className="flex flex-wrap gap-1.5">
             {caps.presets.map((p) => {
               const active = JSON.stringify(cleanSpec({ color: p.color }).color ?? {}) === currentKey;
@@ -56,14 +58,14 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
       {caps && caps.luts.length > 0 && (
         <div className="flex flex-col gap-3">
           <Select
-            label="LUT"
+            label={t('lut')}
             value={color.lut ?? ''}
             onChange={(v) => setColor({ ...color, lut: v })}
-            options={[{ value: '', label: 'None' }, ...caps.luts.map((l) => ({ value: l.id, label: l.name }))]}
+            options={[{ value: '', label: t('none') }, ...caps.luts.map((l) => ({ value: l.id, label: l.name }))]}
           />
           {color.lut && (
             <Slider
-              label="LUT strength"
+              label={t('lutStrength')}
               value={color.lut_strength ?? 1}
               min={0}
               max={1}
@@ -79,7 +81,7 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
         {COLOR_SLIDERS.map((s) => (
           <Slider
             key={s.key}
-            label={s.label}
+            label={t(`sliders.${s.key}`)}
             value={color[s.key] ?? s.def}
             min={s.min}
             max={s.max}
@@ -101,7 +103,7 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
             onChange(rest);
           }}
         >
-          Reset colour
+          {t('reset')}
         </Button>
       </div>
 

@@ -12,9 +12,9 @@ export function formatDuration(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, locale = 'en-US'): string {
   const d = new Date(iso);
-  return d.toLocaleDateString('en-US', {
+  return d.toLocaleDateString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -23,9 +23,9 @@ export function formatDate(iso: string): string {
   });
 }
 
-export function formatDateShort(iso: string): string {
+export function formatDateShort(iso: string, locale = 'en-US'): string {
   const d = new Date(iso);
-  return d.toLocaleDateString('en-US', {
+  return d.toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

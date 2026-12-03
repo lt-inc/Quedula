@@ -27,6 +27,11 @@ type Config struct {
 	TikTokClientSecret string
 	TikTokRedirectURI  string
 
+	// YouTube (Google OAuth web client). Empty client id/secret disables YouTube.
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURI  string
+
 	FrontendURL   string
 	EncryptionKey string
 
@@ -127,6 +132,10 @@ func Load() (*Config, error) {
 		TikTokClientKey:    os.Getenv("TIKTOK_CLIENT_KEY"),
 		TikTokClientSecret: os.Getenv("TIKTOK_CLIENT_SECRET"),
 		TikTokRedirectURI:  str("TIKTOK_REDIRECT_URI", "https://www.quedula.me/api/auth/tiktok/callback"),
+
+		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		GoogleRedirectURI:  str("GOOGLE_REDIRECT_URI", "https://www.quedula.me/api/auth/youtube/callback"),
 
 		FrontendURL:   strings.TrimRight(str("FRONTEND_URL", "https://www.quedula.me"), "/"),
 		EncryptionKey: os.Getenv("ENCRYPTION_KEY"),

@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { Schedule } from '@/lib/api';
 import { apiGet, apiDelete } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
-import { privacyLabel } from '@/lib/privacy';
+import { useFormatters } from '@/lib/useFormatters';
+import { usePrivacyLabel } from '@/lib/privacy';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
@@ -14,7 +15,14 @@ interface ScheduleListProps {
   refreshKey?: number;
 }
 
+function requestedPrivacy(s: Schedule): string {
+  return s.platform === 'youtube' ? s.youtube_privacy ?? '' : s.privacy_level;
+}
+
 export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
+  const t = useTranslations('scheduleList');
+  const privacyLabel = usePrivacyLabel();
+  const { formatDate } = useFormatters();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -55,7 +63,7 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
   }
 
   async function handleCancel(id: string) {
-    if (!confirm('Cancel this scheduled post?')) return;
+    if (!confirm(t('cancelConfirm'))) return;
     setCancelling(id);
     try {
       await apiDelete(`/schedules/${id}`);
@@ -82,7 +90,9 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
   if (schedules.length === 0) {
     return (
       <p className="text-sm text-text-helper py-4">
-        No scheduled posts. <a href="/schedule" className="text-link-blue hover:underline">Create one</a>.
+        {t.rich('empty', {
+          link: (chunks) => <a href="/schedule" className="text-link-blue hover:underline">{chunks}</a>,
+        })}
       </p>
     );
   }
@@ -100,16 +110,36 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
               <span className="text-sm font-medium text-text-light truncate">
                 {s.video_title}
               </span>
-              <Badge status={s.status} />
+              <Badge status={s.status} platform={s.platform} />
             </div>
             <div className="flex items-center gap-3 mt-1 flex-wrap">
-              <span className="text-xs text-text-helper">@{s.account_username}</span>
+              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded-subtle border border-border-subtle text-text-helper">
+                {s.platform === 'youtube' ? 'YouTube' : 'TikTok'}
+              </span>
+              <span className="text-xs text-text-helper">
+                {s.platform === 'youtube' ? s.account_username : `@${s.account_username}`}
+              </span>
               <span className="text-xs text-[#404450]">{formatDate(s.scheduled_at)}</span>
-              <span className="text-xs text-[#404450]">{privacyLabel(s.privacy_level)}</span>
+              <span className="text-xs text-[#404450]">{privacyLabel(requestedPrivacy(s))}</span>
+              {s.platform === 'youtube' && s.youtube_privacy_actual && s.youtube_privacy_actual !== s.youtube_privacy && (
+                <span className="text-xs text-[#fbbf24]" title={t('privacyActualHint')}>
+                  {t('privacyActual', { privacy: privacyLabel(s.youtube_privacy_actual) })}
+                </span>
+              )}
+              {s.platform === 'youtube' && s.youtube_url && (
+                <a
+                  href={s.youtube_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-link-blue hover:underline"
+                >
+                  {t('openOnYoutube')}
+                </a>
+              )}
             </div>
             {s.status === 'publishing' && (
               <p className="text-xs text-text-helper mt-1">
-                Processing on TikTok. It may take a few minutes for the post to appear on your profile.
+                {s.platform === 'youtube' ? t('processingYoutube') : t('processingTiktok')}
               </p>
             )}
             {s.error_message && (
@@ -130,7 +160,7 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
               loading={cancelling === s.id}
               onClick={() => handleCancel(s.id)}
             >
-              Cancel
+              {t('cancel')}
             </Button>
           )}
         </div>

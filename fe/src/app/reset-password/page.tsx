@@ -3,12 +3,14 @@
 import { useState, FormEvent, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { apiPost } from '@/lib/api';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
 
 function ResetPasswordForm() {
+  const t = useTranslations('auth.reset');
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
@@ -22,12 +24,12 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="text-center">
-        <h1 className="text-xl font-semibold text-text-light mb-2">Invalid Link</h1>
+        <h1 className="text-xl font-semibold text-text-light mb-2">{t('invalidTitle')}</h1>
         <p className="text-sm text-text-helper mb-6">
-          This password reset link is invalid or has expired.
+          {t('invalidBody')}
         </p>
         <Link href="/forgot-password" className="text-sm text-link-blue hover:underline">
-          Request a new reset link
+          {t('requestNew')}
         </Link>
       </div>
     );
@@ -37,11 +39,11 @@ function ResetPasswordForm() {
     e.preventDefault();
     setError('');
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('passwordShort'));
       return;
     }
     if (password !== confirm) {
-      setError('Passwords do not match');
+      setError(t('passwordMismatch'));
       return;
     }
     setLoading(true);
@@ -50,7 +52,7 @@ function ResetPasswordForm() {
       setSuccess(true);
       setTimeout(() => router.replace('/login'), 2000);
     } catch (err) {
-      setError((err as Error).message || 'Reset failed');
+      setError((err as Error).message || t('failed'));
     } finally {
       setLoading(false);
     }
@@ -64,9 +66,9 @@ function ResetPasswordForm() {
             <path d="M5 13l4 4L19 7" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </div>
-        <h1 className="text-xl font-semibold text-text-light mb-2">Password reset!</h1>
+        <h1 className="text-xl font-semibold text-text-light mb-2">{t('successTitle')}</h1>
         <p className="text-sm text-text-helper">
-          Redirecting to login&hellip;
+          {t('redirecting')}
         </p>
       </div>
     );
@@ -75,25 +77,25 @@ function ResetPasswordForm() {
   return (
     <>
       <h1 className="text-xl font-semibold text-text-light text-center mb-1">
-        Set new password
+        {t('title')}
       </h1>
       <p className="text-sm text-text-helper text-center mb-8">
-        Choose a new password for your account
+        {t('subtitle')}
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input
-          label="New Password"
+          label={t('newPassword')}
           type="password"
-          placeholder="Minimum 8 characters"
+          placeholder={t('newPasswordPlaceholder')}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
         <Input
-          label="Confirm Password"
+          label={t('confirm')}
           type="password"
-          placeholder="Repeat your password"
+          placeholder={t('confirmPlaceholder')}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           required
@@ -106,7 +108,7 @@ function ResetPasswordForm() {
           loading={loading}
           className="w-full justify-center bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
         >
-          Reset Password
+          {t('submit')}
         </Button>
       </form>
     </>

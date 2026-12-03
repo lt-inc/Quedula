@@ -3,9 +3,11 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import Spinner from '@/components/ui/Spinner';
 
 function VerifyEmailContent() {
+  const t = useTranslations('auth.verify');
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
 
@@ -21,12 +23,12 @@ function VerifyEmailContent() {
             <path d="M18 6L6 18M6 6l12 12" stroke="#f05252" strokeWidth="2" strokeLinecap="round"/>
           </svg>
         </div>
-        <h1 className="text-xl font-semibold text-text-light mb-2">Verification failed</h1>
+        <h1 className="text-xl font-semibold text-text-light mb-2">{t('failedTitle')}</h1>
         <p className="text-sm text-text-helper mb-6 leading-relaxed">
-          This verification link is invalid or has expired.
+          {t('failedBody')}
         </p>
         <Link href="/dashboard" className="text-sm text-link-blue hover:underline">
-          Go to dashboard →
+          {t('goDashboard')}
         </Link>
       </div>
     );
@@ -39,12 +41,12 @@ function VerifyEmailContent() {
           <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke="#1060ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
         </svg>
       </div>
-      <h1 className="text-xl font-semibold text-text-light mb-2">Verify your email</h1>
+      <h1 className="text-xl font-semibold text-text-light mb-2">{t('title')}</h1>
       <p className="text-sm text-text-helper mb-6 leading-relaxed">
-        Check your inbox for a verification link. It may take a minute to arrive.
+        {t('body')}
       </p>
       <Link href="/dashboard" className="text-sm text-link-blue hover:underline">
-        Go to dashboard →
+        {t('goDashboard')}
       </Link>
     </div>
   );

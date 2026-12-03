@@ -3,7 +3,13 @@
 
 export type CalendarView = 'month' | 'week';
 
-export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** Short weekday names, Monday first, in the given locale. */
+export function weekdayLabels(locale: string): string[] {
+  // 2024-01-01 was a Monday.
+  return Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }),
+  );
+}
 
 export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -60,20 +66,20 @@ export function moveToDay(iso: string, targetDay: Date): Date {
   );
 }
 
-export function rangeTitle(anchor: Date, view: CalendarView): string {
+export function rangeTitle(anchor: Date, view: CalendarView, locale: string): string {
   if (view === 'month') {
-    return anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    return anchor.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   }
   const days = visibleDays(anchor, 'week');
   const first = days[0];
   const last = days[6];
   const fmt = (d: Date, withYear: boolean) =>
-    d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
+    d.toLocaleDateString(locale, { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
   return `${fmt(first, first.getFullYear() !== last.getFullYear())} – ${fmt(last, true)}`;
 }
 
-export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export function formatTime(iso: string, locale: string): string {
+  return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
 /** Distinct, theme-friendly colors to tell accounts apart. */
@@ -84,10 +90,10 @@ export function accountColor(accountIds: string[], accountId: string): string {
   return ACCOUNT_COLORS[(i >= 0 ? i : 0) % ACCOUNT_COLORS.length];
 }
 
-export function localTimeZoneName(): string {
+export function localTimeZoneName(fallback = 'local time'): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
-    return 'local time';
+    return fallback;
   }
 }
