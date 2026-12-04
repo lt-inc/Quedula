@@ -14,6 +14,7 @@ type User struct {
 	Name          *string
 	PasswordHash  *string
 	IsActive      bool
+	LtIDSubject   *uuid.UUID
 	EmailVerified bool
 	CreatedAt     time.Time
 }
@@ -67,6 +68,8 @@ type Video struct {
 // Schedule statuses.
 const (
 	StatusPending     = "pending"
+	StatusPaused      = "paused"
+	StatusCancelled   = "cancelled"
 	StatusPublishing  = "publishing"
 	StatusPublished   = "published"
 	StatusFailed      = "failed"
@@ -90,6 +93,8 @@ type Schedule struct {
 	LeaseExpiresAt      *time.Time
 	PublishStartedAt    *time.Time
 	InitSentAt          *time.Time
+	ProductVersion      uint64
+	ViaAPI              bool
 	MediaToken          *string
 	MediaTokenExpiresAt *time.Time
 	TikTokPublishID     *string

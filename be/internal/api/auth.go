@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,11 +31,12 @@ type userOut struct {
 	Email         string    `json:"email"`
 	Name          *string   `json:"name"`
 	EmailVerified bool      `json:"email_verified"`
+	LtIDLinked    bool      `json:"ltid_linked"`
 	CreatedAt     time.Time `json:"created_at"`
 }
 
 func toUserOut(u *model.User) userOut {
-	return userOut{ID: u.ID, Email: u.Email, Name: u.Name, EmailVerified: u.EmailVerified, CreatedAt: u.CreatedAt}
+	return userOut{ID: u.ID, Email: u.Email, Name: u.Name, EmailVerified: u.EmailVerified, LtIDLinked: u.LtIDSubject != nil, CreatedAt: u.CreatedAt}
 }
 
 func message(w http.ResponseWriter, status int, msg string) {
@@ -88,6 +90,9 @@ type registerReq struct {
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
+	if s.ltid.Enabled() {
+		return httpErr(http.StatusConflict, "Sign in through ltID")
+	}
 	var body registerReq
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
@@ -152,6 +157,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if !user.IsActive {
 		return httpErr(http.StatusForbidden, "Account is deactivated")
 	}
+	if s.ltid.Enabled() {
+		return s.linkLtID(w, r, user)
+	}
+	if user.LtIDSubject != nil {
+		return httpErr(http.StatusUnauthorized, "Sign in through ltID")
+	}
 	slog.Info("user logged in", "user", user.ID)
 	if err := s.setAuthCookies(w, user.ID); err != nil {
 		return err
@@ -165,7 +176,7 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || c.Value == "" {
 		return httpErr(http.StatusUnauthorized, "No refresh token")
 	}
-	sub, typ, err := s.parseToken(c.Value)
+	sub, typ, version, err := s.parseToken(c.Value)
 	if err != nil {
 		return err
 	}
@@ -176,7 +187,10 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.setAuthCookies(w, user.ID); err != nil {
+	if err := s.checkSessionProduct(r.Context(), user, version); err != nil {
+		return err
+	}
+	if err := s.setAuthCookiesVersion(w, user.ID, version); err != nil {
 		return err
 	}
 	message(w, http.StatusOK, "ok")
@@ -259,7 +273,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *model
 		return err
 	}
 	slog.Info("password changed", "user", u.ID)
-	if err := s.setAuthCookies(w, u.ID); err != nil {
+	if err := s.setAuthCookiesVersion(w, u.ID, s.browserProductVersion(r)); err != nil {
 		return err
 	}
 	message(w, http.StatusOK, "ok")
@@ -267,7 +281,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *model
 }
 
 type deleteAccountReq struct {
-	Password string `json:"password"`
+	Password          string `json:"password"`
+	ConfirmationEmail string `json:"confirmation_email"`
 }
 
 func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u *model.User) error {
@@ -275,11 +290,15 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u *model.
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
 	}
-	if u.PasswordHash == nil || !verifyPassword(body.Password, *u.PasswordHash) {
+	if u.LtIDSubject != nil {
+		if !strings.EqualFold(strings.TrimSpace(body.ConfirmationEmail), u.Email) {
+			return httpErr(http.StatusForbidden, "Enter your Quedula profile email to confirm")
+		}
+	} else if u.PasswordHash == nil || !verifyPassword(body.Password, *u.PasswordHash) {
 		return httpErr(http.StatusForbidden, "Invalid password")
 	}
 	ctx := r.Context()
-	// Remove the user's objects from MinIO first: the DB rows (and the keys) go with the user.
+	// Read the storage keys before cascading the database rows.
 	keys, err := s.store.VideoKeysByUser(ctx, u.ID)
 	if err != nil {
 		return err
@@ -288,13 +307,13 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u *model.
 	if err != nil {
 		return err
 	}
+	if err := s.store.DeleteUser(ctx, u.ID); err != nil {
+		return publishingError(err)
+	}
 	for _, key := range append(keys, avatars...) {
 		if err := s.storage.Delete(ctx, key); err != nil {
 			slog.Warn("could not delete object", "key", key, "err", err)
 		}
-	}
-	if err := s.store.DeleteUser(ctx, u.ID); err != nil {
-		return err
 	}
 	slog.Info("deleted account", "user", u.ID)
 	clearAuthCookies(w)
@@ -481,13 +500,10 @@ func (s *Server) tiktokCallback(w http.ResponseWriter, r *http.Request) error {
 		s.redirect(w, r, "/login?error=expired_state")
 		return nil
 	}
-	user, err := s.store.UserByID(r.Context(), userID)
-	if errors.Is(err, store.ErrNotFound) {
-		s.redirect(w, r, "/login?error=user_not_found")
+	user, err := s.currentUser(r)
+	if err != nil || user.ID != userID {
+		s.redirect(w, r, "/login?error=expired_state")
 		return nil
-	}
-	if err != nil {
-		return err
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), tiktokCallbackTTL)

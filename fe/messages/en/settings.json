@@ -1,5 +1,19 @@
 {
   "settings": {
+    "publishingApi": {
+      "title": "Publishing API",
+      "inactive": "Ask an administrator to activate your Quedula API tariff.",
+      "limits": "{posts} publications per period · {accounts} active channels",
+      "channels": "Channels active for the API",
+      "save": "Save channels",
+      "saved": "Channels updated",
+      "keys": "API keys",
+      "name": "Key name",
+      "create": "Create key",
+      "revoke": "Revoke",
+      "copyOnce": "Copy this key now. It is only shown once.",
+      "noChannels": "Connect a TikTok or YouTube channel in Accounts."
+    },
     "title": "Settings",
     "subtitle": "Manage your account settings and preferences",
     "profile": {
@@ -26,6 +40,7 @@
       "changed": "Password changed successfully"
     },
     "danger": {
+      "confirmEmail": "Confirm your Quedula profile email",
       "title": "Danger Zone",
       "description": "Permanently delete your account and all associated data including videos, schedules, and connected TikTok accounts. This action cannot be undone.",
       "delete": "Delete Account",

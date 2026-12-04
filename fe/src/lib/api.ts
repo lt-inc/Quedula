@@ -171,7 +171,7 @@ export async function ensureSession(): Promise<void> {
 
 // ---- Types ----
 
-export type ScheduleStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed';
+export type ScheduleStatus = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed' | 'paused' | 'cancelled';
 
 export type Platform = 'tiktok' | 'youtube';
 

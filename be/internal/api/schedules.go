@@ -83,16 +83,16 @@ type scheduleOut struct {
 	PublishedAt        *time.Time `json:"published_at"`
 	CreatedAt          time.Time  `json:"created_at"`
 
-	Platform             string    `json:"platform"` // tiktok | youtube
-	YouTubeTitle         *string   `json:"youtube_title"`
-	YouTubeDescription   *string   `json:"youtube_description"`
-	YouTubeTags          []string  `json:"youtube_tags"`
-	YouTubePrivacy       *string   `json:"youtube_privacy"`
-	YouTubeMadeForKids   bool      `json:"youtube_made_for_kids"`
-	YouTubeCategoryID    *string   `json:"youtube_category_id"`
-	YouTubeVideoID       *string   `json:"youtube_video_id"`
-	YouTubeURL           *string   `json:"youtube_url"`
-	YouTubePrivacyActual *string   `json:"youtube_privacy_actual"` // privacy YouTube reported after upload
+	Platform             string   `json:"platform"` // tiktok | youtube
+	YouTubeTitle         *string  `json:"youtube_title"`
+	YouTubeDescription   *string  `json:"youtube_description"`
+	YouTubeTags          []string `json:"youtube_tags"`
+	YouTubePrivacy       *string  `json:"youtube_privacy"`
+	YouTubeMadeForKids   bool     `json:"youtube_made_for_kids"`
+	YouTubeCategoryID    *string  `json:"youtube_category_id"`
+	YouTubeVideoID       *string  `json:"youtube_video_id"`
+	YouTubeURL           *string  `json:"youtube_url"`
+	YouTubePrivacyActual *string  `json:"youtube_privacy_actual"` // privacy YouTube reported after upload
 }
 
 // youtubeURL is the watch URL of a published YouTube schedule.
@@ -128,14 +128,15 @@ func toScheduleOut(v *model.ScheduleView) scheduleOut {
 }
 
 type scheduleStatusOut struct {
-	ID              uuid.UUID  `json:"id"`
-	Status          string     `json:"status"`
-	TikTokPublishID *string    `json:"tiktok_publish_id"`
-	ErrorMessage    *string    `json:"error_message"`
-	PublishedAt     *time.Time `json:"published_at"`
-	Platform        string     `json:"platform"`
-	YouTubeVideoID  *string    `json:"youtube_video_id"`
-	YouTubeURL      *string    `json:"youtube_url"`
+	ID                   uuid.UUID  `json:"id"`
+	Status               string     `json:"status"`
+	TikTokPublishID      *string    `json:"tiktok_publish_id"`
+	ErrorMessage         *string    `json:"error_message"`
+	PublishedAt          *time.Time `json:"published_at"`
+	Platform             string     `json:"platform"`
+	YouTubeVideoID       *string    `json:"youtube_video_id"`
+	YouTubeURL           *string    `json:"youtube_url"`
+	YouTubePrivacyActual *string    `json:"youtube_privacy_actual"`
 }
 
 func ensureRescheduleInFuture(t, now time.Time) error {
@@ -246,7 +247,7 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 	if err != nil {
 		return err
 	}
-	if video.Status == model.StatusPublishing || video.Status == model.StatusPublished {
+	if _, public := publicPublishingRequest(r); !public && (video.Status == model.StatusPublishing || video.Status == model.StatusPublished) {
 		return httpErr(http.StatusConflict, "Video is already in status '"+video.Status+"'")
 	}
 	account, err := s.ownedAccount(ctx, sc.AccountID, u)
@@ -261,21 +262,13 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 		return err
 	}
 
-	if err := s.store.CreateSchedule(ctx, sc); err != nil {
-		return err
-	}
-	slog.Info("created schedule", "schedule", sc.ID, "video", sc.VideoID)
-	view, err := s.store.ScheduleView(ctx, sc.ID)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusCreated, toScheduleOut(view))
-	return nil
+	return s.saveNewSchedule(w, r, sc)
 }
 
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request, u *model.User) error {
 	q := r.URL.Query()
-	f := store.ScheduleFilter{UserID: u.ID}
+	_, public := publicPublishingRequest(r)
+	f := store.ScheduleFilter{UserID: u.ID, APIOnly: public}
 	parse := func(name string) (*time.Time, error) {
 		raw := q.Get(name)
 		if raw == "" {
@@ -358,6 +351,9 @@ func (s *Server) updateSchedule(w http.ResponseWriter, r *http.Request, u *model
 	if err != nil {
 		return err
 	}
+	if _, public := publicPublishingRequest(r); public && !sc.ViaAPI {
+		return httpErr(http.StatusNotFound, "Schedule not found")
+	}
 	account, err := s.store.AccountByID(ctx, sc.AccountID)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && account.UserID != u.ID) {
 		return httpErr(http.StatusForbidden, "Forbidden")
@@ -414,7 +410,7 @@ func (s *Server) updateSchedule(w http.ResponseWriter, r *http.Request, u *model
 		return err
 	}
 
-	if err := s.store.UpdatePendingSchedule(ctx, &updated); errors.Is(err, store.ErrNotFound) {
+	if err := s.amendSchedule(r, &updated, false); errors.Is(err, store.ErrNotFound) {
 		// The worker claimed it between the check and the update.
 		return httpErr(http.StatusConflict, "Cannot modify schedule in status 'publishing'")
 	} else if err != nil {
@@ -436,6 +432,16 @@ func (s *Server) cancelSchedule(w http.ResponseWriter, r *http.Request, u *model
 	sc, video, err := s.scheduleWithVideo(r.Context(), id, u)
 	if err != nil {
 		return err
+	}
+	if _, public := publicPublishingRequest(r); public && !sc.ViaAPI {
+		return httpErr(http.StatusNotFound, "Schedule not found")
+	}
+	if sc.ViaAPI {
+		if err := s.store.CancelAPISchedule(r.Context(), sc.ID); err != nil {
+			return notFoundOr(err, http.StatusConflict, "Only unsubmitted schedules can be cancelled")
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
 	}
 	if sc.Status == model.StatusPublishing || sc.Status == model.StatusPublished {
 		return httpErr(http.StatusConflict, "Cannot cancel schedule in status '"+sc.Status+"'")
@@ -459,10 +465,13 @@ func (s *Server) scheduleStatus(w http.ResponseWriter, r *http.Request, u *model
 	if err != nil {
 		return err
 	}
+	if _, public := publicPublishingRequest(r); public && !sc.ViaAPI {
+		return httpErr(http.StatusNotFound, "Schedule not found")
+	}
 	writeJSON(w, http.StatusOK, scheduleStatusOut{
 		ID: sc.ID, Status: sc.Status, TikTokPublishID: sc.TikTokPublishID,
 		ErrorMessage: sc.ErrorMessage, PublishedAt: sc.PublishedAt,
-		Platform: platformOf(sc.Platform), YouTubeVideoID: sc.YouTubeVideoID, YouTubeURL: youtubeURL(sc.YouTubeVideoID),
+		Platform: platformOf(sc.Platform), YouTubeVideoID: sc.YouTubeVideoID, YouTubeURL: youtubeURL(sc.YouTubeVideoID), YouTubePrivacyActual: sc.YouTubePrivacyActual,
 	})
 	return nil
 }

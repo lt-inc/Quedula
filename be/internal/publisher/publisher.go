@@ -23,6 +23,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lt-inc/naebalus/be/internal/crypto"
+	"github.com/lt-inc/naebalus/be/internal/ltid"
 	"github.com/lt-inc/naebalus/be/internal/media"
 	"github.com/lt-inc/naebalus/be/internal/model"
 	"github.com/lt-inc/naebalus/be/internal/rules"
@@ -57,6 +58,7 @@ type Publisher struct {
 	store   *store.Store
 	tiktok  *tiktok.Client
 	yt      *youtube.Client
+	ltid    *ltid.Client
 	box     *crypto.Box
 	storage *storage.Storage
 
@@ -188,6 +190,9 @@ func (p *Publisher) StartPublish(ctx context.Context, id uuid.UUID) error {
 	if sc.Status != model.StatusPublishing || (sc.TikTokPublishID != nil && *sc.TikTokPublishID != "") {
 		return nil
 	}
+	if allowed, err := p.checkDispatch(ctx, sc); !allowed || err != nil {
+		return err
+	}
 	if sc.Platform == model.PlatformYouTube {
 		return p.startYouTube(ctx, sc)
 	}
@@ -258,6 +263,9 @@ func (p *Publisher) StartPublish(ctx context.Context, id uuid.UUID) error {
 	sc.MediaToken = &token
 	sc.MediaTokenExpiresAt = &expires
 
+	if allowed, err := p.checkDispatch(ctx, sc); !allowed || err != nil {
+		return err
+	}
 	// 4. Record that init is about to be sent (see RecoveryAction), then send it.
 	sc.InitSentAt = &now
 	sc.ErrorMessage = nil
@@ -310,6 +318,9 @@ func (p *Publisher) PollPublish(ctx context.Context, id uuid.UUID) error {
 	}
 	if err != nil {
 		return err
+	}
+	if sc.Status == model.StatusPublishing && sc.ViaAPI && sc.Platform == model.PlatformYouTube && sc.YouTubeVideoID != nil && *sc.YouTubeVideoID != "" {
+		return p.pollYouTube(ctx, sc)
 	}
 	if sc.Status != model.StatusPublishing || sc.TikTokPublishID == nil || *sc.TikTokPublishID == "" {
 		return nil

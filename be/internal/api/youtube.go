@@ -76,13 +76,10 @@ func (s *Server) youtubeCallback(w http.ResponseWriter, r *http.Request) error {
 		s.redirect(w, r, "/login?error=expired_state")
 		return nil
 	}
-	user, err := s.store.UserByID(r.Context(), userID)
-	if errors.Is(err, store.ErrNotFound) {
-		s.redirect(w, r, "/login?error=user_not_found")
+	user, err := s.currentUser(r)
+	if err != nil || user.ID != userID {
+		s.redirect(w, r, "/login?error=expired_state")
 		return nil
-	}
-	if err != nil {
-		return err
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), youtubeCallbackTTL)
 	defer cancel()

@@ -34,6 +34,7 @@ func (p *Publisher) RunWorker(ctx context.Context, interval time.Duration) {
 
 // Tick runs one scheduler iteration.
 func (p *Publisher) Tick(ctx context.Context) error {
+	p.syncProductAccess(ctx)
 	if _, unconfirmed, err := p.store.RecoverStuck(ctx, UnconfirmedLostResponse, UnconfirmedYouTube, func(s store.StuckSchedule) string {
 		return RecoveryAction(&model.Schedule{InitSentAt: s.InitSentAt, YouTubeVideoID: s.YouTubeVideoID})
 	}); err != nil {

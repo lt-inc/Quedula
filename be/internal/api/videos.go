@@ -416,6 +416,9 @@ func (s *Server) deleteVideo(w http.ResponseWriter, r *http.Request, u *model.Us
 	if err != nil {
 		return err
 	}
+	if err := s.store.DeleteVideo(r.Context(), v.ID); err != nil {
+		return publishingError(err)
+	}
 	// Non-fatal if an object is already gone.
 	keys := []string{v.MinioObjectKey}
 	if v.ThumbnailKey != nil {
@@ -425,9 +428,6 @@ func (s *Server) deleteVideo(w http.ResponseWriter, r *http.Request, u *model.Us
 		if err := s.storage.Delete(r.Context(), key); err != nil {
 			slog.Warn("could not delete object", "key", key, "err", err)
 		}
-	}
-	if err := s.store.DeleteVideo(r.Context(), v.ID); err != nil {
-		return err
 	}
 	slog.Info("deleted video", "video", v.ID)
 	w.WriteHeader(http.StatusNoContent)

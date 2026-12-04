@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
-type Status = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed';
+type Status = 'pending' | 'publishing' | 'published' | 'failed' | 'unconfirmed' | 'paused' | 'cancelled';
 
 interface BadgeProps {
   status: Status;
@@ -33,6 +33,8 @@ const config: Record<Status, { dot: string; text: string; bg: string }> = {
     text: 'text-[#f87171]',
     bg: 'bg-[rgba(240,82,82,0.1)]',
   },
+  paused: { dot: 'bg-[#f59e0b]', text: 'text-[#fbbf24]', bg: 'bg-[rgba(245,158,11,0.1)]' },
+  cancelled: { dot: 'bg-[#656a76]', text: 'text-[#9a9fad]', bg: 'bg-[rgba(101,106,118,0.12)]' },
   unconfirmed: {
     dot: 'bg-[#f59e0b]',
     text: 'text-[#fbbf24]',

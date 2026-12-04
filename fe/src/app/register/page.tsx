@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { apiGet } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
@@ -10,6 +11,11 @@ import Button from '@/components/ui/Button';
 export default function RegisterPage() {
   const t = useTranslations('auth.register');
   const { register } = useAuth();
+  useEffect(() => {
+    apiGet<{ ltid: boolean }>('/auth/methods').then(({ ltid }) => {
+      if (ltid) window.location.replace('/login');
+    }).catch(() => {});
+  }, []);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

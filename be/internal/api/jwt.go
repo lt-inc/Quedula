@@ -39,36 +39,42 @@ func verifyPassword(password, hash string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), bcryptInput(password)) == nil
 }
 
-func (s *Server) newToken(userID uuid.UUID, typ string, ttl time.Duration) (string, error) {
+func (s *Server) newToken(userID uuid.UUID, typ string, ttl time.Duration, version uint64) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"sub":  userID.String(),
-		"exp":  time.Now().Add(ttl).Unix(),
-		"type": typ,
+		"sub":             userID.String(),
+		"exp":             time.Now().Add(ttl).Unix(),
+		"type":            typ,
+		"product_version": version,
 	}).SignedString([]byte(s.cfg.JWTSecretKey))
 }
 
-// parseToken validates the signature and expiry and returns (sub, type).
-func (s *Server) parseToken(raw string) (string, string, error) {
+// parseToken validates the signature and expiry and returns the local identity and credential version.
+func (s *Server) parseToken(raw string) (string, string, uint64, error) {
 	tok, err := jwt.Parse(raw, func(*jwt.Token) (any, error) { return []byte(s.cfg.JWTSecretKey), nil },
 		jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
-			return "", "", httpErr(http.StatusUnauthorized, "Token expired")
+			return "", "", 0, httpErr(http.StatusUnauthorized, "Token expired")
 		}
-		return "", "", httpErr(http.StatusUnauthorized, "Invalid token")
+		return "", "", 0, httpErr(http.StatusUnauthorized, "Invalid token")
 	}
 	claims, _ := tok.Claims.(jwt.MapClaims)
 	sub, _ := claims["sub"].(string)
 	typ, _ := claims["type"].(string)
-	return sub, typ, nil
+	version, _ := claims["product_version"].(float64)
+	return sub, typ, uint64(version), nil
 }
 
 func (s *Server) setAuthCookies(w http.ResponseWriter, userID uuid.UUID) error {
-	access, err := s.newToken(userID, tokenTypeAccess, time.Duration(s.cfg.JWTAccessExpireMinutes)*time.Minute)
+	return s.setAuthCookiesVersion(w, userID, 0)
+}
+
+func (s *Server) setAuthCookiesVersion(w http.ResponseWriter, userID uuid.UUID, version uint64) error {
+	access, err := s.newToken(userID, tokenTypeAccess, time.Duration(s.cfg.JWTAccessExpireMinutes)*time.Minute, version)
 	if err != nil {
 		return err
 	}
-	refresh, err := s.newToken(userID, tokenTypeRefresh, time.Duration(s.cfg.JWTRefreshExpireDays)*24*time.Hour)
+	refresh, err := s.newToken(userID, tokenTypeRefresh, time.Duration(s.cfg.JWTRefreshExpireDays)*24*time.Hour, version)
 	if err != nil {
 		return err
 	}
@@ -95,14 +101,18 @@ func (s *Server) currentUser(r *http.Request) (*model.User, error) {
 	if err != nil || c.Value == "" {
 		return nil, httpErr(http.StatusUnauthorized, "Not authenticated")
 	}
-	sub, typ, err := s.parseToken(c.Value)
+	sub, typ, version, err := s.parseToken(c.Value)
 	if err != nil {
 		return nil, err
 	}
 	if typ != tokenTypeAccess {
 		return nil, httpErr(http.StatusUnauthorized, "Invalid token type")
 	}
-	return s.userFromSub(r, sub, http.StatusForbidden, "User is deactivated")
+	u, err := s.userFromSub(r, sub, http.StatusForbidden, "User is deactivated")
+	if err != nil {
+		return nil, err
+	}
+	return u, s.checkSessionProduct(r.Context(), u, version)
 }
 
 func (s *Server) userFromSub(r *http.Request, sub string, inactiveStatus int, inactiveMsg string) (*model.User, error) {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Account, Schedule, ScheduleStatus } from '@/lib/api';
-import { apiDelete, apiGet, apiPatch } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import {
   weekdayLabels,
   accountColor,
@@ -34,9 +34,11 @@ const STATUS_DOT: Record<ScheduleStatus, string> = {
   published: 'bg-[#22c55e]',
   failed: 'bg-[#f05252]',
   unconfirmed: 'bg-[#f59e0b]',
+  paused: 'bg-[#fbbf24]',
+  cancelled: 'bg-[#656a76]',
 };
 
-const STATUS_LEGEND: ScheduleStatus[] = ['pending', 'publishing', 'published', 'failed', 'unconfirmed'];
+const STATUS_LEGEND: ScheduleStatus[] = ['pending', 'publishing', 'published', 'failed', 'unconfirmed', 'paused', 'cancelled'];
 
 const MONTH_CHIP_LIMIT = 3;
 const POLL_MS = 30000;
@@ -124,17 +126,19 @@ export default function PublicationCalendar() {
   }
 
   async function reschedule(s: Schedule, when: Date) {
-    if (when.getTime() <= Date.now()) {
+    if (!Number.isFinite(when.getTime()) || when.getTime() <= Date.now()) {
       setNotice({ tone: 'error', text: t('notice.futureTime') });
       return;
     }
     const previous = s.scheduled_at;
     const nextIso = when.toISOString();
-    if (new Date(previous).getTime() === when.getTime()) return;
+    if (s.status !== 'paused' && new Date(previous).getTime() === when.getTime()) return;
     setSavingId(s.id);
     setSchedules((list) => list.map((x) => (x.id === s.id ? { ...x, scheduled_at: nextIso } : x)));
     try {
-      const updated = await apiPatch<Schedule>(`/schedules/${s.id}`, { scheduled_at: nextIso });
+      const updated = s.status === 'paused'
+        ? await apiPost<Schedule>(`/schedules/${s.id}/resume`, { scheduled_at: nextIso })
+        : await apiPatch<Schedule>(`/schedules/${s.id}`, { scheduled_at: nextIso });
       setSchedules((list) => list.map((x) => (x.id === s.id ? updated : x)));
       setNotice({ tone: 'ok', text: t('notice.moved', { title: s.video_title, date: formatDate(updated.scheduled_at) }) });
       loadSchedules(true); // the post may have left the visible range
@@ -154,6 +158,7 @@ export default function PublicationCalendar() {
       setSchedules((list) => list.filter((x) => x.id !== s.id));
       setSelection(null);
       setNotice({ tone: 'ok', text: t('notice.cancelled') });
+      void loadSchedules(true);
     } catch (e) {
       setNotice({ tone: 'error', text: (e as Error).message });
     } finally {
@@ -523,7 +528,7 @@ function PostDetails({
   const privacyLabel = usePrivacyLabel();
   const { formatDate } = useFormatters();
   const [when, setWhen] = useState(() => toLocalDatetimeInput(s.scheduled_at));
-  const editable = s.status === 'pending';
+  const editable = s.status === 'pending' || s.status === 'paused';
   const changed = when !== toLocalDatetimeInput(s.scheduled_at);
 
   return (
@@ -588,8 +593,8 @@ function PostDetails({
             />
           </label>
           <div className="flex items-center gap-2">
-            <Button size="sm" loading={saving} disabled={!changed || !when} onClick={() => onReschedule(new Date(when))}>
-              {t('reschedule')}
+            <Button size="sm" loading={saving} disabled={(!changed && s.status !== 'paused') || !when} onClick={() => onReschedule(new Date(when))}>
+              {t(s.status === 'paused' ? 'resume' : 'reschedule')}
             </Button>
             <Button size="sm" variant="danger" disabled={saving} onClick={onCancel}>
               {t('cancelPost')}

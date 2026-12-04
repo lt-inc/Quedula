@@ -8,11 +8,11 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/model"
 )
 
-const userCols = "id, email, name, password_hash, is_active, email_verified, created_at"
+const userCols = "id, email, name, password_hash, is_active, email_verified, created_at, ltid_subject"
 
 func scanUser(row interface{ Scan(...any) error }) (*model.User, error) {
 	var u model.User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsActive, &u.EmailVerified, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsActive, &u.EmailVerified, &u.CreatedAt, &u.LtIDSubject)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -31,6 +31,21 @@ func (s *Store) UserByID(ctx context.Context, id uuid.UUID) (*model.User, error)
 
 func (s *Store) UserByEmail(ctx context.Context, email string) (*model.User, error) {
 	return scanUser(s.Pool.QueryRow(ctx, `SELECT `+userCols+` FROM users WHERE email = $1`, email))
+}
+
+func (s *Store) UserByLtID(ctx context.Context, subject uuid.UUID) (*model.User, error) {
+	return scanUser(s.Pool.QueryRow(ctx, `SELECT `+userCols+` FROM users WHERE ltid_subject = $1`, subject))
+}
+
+func (s *Store) CreateLtIDUser(ctx context.Context, subject uuid.UUID, email string) (*model.User, error) {
+	return scanUser(s.Pool.QueryRow(ctx, `INSERT INTO users (email, ltid_subject, email_verified)
+        VALUES ($1, $2, true) RETURNING `+userCols, email, subject))
+}
+
+func (s *Store) LinkLtIDUser(ctx context.Context, id, subject uuid.UUID, oldHash string) (*model.User, error) {
+	return scanUser(s.Pool.QueryRow(ctx, `UPDATE users SET ltid_subject = $2
+        WHERE id = $1 AND (ltid_subject IS NULL OR ltid_subject = $2) AND is_active
+          AND password_hash = $3 RETURNING `+userCols, id, subject, oldHash))
 }
 
 // UpdateProfile sets name and e-mail (callers pass the final values).
@@ -52,7 +67,7 @@ func (s *Store) SetEmailVerified(ctx context.Context, id uuid.UUID) error {
 // DeleteUser removes the user; accounts, videos, schedules and tokens cascade.
 func (s *Store) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	_, err := s.Pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, id)
-	return err
+	return mapErr(err)
 }
 
 // ---- password_reset_tokens (also e-mail verification) ----

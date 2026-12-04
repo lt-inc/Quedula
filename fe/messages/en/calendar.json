@@ -6,6 +6,8 @@
   },
   "publicationCalendar": {
     "status": {
+      "paused": "Paused",
+      "cancelled": "Cancelled",
       "pending": "Pending",
       "publishing": "Publishing",
       "published": "Published",
@@ -59,6 +61,7 @@
       "whoCanView": "Who can view",
       "processing": "Processing on TikTok. It may take a few minutes for the post to appear on your profile.",
       "moveTo": "Move to",
+      "resume": "Resume",
       "reschedule": "Reschedule",
       "cancelPost": "Cancel post"
     }

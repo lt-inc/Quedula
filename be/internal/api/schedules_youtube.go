@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -84,7 +83,7 @@ func (s *Server) createYouTubeSchedule(w http.ResponseWriter, r *http.Request, u
 	if err != nil {
 		return err
 	}
-	if video.Status == model.StatusPublishing || video.Status == model.StatusPublished {
+	if _, public := publicPublishingRequest(r); !public && (video.Status == model.StatusPublishing || video.Status == model.StatusPublished) {
 		return httpErr(http.StatusConflict, "Video is already in status '"+video.Status+"'")
 	}
 	title := truncateRunes(strings.TrimSpace(video.Title), rules.YouTubeMaxTitleChars)
@@ -110,16 +109,7 @@ func (s *Server) createYouTubeSchedule(w http.ResponseWriter, r *http.Request, u
 	if err := validateYouTubeSchedule(sc); err != nil {
 		return err
 	}
-	if err := s.store.CreateSchedule(ctx, sc); err != nil {
-		return err
-	}
-	slog.Info("created YouTube schedule", "schedule", sc.ID, "video", sc.VideoID)
-	view, err := s.store.ScheduleView(ctx, sc.ID)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusCreated, toScheduleOut(view))
-	return nil
+	return s.saveNewSchedule(w, r, sc)
 }
 
 func (s *Server) updateYouTubeSchedule(w http.ResponseWriter, r *http.Request, sc *model.Schedule,
@@ -153,7 +143,7 @@ func (s *Server) updateYouTubeSchedule(w http.ResponseWriter, r *http.Request, s
 		return err
 	}
 	ctx := r.Context()
-	if err := s.store.UpdatePendingSchedule(ctx, &updated); errors.Is(err, store.ErrNotFound) {
+	if err := s.amendSchedule(r, &updated, false); errors.Is(err, store.ErrNotFound) {
 		return httpErr(http.StatusConflict, "Cannot modify schedule in status 'publishing'")
 	} else if err != nil {
 		return err

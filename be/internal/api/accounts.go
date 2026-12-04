@@ -26,7 +26,7 @@ const (
 
 type accountOut struct {
 	ID                  uuid.UUID       `json:"id"`
-	Platform            string          `json:"platform"` // tiktok | youtube
+	Platform            string          `json:"platform"`   // tiktok | youtube
 	ChannelID           *string         `json:"channel_id"` // youtube only
 	ChannelTitle        *string         `json:"channel_title"`
 	ChannelURL          *string         `json:"channel_url"`
@@ -115,7 +115,7 @@ func (s *Server) deleteTikTokAccount(w http.ResponseWriter, r *http.Request, u *
 		return err
 	}
 	if err := s.store.DeleteAccount(r.Context(), a.ID); err != nil {
-		return err
+		return publishingError(err)
 	}
 	if a.AvatarKey != nil {
 		if err := s.storage.Delete(r.Context(), *a.AvatarKey); err != nil {

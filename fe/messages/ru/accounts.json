@@ -32,6 +32,8 @@
     "published": "Опубликовано",
     "failed": "Ошибка",
     "unconfirmed": "Проверьте TikTok",
+    "paused": "На паузе",
+    "cancelled": "Отменена",
     "unconfirmedYoutube": "Проверьте YouTube"
   },
   "scheduleList": {

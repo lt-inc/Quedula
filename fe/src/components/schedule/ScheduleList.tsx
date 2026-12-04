@@ -153,7 +153,7 @@ export default function ScheduleList({ limit, refreshKey }: ScheduleListProps) {
           </div>
 
           {/* Cancel */}
-          {s.status === 'pending' && (
+          {(s.status === 'pending' || s.status === 'paused') && (
             <Button
               variant="danger"
               size="sm"

@@ -32,6 +32,8 @@
     "published": "Published",
     "failed": "Failed",
     "unconfirmed": "Check TikTok",
+    "paused": "Paused",
+    "cancelled": "Cancelled",
     "unconfirmedYoutube": "Check YouTube"
   },
   "scheduleList": {

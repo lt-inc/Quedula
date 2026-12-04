@@ -32,6 +32,11 @@ type Config struct {
 	GoogleClientSecret string
 	GoogleRedirectURI  string
 
+	LtidPublicURL    string
+	LtidInternalURL  string
+	LtidClientID     string
+	LtidClientSecret string
+
 	FrontendURL   string
 	EncryptionKey string
 
@@ -136,6 +141,11 @@ func Load() (*Config, error) {
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleRedirectURI:  str("GOOGLE_REDIRECT_URI", "https://www.quedula.me/api/auth/youtube/callback"),
+
+		LtidPublicURL:    strings.TrimRight(str("LTID_PUBLIC_URL", "https://auth.legendary-trio.me"), "/"),
+		LtidInternalURL:  strings.TrimRight(str("LTID_INTERNAL_URL", str("LTID_PUBLIC_URL", "https://auth.legendary-trio.me")), "/"),
+		LtidClientID:     str("LTID_CLIENT_ID", "quedula"),
+		LtidClientSecret: os.Getenv("LTID_CLIENT_SECRET"),
 
 		FrontendURL:   strings.TrimRight(str("FRONTEND_URL", "https://www.quedula.me"), "/"),
 		EncryptionKey: os.Getenv("ENCRYPTION_KEY"),

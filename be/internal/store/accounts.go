@@ -88,7 +88,7 @@ func platformOrDefault(p string) string {
 
 func (s *Store) DeleteAccount(ctx context.Context, id uuid.UUID) error {
 	_, err := s.Pool.Exec(ctx, `DELETE FROM tiktok_accounts WHERE id = $1`, id)
-	return err
+	return mapErr(err)
 }
 
 // AvatarKeysByUser lists MinIO avatar keys of a user's accounts.
