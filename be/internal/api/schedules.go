@@ -11,6 +11,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/model"
 	"github.com/lt-inc/naebalus/be/internal/rules"
 	"github.com/lt-inc/naebalus/be/internal/store"
+	"github.com/lt-inc/naebalus/be/internal/youtube"
 )
 
 var validPrivacyLevels = map[string]bool{
@@ -33,6 +34,14 @@ type scheduleCreateReq struct {
 	DisableStitch      *bool      `json:"disable_stitch"`
 	BrandContentToggle *bool      `json:"brand_content_toggle"`
 	BrandOrganicToggle *bool      `json:"brand_organic_toggle"`
+
+	// YouTube-only (account platform youtube)
+	YouTubeTitle       *string   `json:"youtube_title"`
+	YouTubeDescription *string   `json:"youtube_description"`
+	YouTubeTags        *[]string `json:"youtube_tags"`
+	YouTubePrivacy     *string   `json:"youtube_privacy"` // public | unlisted | private
+	YouTubeMadeForKids *bool     `json:"youtube_made_for_kids"`
+	YouTubeCategoryID  *string   `json:"youtube_category_id"`
 }
 
 type schedulePatchReq struct {
@@ -44,6 +53,14 @@ type schedulePatchReq struct {
 	DisableStitch      *bool     `json:"disable_stitch"`
 	BrandContentToggle *bool     `json:"brand_content_toggle"`
 	BrandOrganicToggle *bool     `json:"brand_organic_toggle"`
+
+	// YouTube-only (account platform youtube)
+	YouTubeTitle       *string   `json:"youtube_title"`
+	YouTubeDescription *string   `json:"youtube_description"`
+	YouTubeTags        *[]string `json:"youtube_tags"`
+	YouTubePrivacy     *string   `json:"youtube_privacy"` // public | unlisted | private
+	YouTubeMadeForKids *bool     `json:"youtube_made_for_kids"`
+	YouTubeCategoryID  *string   `json:"youtube_category_id"`
 }
 
 type scheduleOut struct {
@@ -65,17 +82,49 @@ type scheduleOut struct {
 	ErrorMessage       *string    `json:"error_message"`
 	PublishedAt        *time.Time `json:"published_at"`
 	CreatedAt          time.Time  `json:"created_at"`
+
+	Platform             string    `json:"platform"` // tiktok | youtube
+	YouTubeTitle         *string   `json:"youtube_title"`
+	YouTubeDescription   *string   `json:"youtube_description"`
+	YouTubeTags          []string  `json:"youtube_tags"`
+	YouTubePrivacy       *string   `json:"youtube_privacy"`
+	YouTubeMadeForKids   bool      `json:"youtube_made_for_kids"`
+	YouTubeCategoryID    *string   `json:"youtube_category_id"`
+	YouTubeVideoID       *string   `json:"youtube_video_id"`
+	YouTubeURL           *string   `json:"youtube_url"`
+	YouTubePrivacyActual *string   `json:"youtube_privacy_actual"` // privacy YouTube reported after upload
+}
+
+// youtubeURL is the watch URL of a published YouTube schedule.
+func youtubeURL(id *string) *string {
+	if id == nil || *id == "" {
+		return nil
+	}
+	u := youtube.VideoURL(*id)
+	return &u
 }
 
 func toScheduleOut(v *model.ScheduleView) scheduleOut {
-	return scheduleOut{
+	platform := v.Platform
+	if platform == "" {
+		platform = model.PlatformTikTok
+	}
+	out := scheduleOut{
 		ID: v.ID, VideoID: v.VideoID, AccountID: v.AccountID, VideoTitle: v.VideoTitle,
 		AccountUsername: v.AccountUsername, ScheduledAt: v.ScheduledAt, Caption: v.Caption,
 		PrivacyLevel: v.PrivacyLevel, DisableComments: v.DisableComments, DisableDuet: v.DisableDuet,
 		DisableStitch: v.DisableStitch, BrandContentToggle: v.BrandContentToggle,
 		BrandOrganicToggle: v.BrandOrganicToggle, Status: v.Status, TikTokPublishID: v.TikTokPublishID,
 		ErrorMessage: v.ErrorMessage, PublishedAt: v.PublishedAt, CreatedAt: v.CreatedAt,
+		Platform: platform,
 	}
+	if platform == model.PlatformYouTube {
+		cat := v.YouTubeCategoryID
+		out.YouTubeTitle, out.YouTubeDescription, out.YouTubeTags = v.YouTubeTitle, v.YouTubeDescription, v.YouTubeTags
+		out.YouTubePrivacy, out.YouTubeMadeForKids, out.YouTubeCategoryID = v.YouTubePrivacy, v.YouTubeMadeForKids, &cat
+		out.YouTubeVideoID, out.YouTubeURL, out.YouTubePrivacyActual = v.YouTubeVideoID, youtubeURL(v.YouTubeVideoID), v.YouTubePrivacyActual
+	}
+	return out
 }
 
 type scheduleStatusOut struct {
@@ -84,6 +133,9 @@ type scheduleStatusOut struct {
 	TikTokPublishID *string    `json:"tiktok_publish_id"`
 	ErrorMessage    *string    `json:"error_message"`
 	PublishedAt     *time.Time `json:"published_at"`
+	Platform        string     `json:"platform"`
+	YouTubeVideoID  *string    `json:"youtube_video_id"`
+	YouTubeURL      *string    `json:"youtube_url"`
 }
 
 func ensureRescheduleInFuture(t, now time.Time) error {
@@ -154,6 +206,16 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 		return unprocessable("account_id is required")
 	case body.ScheduledAt == nil:
 		return unprocessable("scheduled_at is required")
+	}
+	if account, err := s.ownedAccount(r.Context(), *body.AccountID, u); err != nil {
+		return err
+	} else if account.Platform == model.PlatformYouTube {
+		return s.createYouTubeSchedule(w, r, u, &body, account)
+	}
+	if body.hasYouTubeFields() {
+		return unprocessable("youtube_* fields are only valid for YouTube accounts")
+	}
+	switch {
 	case body.Caption == nil:
 		return unprocessable("caption is required")
 	case body.PrivacyLevel == nil:
@@ -282,11 +344,6 @@ func (s *Server) updateSchedule(w http.ResponseWriter, r *http.Request, u *model
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
 	}
-	if body.PrivacyLevel != nil {
-		if err := checkPrivacy(*body.PrivacyLevel); err != nil {
-			return err
-		}
-	}
 	var caption *string
 	if body.Caption != nil {
 		c, err := normalizeCaptionField(*body.Caption)
@@ -313,6 +370,18 @@ func (s *Server) updateSchedule(w http.ResponseWriter, r *http.Request, u *model
 	}
 	if body.ScheduledAt != nil && !body.ScheduledAt.Time.Equal(sc.ScheduledAt) {
 		if err := ensureRescheduleInFuture(body.ScheduledAt.Time, time.Now()); err != nil {
+			return err
+		}
+	}
+
+	if account.Platform == model.PlatformYouTube {
+		return s.updateYouTubeSchedule(w, r, sc, video, account, &body)
+	}
+	if body.hasYouTubeFields() {
+		return unprocessable("youtube_* fields are only valid for YouTube accounts")
+	}
+	if body.PrivacyLevel != nil {
+		if err := checkPrivacy(*body.PrivacyLevel); err != nil {
 			return err
 		}
 	}
@@ -393,6 +462,7 @@ func (s *Server) scheduleStatus(w http.ResponseWriter, r *http.Request, u *model
 	writeJSON(w, http.StatusOK, scheduleStatusOut{
 		ID: sc.ID, Status: sc.Status, TikTokPublishID: sc.TikTokPublishID,
 		ErrorMessage: sc.ErrorMessage, PublishedAt: sc.PublishedAt,
+		Platform: platformOf(sc.Platform), YouTubeVideoID: sc.YouTubeVideoID, YouTubeURL: youtubeURL(sc.YouTubeVideoID),
 	})
 	return nil
 }

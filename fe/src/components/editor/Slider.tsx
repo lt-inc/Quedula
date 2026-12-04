@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 interface SliderProps {
@@ -25,6 +26,7 @@ export default function Slider({
   format,
   disabled,
 }: SliderProps) {
+  const t = useTranslations('editor.slider');
   const changed = Math.abs(value - def) > 1e-6;
   return (
     <div className={cn('flex flex-col gap-1', disabled && 'opacity-50 pointer-events-none')}>
@@ -32,7 +34,7 @@ export default function Slider({
         <button
           type="button"
           onClick={() => onChange(def)}
-          title="Click to reset"
+          title={t('reset')}
           className={cn(
             'text-xs tracking-wide text-left transition-colors',
             changed ? 'text-text-light' : 'text-text-secondary',

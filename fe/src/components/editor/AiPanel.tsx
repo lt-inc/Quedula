@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import Badge from '@/components/ui/Badge';
 import Slider, { Select, Toggle } from './Slider';
 import type { CaptionStyle, EditSpec, RelightDirection, Video } from '@/lib/api';
@@ -16,15 +17,7 @@ interface Props {
   onChange: (spec: EditSpec) => void;
 }
 
-const LANGS = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: 'ru', label: 'Russian' },
-  { value: 'en', label: 'English' },
-  { value: 'uk', label: 'Ukrainian' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'de', label: 'German' },
-  { value: 'fr', label: 'French' },
-];
+const LANGS = ['auto', 'ru', 'en', 'uk', 'es', 'de', 'fr'];
 
 function setAi(spec: EditSpec, patch: NonNullable<EditSpec['ai']>, drop?: keyof NonNullable<EditSpec['ai']>) {
   const ai = { ...(spec.ai ?? {}), ...patch };
@@ -42,30 +35,31 @@ export default function AiPanel({
   onEditBg,
   onChange,
 }: Props) {
+  const t = useTranslations('editor.ai');
   const ai = spec.ai ?? {};
   // any other video of the library can be the background (not the one being edited)
   const bgCandidates = videos.filter((v) => v.id !== sourceVideoId);
   // Only meaningful while the worker is online: it announces what it can actually run.
   const missing = (op: string) => !!gpuOnline && gpuCaps !== null && !gpuCaps.includes(op);
-  const unavailable = ' Unavailable: the GPU worker has no model for this installed.';
+  const unavailable = ' ' + t('unavailable');
   const bg = ai.remove_bg?.background;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-text-helper">Runs on the home GPU worker.</p>
+        <p className="text-xs text-text-helper">{t('runsOn')}</p>
         {gpuOnline === null ? null : gpuOnline ? (
-          <Badge status="published" label="GPU online" />
+          <Badge status="published" label={t('gpuOnline')} />
         ) : (
-          <Badge status="failed" label="GPU offline" />
+          <Badge status="failed" label={t('gpuOffline')} />
         )}
       </div>
 
       <section className="flex flex-col gap-3">
         <Toggle
-          label="Remove background"
+          label={t('removeBg')}
           hint={
-            'Cuts out the subject and puts it on a solid colour or a blurred copy of the scene.' +
+            t('removeBgHint') +
             (missing('remove_bg') ? unavailable : '')
           }
           checked={!!ai.remove_bg}
@@ -80,7 +74,7 @@ export default function AiPanel({
         {bg && (
           <>
             <Select
-              label="Background"
+              label={t('background')}
               value={bg.kind}
               onChange={(k) =>
                 onChange(
@@ -97,20 +91,20 @@ export default function AiPanel({
                 )
               }
               options={[
-                { value: 'color', label: 'Solid colour' },
-                { value: 'blur', label: 'Blur' },
-                { value: 'video', label: 'Video from library' },
+                { value: 'color', label: t('bgKinds.color') },
+                { value: 'blur', label: t('bgKinds.blur') },
+                { value: 'video', label: t('bgKinds.video') },
               ]}
             />
             {bg.kind === 'video' ? (
               bgCandidates.length === 0 ? (
                 <p className="text-xs text-text-helper">
-                  Upload another video to the library first: it becomes the background.
+                  {t('uploadAnother')}
                 </p>
               ) : (
                 <div className="flex flex-col gap-1.5">
                   <Select
-                    label="Background video"
+                    label={t('backgroundVideo')}
                     value={bg.video_id}
                     onChange={(id) =>
                       onChange(
@@ -125,11 +119,10 @@ export default function AiPanel({
                     }))}
                   />
                   <p className="text-xs text-text-helper">
-                    It fills the frame, is looped if it is shorter and is cut at the edges of your video. Its
-                    sound is not used.
+                    {t('bgVideoHint')}
                   </p>
                   <Slider
-                    label="Background zoom"
+                    label={t('backgroundZoom')}
                     value={bg.zoom ?? 1}
                     min={1}
                     max={4}
@@ -146,7 +139,7 @@ export default function AiPanel({
                       onClick={() => onEditBg(!editingBg)}
                       className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-secondary hover:border-[rgba(178,182,189,0.65)]"
                     >
-                      {editingBg ? 'Done positioning' : 'Position in the player'}
+                      {editingBg ? t('donePositioning') : t('positionInPlayer')}
                     </button>
                     <button
                       type="button"
@@ -159,7 +152,7 @@ export default function AiPanel({
                       }
                       className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-helper hover:text-text-secondary"
                     >
-                      Reset position
+                      {t('resetPosition')}
                     </button>
                   </div>
                 </div>
@@ -178,7 +171,7 @@ export default function AiPanel({
               </div>
             ) : (
               <Slider
-                label="Blur radius"
+                label={t('blurRadius')}
                 value={bg.radius}
                 min={5}
                 max={60}
@@ -196,9 +189,9 @@ export default function AiPanel({
 
       <section className="flex flex-col gap-3">
         <Toggle
-          label="Rim glow"
+          label={t('rimGlow')}
           hint={
-            'A coloured glow around the outline of the person.' + (missing('glow') ? unavailable : '')
+            t('rimGlowHint') + (missing('glow') ? unavailable : '')
           }
           checked={!!ai.glow}
           onChange={(on) =>
@@ -221,7 +214,7 @@ export default function AiPanel({
               <span className="text-xs text-text-helper tabular-nums">{ai.glow.color}</span>
             </div>
             <Slider
-              label="Glow intensity"
+              label={t('glowIntensity')}
               value={ai.glow.intensity}
               min={0.05}
               max={1}
@@ -231,7 +224,7 @@ export default function AiPanel({
               onChange={(v) => onChange(setAi(spec, { glow: { ...ai.glow!, intensity: v } }))}
             />
             <Slider
-              label="Glow size"
+              label={t('glowSize')}
               value={ai.glow.size}
               min={2}
               max={60}
@@ -246,9 +239,9 @@ export default function AiPanel({
 
       <section className="flex flex-col gap-3">
         <Toggle
-          label="Relight"
+          label={t('relight')}
           hint={
-            'Adds a directional light using depth estimation. Subtle by design.' +
+            t('relightHint') +
             (missing('relight') ? unavailable : '')
           }
           checked={!!ai.relight}
@@ -263,19 +256,19 @@ export default function AiPanel({
         {ai.relight && (
           <>
             <Select
-              label="Light direction"
+              label={t('lightDirection')}
               value={ai.relight.direction}
               onChange={(v) => onChange(setAi(spec, { relight: { ...ai.relight!, direction: v as RelightDirection } }))}
               options={[
-                { value: 'left', label: 'From the left' },
-                { value: 'right', label: 'From the right' },
-                { value: 'top', label: 'From above' },
-                { value: 'bottom', label: 'From below' },
-                { value: 'front', label: 'Front' },
+                { value: 'left', label: t('directions.left') },
+                { value: 'right', label: t('directions.right') },
+                { value: 'top', label: t('directions.top') },
+                { value: 'bottom', label: t('directions.bottom') },
+                { value: 'front', label: t('directions.front') },
               ]}
             />
             <Slider
-              label="Intensity"
+              label={t('intensity')}
               value={ai.relight.intensity}
               min={0}
               max={1}
@@ -284,7 +277,7 @@ export default function AiPanel({
               onChange={(v) => onChange(setAi(spec, { relight: { ...ai.relight!, intensity: v } }))}
             />
             <Slider
-              label="Warmth"
+              label={t('warmth')}
               value={ai.relight.warmth}
               min={-1}
               max={1}
@@ -298,9 +291,9 @@ export default function AiPanel({
 
       <section className="flex flex-col gap-3">
         <Toggle
-          label="Auto captions"
+          label={t('autoCaptions')}
           hint={
-            'Transcribes speech with Whisper and burns subtitles into the video.' +
+            t('autoCaptionsHint') +
             (missing('captions') ? unavailable : '')
           }
           checked={!!ai.captions}
@@ -315,20 +308,20 @@ export default function AiPanel({
         {ai.captions && (
           <div className="grid grid-cols-2 gap-3">
             <Select
-              label="Style"
+              label={t('style')}
               value={ai.captions.style}
               onChange={(v) => onChange(setAi(spec, { captions: { ...ai.captions!, style: v as CaptionStyle } }))}
               options={[
-                { value: 'classic', label: 'Classic' },
-                { value: 'bold', label: 'Bold' },
-                { value: 'karaoke', label: 'Karaoke' },
+                { value: 'classic', label: t('captionStyles.classic') },
+                { value: 'bold', label: t('captionStyles.bold') },
+                { value: 'karaoke', label: t('captionStyles.karaoke') },
               ]}
             />
             <Select
-              label="Language"
+              label={t('language')}
               value={ai.captions.language}
               onChange={(v) => onChange(setAi(spec, { captions: { ...ai.captions!, language: v } }))}
-              options={LANGS}
+              options={LANGS.map((l) => ({ value: l, label: t(`languages.${l}`) }))}
             />
           </div>
         )}

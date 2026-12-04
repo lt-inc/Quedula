@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/Button';
 import Slider, { Select, Toggle } from './Slider';
 import type { EditSpec, ReframeMode } from '@/lib/api';
@@ -41,6 +42,7 @@ function NumField({
 }
 
 export default function CutPanel({ spec, duration, getPlayhead, onChange }: Props) {
+  const t = useTranslations('editor.cut');
   const start = spec.trim?.start ?? 0;
   const end = spec.trim?.end ?? duration;
 
@@ -58,26 +60,26 @@ export default function CutPanel({ spec, duration, getPlayhead, onChange }: Prop
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">Trim</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('trim')}</h3>
         <div className="flex gap-3">
-          <NumField label="Start (s)" value={round1(start)} onChange={(v) => setTrim(v, end)} />
-          <NumField label="End (s)" value={round1(end)} onChange={(v) => setTrim(start, v)} />
+          <NumField label={t('startS')} value={round1(start)} onChange={(v) => setTrim(v, end)} />
+          <NumField label={t('endS')} value={round1(end)} onChange={(v) => setTrim(start, v)} />
         </div>
         <div className="flex gap-2">
           <Button size="sm" onClick={() => setTrim(round1(getPlayhead()), end)}>
-            Start = playhead
+            {t('startPlayhead')}
           </Button>
           <Button size="sm" onClick={() => setTrim(start, round1(getPlayhead()))}>
-            End = playhead
+            {t('endPlayhead')}
           </Button>
         </div>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">Silence & speed</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('silenceSpeed')}</h3>
         <Toggle
-          label="Cut silences"
-          hint="Removes pauses (jump-cuts), popular for short-form."
+          label={t('cutSilences')}
+          hint={t('cutSilencesHint')}
           checked={!!spec.cut_silence}
           onChange={(on) => {
             if (on) onChange({ ...spec, cut_silence: { threshold_db: -35, min_silence: 0.4 } });
@@ -91,29 +93,29 @@ export default function CutPanel({ spec, duration, getPlayhead, onChange }: Prop
         {spec.cut_silence && (
           <>
             <Slider
-              label="Threshold"
+              label={t('threshold')}
               value={spec.cut_silence.threshold_db}
               min={-60}
               max={-15}
               step={1}
               def={-35}
-              format={(v) => `${v} dB`}
+              format={(v) => t('db', { value: v })}
               onChange={(v) => onChange({ ...spec, cut_silence: { ...spec.cut_silence!, threshold_db: v } })}
             />
             <Slider
-              label="Min. silence"
+              label={t('minSilence')}
               value={spec.cut_silence.min_silence}
               min={0.15}
               max={2}
               step={0.05}
               def={0.4}
-              format={(v) => `${v.toFixed(2)} s`}
+              format={(v) => t('seconds', { value: v.toFixed(2) })}
               onChange={(v) => onChange({ ...spec, cut_silence: { ...spec.cut_silence!, min_silence: v } })}
             />
           </>
         )}
         <Slider
-          label="Speed"
+          label={t('speed')}
           value={spec.speed ?? 1}
           min={0.5}
           max={2}
@@ -125,9 +127,9 @@ export default function CutPanel({ spec, duration, getPlayhead, onChange }: Prop
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">Frame</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('frame')}</h3>
         <Select
-          label="Reframe to 1080×1920"
+          label={t('reframe')}
           value={spec.reframe?.mode ?? ''}
           onChange={(v) => {
             if (!v) {
@@ -139,14 +141,14 @@ export default function CutPanel({ spec, duration, getPlayhead, onChange }: Prop
             }
           }}
           options={[
-            { value: '', label: 'Keep original' },
-            { value: 'blur', label: 'Blurred background' },
-            { value: 'crop', label: 'Crop to fill' },
-            { value: 'fit', label: 'Fit with black bars' },
+            { value: '', label: t('reframeModes.keep') },
+            { value: 'blur', label: t('reframeModes.blur') },
+            { value: 'crop', label: t('reframeModes.crop') },
+            { value: 'fit', label: t('reframeModes.fit') },
           ]}
         />
         <Slider
-          label="Denoise"
+          label={t('denoise')}
           value={spec.denoise ?? 0}
           min={0}
           max={1}

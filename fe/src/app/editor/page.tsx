@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AuthGuard from '@/components/auth/AuthGuard';
 import Button from '@/components/ui/Button';
@@ -41,13 +42,7 @@ import { cn, formatDuration } from '@/lib/utils';
 
 type Tab = 'prompt' | 'color' | 'cut' | 'audio' | 'ai';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'prompt', label: 'AI Prompt' },
-  { id: 'color', label: 'Color' },
-  { id: 'cut', label: 'Cut & Reframe' },
-  { id: 'audio', label: 'Audio & Fade' },
-  { id: 'ai', label: 'AI (GPU)' },
-];
+const TABS: Tab[] = ['prompt', 'color', 'cut', 'audio', 'ai'];
 
 function tabChanged(tab: Tab, spec: EditSpec): boolean {
   switch (tab) {
@@ -73,6 +68,8 @@ export default function EditorPage() {
 }
 
 function EditorWorkspace() {
+  const t = useTranslations('editor');
+  const tp = useTranslations('editor.page');
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [videos, setVideos] = useState<Video[]>([]);
@@ -192,9 +189,9 @@ function EditorWorkspace() {
     });
   }
 
-  const problems = specProblems(spec, caps);
+  const problems = specProblems(spec, caps, t);
   const empty = isEmptySpec(spec);
-  const ops = describeSpec(spec);
+  const ops = describeSpec(spec, t);
   const canRender = !!video && !empty && problems.length === 0 && !submitting;
 
   async function render() {
@@ -224,9 +221,9 @@ function EditorWorkspace() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-xl font-semibold text-text-light">Video Editor</h1>
+        <h1 className="text-xl font-semibold text-text-light">{tp('title')}</h1>
         <p className="text-sm text-text-helper mt-0.5">
-          Describe the edit or tune it by hand. The result is a new video in your library.
+          {tp('subtitle')}
         </p>
       </div>
 
@@ -239,11 +236,13 @@ function EditorWorkspace() {
       ) : videos.length === 0 ? (
         <Card padding="lg">
           <p className="text-sm text-text-helper">
-            Your library is empty.{' '}
-            <a href="/upload" className="text-link-blue hover:underline">
-              Upload a video
-            </a>{' '}
-            to start editing.
+            {tp.rich('empty', {
+              link: (chunks) => (
+                <a href="/upload" className="text-link-blue hover:underline">
+                  {chunks}
+                </a>
+              ),
+            })}
           </p>
         </Card>
       ) : (
@@ -252,7 +251,7 @@ function EditorWorkspace() {
             {/* Left: source + preview */}
             <Card padding="lg" className="flex flex-col gap-5 min-w-0">
               <Select
-                label="Source video"
+                label={tp('sourceVideo')}
                 value={videoId}
                 onChange={selectVideo}
                 options={videos.map((v) => ({
@@ -274,7 +273,7 @@ function EditorWorkspace() {
               )}
               {capsError && (
                 <p className="text-xs text-[#f87171]">
-                  Could not load editor capabilities: {capsError}
+                  {tp('capsError', { error: capsError })}
                 </p>
               )}
             </Card>
@@ -282,13 +281,13 @@ function EditorWorkspace() {
             {/* Right: tools */}
             <Card padding="none" className="min-w-0 self-start">
               <div className="flex gap-1 p-2 border-b border-border-subtle overflow-x-auto">
-                {TABS.map((t) => {
-                  const active = tab === t.id;
+                {TABS.map((id) => {
+                  const active = tab === id;
                   return (
                     <button
-                      key={t.id}
+                      key={id}
                       type="button"
-                      onClick={() => setTab(t.id)}
+                      onClick={() => setTab(id)}
                       className={cn(
                         'relative px-3 py-1.5 rounded-standard text-sm whitespace-nowrap transition-colors duration-150',
                         active
@@ -296,8 +295,8 @@ function EditorWorkspace() {
                           : 'text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]',
                       )}
                     >
-                      {t.label}
-                      {tabChanged(t.id, spec) && (
+                      {tp(`tabs.${id}`)}
+                      {tabChanged(id, spec) && (
                         <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-action-blue" />
                       )}
                     </button>
@@ -362,20 +361,20 @@ function EditorWorkspace() {
               <div className="flex flex-col sm:flex-row sm:items-end gap-4">
                 <div className="flex-1 min-w-0">
                   <Input
-                    label="Result title"
-                    placeholder={video ? `${video.title} (edited)` : ''}
+                    label={tp('resultTitle')}
+                    placeholder={video ? tp('resultPlaceholder', { title: video.title }) : ''}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
                 </div>
                 <Button onClick={render} loading={submitting} disabled={!canRender}>
-                  Render
+                  {tp('render')}
                 </Button>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {ops.length === 0 ? (
                   <span className="text-xs text-text-helper">
-                    Nothing selected yet: change something on the tabs above to enable Render.
+                    {tp('nothingSelected')}
                   </span>
                 ) : (
                   ops.map((o) => (
@@ -393,7 +392,7 @@ function EditorWorkspace() {
                     onClick={() => setSpecRaw({})}
                     className="text-xs text-text-helper hover:text-text-secondary ml-1"
                   >
-                    Clear all
+                    {tp('clearAll')}
                   </button>
                 )}
               </div>

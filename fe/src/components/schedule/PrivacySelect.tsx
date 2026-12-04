@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { privacyLabel } from '@/lib/privacy';
+import { useTranslations } from 'next-intl';
+import { usePrivacyLabel } from '@/lib/privacy';
 
 interface PrivacySelectProps {
   label: string;
@@ -27,8 +28,10 @@ export default function PrivacySelect({
   onChange,
   disabled,
   disabledReasons = {},
-  placeholder = '-- Select privacy --',
+  placeholder,
 }: PrivacySelectProps) {
+  const t = useTranslations('scheduleList.privacySelect');
+  const privacyLabel = usePrivacyLabel();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -100,7 +103,7 @@ export default function PrivacySelect({
           open ? 'border-action-blue' : 'border-[rgb(97,104,117)] focus:border-action-blue'
         } ${value ? 'text-text-light' : 'text-text-secondary'}`}
       >
-        <span>{value ? privacyLabel(value) : placeholder}</span>
+        <span>{value ? privacyLabel(value) : placeholder ?? t('placeholder')}</span>
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
           <path d="M3 4.5L6 7.5L9 4.5" stroke="#b2b6bd" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -133,7 +136,7 @@ export default function PrivacySelect({
               >
                 <span className="flex items-center justify-between gap-2">
                   {privacyLabel(opt)}
-                  {opt === value && <span className="text-xs text-text-helper">Selected</span>}
+                  {opt === value && <span className="text-xs text-text-helper">{t('selected')}</span>}
                 </span>
                 {reason && hovered === opt && (
                   <span

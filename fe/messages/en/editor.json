@@ -1,0 +1,218 @@
+{
+  "editor": {
+    "page": {
+      "title": "Video Editor",
+      "subtitle": "Describe the edit or tune it by hand. The result is a new video in your library.",
+      "empty": "Your library is empty. <link>Upload a video</link> to start editing.",
+      "sourceVideo": "Source video",
+      "capsError": "Could not load editor capabilities: {error}",
+      "tabs": {
+        "prompt": "AI Prompt",
+        "color": "Color",
+        "cut": "Cut & Reframe",
+        "audio": "Audio & Fade",
+        "ai": "AI (GPU)"
+      },
+      "resultTitle": "Result title",
+      "resultPlaceholder": "{title} (edited)",
+      "render": "Render",
+      "nothingSelected": "Nothing selected yet: change something on the tabs above to enable Render.",
+      "clearAll": "Clear all"
+    },
+    "problems": {
+      "trimEnd": "Trim: end must be after start.",
+      "bgBlurReframe": "Remove background cannot be combined with the blur reframe: choose crop or fit.",
+      "bgChooseVideo": "Remove background: choose a background video.",
+      "gpuOffline": "AI effects need the GPU worker, which is offline right now.",
+      "opUnavailable": "{name} is not available on the GPU worker (its model is not installed)."
+    },
+    "ops": {
+      "trim": "Trim {start}–{end}s",
+      "cutSilence": "Cut silence",
+      "speed": "Speed ×{speed}",
+      "reframe": "Reframe: {mode}",
+      "denoise": "Denoise",
+      "colour": "Colour ({count})",
+      "fade": "Fade",
+      "normalizeAudio": "Normalize audio",
+      "denoiseAudio": "Denoise audio",
+      "customWith": "Custom: {description}",
+      "custom": "Custom effect",
+      "captions": "Captions ({style})"
+    },
+    "slider": {
+      "reset": "Click to reset"
+    },
+    "audio": {
+      "audio": "Audio",
+      "normalize": "Normalize loudness",
+      "normalizeHint": "Targets −14 LUFS, the level TikTok and YouTube play back at.",
+      "reduceNoise": "Reduce background noise",
+      "fade": "Fade",
+      "fadeIn": "Fade in",
+      "fadeOut": "Fade out",
+      "seconds": "{value} s"
+    },
+    "bg": {
+      "hint": "Drag to move the background · scroll to zoom"
+    },
+    "color": {
+      "presets": "Presets",
+      "lut": "LUT",
+      "none": "None",
+      "lutStrength": "LUT strength",
+      "reset": "Reset colour",
+      "sliders": {
+        "brightness": "Brightness",
+        "contrast": "Contrast",
+        "saturation": "Saturation",
+        "gamma": "Gamma",
+        "temperature": "Temperature",
+        "tint": "Tint",
+        "shadows": "Shadows",
+        "highlights": "Highlights",
+        "vibrance": "Vibrance",
+        "vignette": "Vignette",
+        "sharpen": "Sharpen",
+        "grain": "Grain"
+      }
+    },
+    "cut": {
+      "trim": "Trim",
+      "startS": "Start (s)",
+      "endS": "End (s)",
+      "startPlayhead": "Start = playhead",
+      "endPlayhead": "End = playhead",
+      "silenceSpeed": "Silence & speed",
+      "cutSilences": "Cut silences",
+      "cutSilencesHint": "Removes pauses (jump-cuts), popular for short-form.",
+      "threshold": "Threshold",
+      "db": "{value} dB",
+      "minSilence": "Min. silence",
+      "seconds": "{value} s",
+      "speed": "Speed",
+      "frame": "Frame",
+      "reframe": "Reframe to 1080×1920",
+      "reframeModes": {
+        "keep": "Keep original",
+        "blur": "Blurred background",
+        "crop": "Crop to fill",
+        "fit": "Fit with black bars"
+      },
+      "denoise": "Denoise"
+    },
+    "jobs": {
+      "title": "Render jobs",
+      "description": "Finished videos land in your library.",
+      "empty": "No render jobs yet.",
+      "costTitle": "OpenRouter spend of the AI planner for this video",
+      "status": {
+        "queued": "Queued",
+        "running": "Running",
+        "done": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "waiting": "Waiting in the queue…",
+      "working": "Working…",
+      "openInSchedule": "Open in Schedule",
+      "cancel": "Cancel",
+      "delete": "Delete"
+    },
+    "looks": {
+      "myLooks": "My looks",
+      "customEffect": "Custom effect",
+      "colourGrade": "Colour grade",
+      "removeLook": "Remove look {name}",
+      "saveAsLook": "Save as look",
+      "lookName": "Look name",
+      "saving": "Saving…",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "prompt": {
+      "examples": {
+        "cinematic": "Cinematic teal & orange look",
+        "goldenHour": "Warm golden hour, soft vignette",
+        "silences": "Cut the silences and normalize the sound",
+        "vertical": "Make it vertical, crisp and punchy"
+      },
+      "describe": "Describe the edit",
+      "placeholder": "e.g. make it look like a moody night film, cut the pauses",
+      "hintEnabled": "The AI fills in the controls on the other tabs: review and tweak them before rendering.",
+      "hintDisabled": "The AI planner is not configured on the server (OPENROUTER_API_KEY).",
+      "apply": "Apply",
+      "costRequest": "AI cost: {cost} for this request",
+      "costVideo": "{cost} for this video so far",
+      "customTitle": "Custom effect written by the AI",
+      "filterChain": "ffmpeg filter chain",
+      "showFilter": "Show filter",
+      "remove": "Remove"
+    },
+    "stage": {
+      "done": "Done",
+      "positionBackground": "Position background",
+      "original": "Original",
+      "captureHint": "Pause or seek the video to capture a frame.",
+      "withEdits": "With colour edits",
+      "rendering": "Rendering…",
+      "noChanges": "No colour changes yet."
+    },
+    "ai": {
+      "unavailable": "Unavailable: the GPU worker has no model for this installed.",
+      "runsOn": "Runs on the home GPU worker.",
+      "gpuOnline": "GPU online",
+      "gpuOffline": "GPU offline",
+      "removeBg": "Remove background",
+      "removeBgHint": "Cuts out the subject and puts it on a solid colour or a blurred copy of the scene.",
+      "background": "Background",
+      "bgKinds": {
+        "color": "Solid colour",
+        "blur": "Blur",
+        "video": "Video from library"
+      },
+      "uploadAnother": "Upload another video to the library first: it becomes the background.",
+      "backgroundVideo": "Background video",
+      "bgVideoHint": "It fills the frame, is looped if it is shorter and is cut at the edges of your video. Its sound is not used.",
+      "backgroundZoom": "Background zoom",
+      "donePositioning": "Done positioning",
+      "positionInPlayer": "Position in the player",
+      "resetPosition": "Reset position",
+      "blurRadius": "Blur radius",
+      "rimGlow": "Rim glow",
+      "rimGlowHint": "A coloured glow around the outline of the person.",
+      "glowIntensity": "Glow intensity",
+      "glowSize": "Glow size",
+      "relight": "Relight",
+      "relightHint": "Adds a directional light using depth estimation. Subtle by design.",
+      "lightDirection": "Light direction",
+      "directions": {
+        "left": "From the left",
+        "right": "From the right",
+        "top": "From above",
+        "bottom": "From below",
+        "front": "Front"
+      },
+      "intensity": "Intensity",
+      "warmth": "Warmth",
+      "autoCaptions": "Auto captions",
+      "autoCaptionsHint": "Transcribes speech with Whisper and burns subtitles into the video.",
+      "style": "Style",
+      "captionStyles": {
+        "classic": "Classic",
+        "bold": "Bold",
+        "karaoke": "Karaoke"
+      },
+      "language": "Language",
+      "languages": {
+        "auto": "Auto-detect",
+        "ru": "Russian",
+        "en": "English",
+        "uk": "Ukrainian",
+        "es": "Spanish",
+        "de": "German",
+        "fr": "French"
+      }
+    }
+  }
+}

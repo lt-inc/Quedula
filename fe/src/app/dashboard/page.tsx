@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import type { Account, Schedule, Video } from '@/lib/api';
 import { apiGet, apiPost } from '@/lib/api';
 import Card, { CardHeader } from '@/components/ui/Card';
@@ -21,11 +22,30 @@ interface Stats {
 }
 
 export default function DashboardPage() {
+  const t = useTranslations('dashboard');
   const [stats, setStats] = useState<Stats | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const { user, refreshUser } = useAuth();
   const [resending, setResending] = useState(false);
+  const tb = useTranslations('dashboardBanner');
+  const [banner, setBanner] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+
+  // The YouTube/TikTok OAuth callbacks redirect here with ?account_added=true or ?error=<code>.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get('error');
+    if (params.get('account_added') === 'true') {
+      setBanner({ tone: 'ok', text: tb('accountAdded') });
+    } else if (error) {
+      const known = ['youtube_not_configured', 'youtube_channel_count', 'callback_failed', 'missing_code', 'missing_state', 'expired_state'];
+      setBanner({
+        tone: 'error',
+        text: known.includes(error) ? tb(`errors.${error}` as 'errors.callback_failed') : tb('errors.other', { code: error }),
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -54,26 +74,39 @@ export default function DashboardPage() {
       {/* Page header */}
       <div className="flex items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-xl font-semibold text-text-light">Dashboard</h1>
-          <p className="text-sm text-text-helper mt-0.5">Overview of your accounts, videos, and scheduled posts</p>
+          <h1 className="text-xl font-semibold text-text-light">{t('title')}</h1>
+          <p className="text-sm text-text-helper mt-0.5">{t('subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/upload">
-            <Button variant="primary">Upload Video</Button>
+            <Button variant="primary">{t('uploadVideo')}</Button>
           </Link>
           <Link href="/schedule">
-            <Button variant="primary">Schedule Post</Button>
+            <Button variant="primary">{t('schedulePost')}</Button>
           </Link>
         </div>
       </div>
+
+      {banner && (
+        <div
+          role="status"
+          className={`mb-6 rounded-card border p-4 text-sm ${
+            banner.tone === 'ok'
+              ? 'border-[rgba(34,197,94,0.2)] bg-[rgba(34,197,94,0.08)] text-[#22c55e]'
+              : 'border-[rgba(240,82,82,0.2)] bg-[rgba(240,82,82,0.06)] text-[#f87171]'
+          }`}
+        >
+          {banner.text}
+        </div>
+      )}
 
       {/* Email verification banner */}
       {user && !user.email_verified && (
         <div className="mb-6 rounded-card border border-[#f59e0b]/30 bg-[#f59e0b]/5 p-4 flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-[#f59e0b]">Email not verified</p>
+            <p className="text-sm font-medium text-[#f59e0b]">{t('verifyBanner.title')}</p>
             <p className="text-xs text-text-helper mt-0.5">
-              Check your inbox for a verification link. Some features may be limited.
+              {t('verifyBanner.body')}
             </p>
           </div>
           <button
@@ -88,7 +121,7 @@ export default function DashboardPage() {
             disabled={resending}
             className="shrink-0 text-xs px-3 py-1.5 rounded-standard border border-[#f59e0b]/30 text-[#f59e0b] hover:bg-[#f59e0b]/10 transition-colors disabled:opacity-50"
           >
-            {resending ? 'Sending\u2026' : 'Resend'}
+            {resending ? t('verifyBanner.sending') : t('verifyBanner.resend')}
           </button>
         </div>
       )}
@@ -101,10 +134,10 @@ export default function DashboardPage() {
       ) : stats ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
           {[
-            { label: 'Connected Accounts', value: stats.accounts },
-            { label: 'Uploaded Videos', value: stats.videos },
-            { label: 'Pending Posts', value: stats.pending },
-            { label: 'Published', value: stats.published },
+            { label: t('stats.accounts'), value: stats.accounts },
+            { label: t('stats.videos'), value: stats.videos },
+            { label: t('stats.pending'), value: stats.pending },
+            { label: t('stats.published'), value: stats.published },
           ].map((s) => (
             <div
               key={s.label}
@@ -122,13 +155,13 @@ export default function DashboardPage() {
         {/* Connected Accounts */}
         <Card padding="md">
           <CardHeader
-            title="Connected Accounts"
+            title={t('accounts.title')}
             action={
               <a
                 href="/api/auth/tiktok"
                 className="text-xs text-link-blue hover:underline"
               >
-                + Connect
+                {t('accounts.connect')}
               </a>
             }
           />
@@ -138,14 +171,14 @@ export default function DashboardPage() {
             </div>
           ) : accounts.length === 0 ? (
             <div className="text-center py-6">
-              <p className="text-sm text-text-helper mb-3">No accounts connected</p>
+              <p className="text-sm text-text-helper mb-3">{t('accounts.none')}</p>
               <a
                 href="/api/auth/tiktok"
                 className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-standard
                   bg-surface-darkest text-text-secondary border border-border-subtle
                   hover:border-[rgba(178,182,189,0.65)] transition-colors"
               >
-                Connect TikTok
+                {t('accounts.connectTikTok')}
               </a>
             </div>
           ) : (
@@ -162,7 +195,7 @@ export default function DashboardPage() {
               ))}
               {stats && stats.accounts > 3 && (
                 <Link href="/accounts" className="text-xs text-link-blue hover:underline block text-center pt-1">
-                  View all {stats.accounts} accounts →
+                  {t('accounts.viewAll', { count: stats.accounts })}
                 </Link>
               )}
             </div>
@@ -172,10 +205,10 @@ export default function DashboardPage() {
         {/* Recent Videos */}
         <Card padding="md">
           <CardHeader
-            title="Recent Videos"
+            title={t('videos.title')}
             action={
               <Link href="/upload" className="text-xs text-link-blue hover:underline">
-                Upload
+                {t('videos.upload')}
               </Link>
             }
           />
@@ -185,10 +218,10 @@ export default function DashboardPage() {
         {/* Upcoming Schedules */}
         <Card padding="md">
           <CardHeader
-            title="Upcoming Schedules"
+            title={t('schedules.title')}
             action={
               <Link href="/schedule" className="text-xs text-link-blue hover:underline">
-                Schedule
+                {t('schedules.schedule')}
               </Link>
             }
           />

@@ -2,11 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { ensureSession, getVideoDownloadUrl, getVideoPreviewUrl, type Video } from '@/lib/api';
-import { formatBytes, formatDate, formatDuration } from '@/lib/utils';
+import { formatDuration } from '@/lib/utils';
+import { useFormatters } from '@/lib/useFormatters';
 import Spinner from '@/components/ui/Spinner';
 
 export default function VideoModal({ video, onClose }: { video: Video; onClose: () => void }) {
+  const t = useTranslations('videoModal');
+  const { formatBytes, formatDate } = useFormatters();
   const [ready, setReady] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +74,7 @@ export default function VideoModal({ video, onClose }: { video: Video; onClose: 
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('close')}
             className="shrink-0 rounded-standard px-2 py-1 text-text-helper hover:text-text-light hover:bg-[rgba(178,182,189,0.08)]"
           >
             ✕
@@ -102,19 +106,19 @@ export default function VideoModal({ video, onClose }: { video: Video; onClose: 
             className="inline-flex items-center gap-2 rounded-comfortable border border-border-subtle bg-surface-dark px-[15px] py-[9px] text-sm font-medium text-text-secondary hover:border-[rgba(178,182,189,0.65)] hover:text-text-light disabled:opacity-60"
           >
             {downloading ? <Spinner size={14} /> : null}
-            Download
+            {t('download')}
           </button>
           <Link
             href="/schedule"
             className="rounded-comfortable px-[15px] py-[9px] text-sm text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]"
           >
-            Schedule
+            {t('schedule')}
           </Link>
           <Link
             href="/editor"
             className="rounded-comfortable px-[15px] py-[9px] text-sm text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]"
           >
-            Edit
+            {t('edit')}
           </Link>
           {video.hashtags && <span className="ml-auto text-xs text-text-helper truncate">{video.hashtags}</span>}
         </div>

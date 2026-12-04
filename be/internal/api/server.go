@@ -18,6 +18,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/storage"
 	"github.com/lt-inc/naebalus/be/internal/store"
 	"github.com/lt-inc/naebalus/be/internal/tiktok"
+	"github.com/lt-inc/naebalus/be/internal/youtube"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
@@ -30,6 +31,7 @@ type Server struct {
 	mailer  *mail.Mailer
 	pub     *publisher.Publisher
 	tiktok  *tiktok.Client
+	yt      *youtube.Client
 	metrics *obs.Metrics
 	// bg runs fire-and-forget work (e-mails); its context outlives requests.
 	bg context.Context
@@ -51,6 +53,7 @@ type Deps struct {
 	Mailer  *mail.Mailer
 	Pub     *publisher.Publisher
 	TikTok  *tiktok.Client
+	YouTube *youtube.Client
 	Metrics *obs.Metrics
 	// Background is the context for fire-and-forget work such as sending e-mails.
 	Background context.Context
@@ -61,7 +64,7 @@ type Deps struct {
 func New(d Deps) *Server {
 	return &Server{
 		cfg: d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
-		pub: d.Pub, tiktok: d.TikTok, metrics: d.Metrics, bg: d.Background,
+		pub: d.Pub, tiktok: d.TikTok, yt: d.YouTube, metrics: d.Metrics, bg: d.Background,
 		luts: d.LUTs, planner: d.Planner, previewSem: make(chan struct{}, 4),
 	}
 }
@@ -91,6 +94,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /auth/resend-verification", s.authed(s.resendVerification))
 	mux.HandleFunc("GET /auth/tiktok", s.authed(s.tiktokLogin))
 	mux.HandleFunc("GET /auth/tiktok/callback", s.h(s.tiktokCallback))
+	mux.HandleFunc("GET /auth/youtube", s.authed(s.youtubeLogin))
+	mux.HandleFunc("GET /auth/youtube/callback", s.h(s.youtubeCallback))
 
 	// accounts
 	mux.HandleFunc("GET /accounts", s.authed(s.listAccounts))
@@ -186,6 +191,7 @@ func traceable(r *http.Request) bool {
 	case strings.HasPrefix(p, "/media/"),
 		p == "/auth/verify-email",
 		p == "/auth/tiktok/callback",
+		p == "/auth/youtube/callback",
 		p == "/auth/reset-password":
 		return false
 	}

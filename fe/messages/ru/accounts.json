@@ -1,0 +1,71 @@
+{
+  "accounts": {
+    "title": "Подключённые аккаунты",
+    "subtitle": "Управляйте подключёнными аккаунтами TikTok и YouTube",
+    "emptyTitle": "Нет подключённых аккаунтов",
+    "emptyBody": "Подключите аккаунт TikTok или YouTube, чтобы начать планировать публикации."
+  },
+  "accountCard": {
+    "connected": "Подключён",
+    "connectedOn": "Подключён {date}",
+    "refresh": "Обновить",
+    "disconnect": "Отключить",
+    "disconnectConfirmTiktok": "Отключить {name}? Запланированные публикации для этого аккаунта будут отменены.",
+    "disconnectConfirmYoutube": "Отключить канал YouTube {name}? Запланированные публикации для этого канала будут отменены."
+  },
+  "connect": {
+    "tiktok": "Подключить TikTok",
+    "youtube": "Подключить YouTube"
+  },
+  "privacy": {
+    "PUBLIC_TO_EVERYONE": "Все",
+    "MUTUAL_FOLLOW_FRIENDS": "Друзья",
+    "FOLLOWER_OF_CREATOR": "Подписчики",
+    "SELF_ONLY": "Только я",
+    "public": "Публичное",
+    "unlisted": "По ссылке",
+    "private": "Приватное"
+  },
+  "status": {
+    "pending": "Ожидает",
+    "publishing": "Публикуется",
+    "published": "Опубликовано",
+    "failed": "Ошибка",
+    "unconfirmed": "Проверьте TikTok",
+    "unconfirmedYoutube": "Проверьте YouTube"
+  },
+  "scheduleList": {
+    "cancelConfirm": "Отменить эту запланированную публикацию?",
+    "empty": "Нет запланированных публикаций. <link>Создать</link>.",
+    "cancel": "Отменить",
+    "processingTiktok": "Обрабатывается в TikTok. Публикация может появиться в профиле через несколько минут.",
+    "processingYoutube": "Загружается на YouTube. Загрузка и обработка больших видео может занять время.",
+    "openOnYoutube": "Открыть на YouTube",
+    "privacyActual": "Опубликовано как: {privacy}",
+    "privacyActualHint": "YouTube применил другую видимость, чем запрошена (например, непроверенные API-проекты ограничены приватными загрузками).",
+    "privacySelect": {
+      "placeholder": "-- Выберите видимость --",
+      "selected": "Выбрано"
+    }
+  },
+  "schedulePage": {
+    "title": "Планирование публикаций",
+    "subtitle": "Планируйте автоматическую публикацию видео в TikTok и YouTube",
+    "formTitle": "Новая публикация",
+    "formDescription": "Выберите видео, аккаунт и время публикации",
+    "listTitle": "Все запланированные публикации",
+    "listDescription": "Предстоящие и прошедшие публикации"
+  },
+  "dashboardBanner": {
+    "accountAdded": "Аккаунт успешно подключён.",
+    "errors": {
+      "youtube_not_configured": "Публикация на YouTube не настроена на этом сервере.",
+      "youtube_channel_count": "У аккаунта Google должен быть ровно один канал YouTube.",
+      "callback_failed": "Не удалось подключить аккаунт. Попробуйте ещё раз.",
+      "missing_code": "Google не вернул код авторизации. Попробуйте ещё раз.",
+      "missing_state": "Запрос на подключение неполный. Попробуйте ещё раз.",
+      "expired_state": "Срок запроса на подключение истёк. Попробуйте ещё раз.",
+      "other": "Не удалось подключить аккаунт ({code})."
+    }
+  }
+}

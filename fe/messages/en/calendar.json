@@ -1,0 +1,66 @@
+{
+  "calendarPage": {
+    "title": "Publication Calendar",
+    "subtitle": "See when each post goes out and to which TikTok account",
+    "newPost": "New post"
+  },
+  "publicationCalendar": {
+    "status": {
+      "pending": "Pending",
+      "publishing": "Publishing",
+      "published": "Published",
+      "failed": "Failed",
+      "unconfirmed": "Check TikTok"
+    },
+    "notice": {
+      "futureTime": "Choose a publish time in the future.",
+      "moved": "Moved \"{title}\" to {date}.",
+      "rescheduleFailed": "Could not reschedule: {error}",
+      "cancelConfirm": "Cancel the scheduled post \"{title}\"?",
+      "cancelled": "Scheduled post cancelled.",
+      "dismiss": "Dismiss"
+    },
+    "chipTitle": "{time} · {account} · {title}",
+    "chipTitleDrag": "{time} · {account} · {title} (drag to another day to reschedule)",
+    "dayLabel": "{label}, {count, plural, one {# post} other {# posts}}",
+    "showPostsFor": "Show posts for {label}",
+    "showCountPostsFor": "Show {count, plural, one {# post} other {# posts}} for {label}",
+    "more": "+{count} more",
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week"
+    },
+    "today": "Today",
+    "filterAccount": "Filter by TikTok account",
+    "allAccounts": "All accounts",
+    "viewGroup": "Calendar view",
+    "view": {
+      "month": "Month",
+      "week": "Week"
+    },
+    "gridLabel": "Publication calendar",
+    "timesIn": "Times in {timeZone}. Drag a pending post to another day to reschedule it.",
+    "localTime": "local time",
+    "accounts": "Accounts",
+    "selectHint": "Select a post to see its details, or a day to list its posts.",
+    "nothingMonth": "Nothing scheduled in this month. <link>Schedule a post</link>.",
+    "nothingWeek": "Nothing scheduled in this week. <link>Schedule a post</link>.",
+    "noPostsDay": "No posts on this day.",
+    "details": {
+      "close": "Close details",
+      "status": "Status",
+      "platform": "Platform",
+      "account": "Account",
+      "publishTime": "Publish time",
+      "whoCanView": "Who can view",
+      "processing": "Processing on TikTok. It may take a few minutes for the post to appear on your profile.",
+      "moveTo": "Move to",
+      "reschedule": "Reschedule",
+      "cancelPost": "Cancel post"
+    }
+  }
+}

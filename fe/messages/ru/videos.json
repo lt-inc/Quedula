@@ -1,0 +1,47 @@
+{
+  "uploadPage": {
+    "title": "Загрузка видео",
+    "subtitle": "Загрузите видео в библиотеку, а затем запланируйте его публикацию",
+    "cardTitle": "Видеофайл",
+    "cardDescription": "Поддерживаемые форматы: MP4, MOV, WebM — до 500 МБ"
+  },
+  "libraryPage": {
+    "title": "Библиотека",
+    "subtitle": "Смотрите свои видео и скачивайте оригиналы или готовые монтажи"
+  },
+  "videoFormat": {
+    "units": { "b": "Б", "kb": "КБ", "mb": "МБ", "gb": "ГБ" }
+  },
+  "uploadForm": {
+    "errors": {
+      "unsupportedFormat": "Неподдерживаемый формат. Используйте MP4, MOV или WebM.",
+      "fileTooLarge": "Файл слишком большой (максимум {max})",
+      "noFile": "Выберите видеофайл.",
+      "titleRequired": "Укажите название."
+    },
+    "remove": "Удалить",
+    "dropPrompt": "Перетащите видео сюда или <link>выберите файл</link>",
+    "dropHint": "MP4, MOV, WebM · до 500 МБ",
+    "titleLabel": "Название",
+    "titlePlaceholder": "Мой классный TikTok",
+    "descriptionLabel": "Описание",
+    "descriptionPlaceholder": "О чём это видео?",
+    "hashtagsLabel": "Хэштеги",
+    "hashtagsPlaceholder": "#fyp #trending #viral",
+    "hashtagsHint": "Хэштеги через пробел, включая символ #",
+    "success": "Загрузка завершена. Переходим к расписанию...",
+    "submit": "Загрузить видео"
+  },
+  "videoList": {
+    "empty": "Видео пока нет. <link>Загрузите первое видео</link>."
+  },
+  "videoLibrary": {
+    "empty": "Видео пока нет. <link>Загрузите первое видео</link>."
+  },
+  "videoModal": {
+    "close": "Закрыть",
+    "download": "Скачать",
+    "schedule": "Запланировать",
+    "edit": "Редактировать"
+  }
+}

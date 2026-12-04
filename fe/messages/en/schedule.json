@@ -1,0 +1,124 @@
+{
+  "scheduleForm": {
+    "platform": { "tiktok": "TikTok", "youtube": "YouTube" },
+    "section": {
+      "accountTikTok": "Post to TikTok account",
+      "accountAny": "Post to account",
+      "video": "Video",
+      "caption": "Caption",
+      "privacy": "Who can view this video",
+      "disclosure": "Content disclosure",
+      "ytDetails": "Video details",
+      "ytVisibility": "Visibility"
+    },
+    "account": {
+      "ariaTikTok": "TikTok account",
+      "ariaAny": "Account",
+      "none": "No accounts connected. <link>Connect one first</link>.",
+      "select": "-- Select account --",
+      "postingAs": "Posting as <name></name>",
+      "maxLength": "Max video length {duration}",
+      "ready": "Ready to post",
+      "refresh": "Refresh",
+      "tryAgain": "Try again",
+      "optionTikTok": "{nickname} (@{username})",
+      "optionTikTokPlain": "@{username}",
+      "optionWithPlatform": "{platform} · {name}"
+    },
+    "video": {
+      "none": "No videos available. <link>Upload one first</link>.",
+      "aria": "Video",
+      "select": "-- Select video --",
+      "tooLong": "This video ({duration}) is longer than {name} can post ({max}). Choose a shorter video."
+    },
+    "caption": {
+      "aria": "Caption",
+      "placeholder": "Describe your video. #hashtags and @mentions are supported.",
+      "note": "This exact text is published as your TikTok caption. {length}/{max}",
+      "none": "(no caption)"
+    },
+    "privacy": {
+      "label": "Who can view this video",
+      "placeholder": "-- Select privacy --",
+      "allowUsersTo": "Allow users to",
+      "allowComment": "Allow Comment",
+      "allowDuet": "Allow Duet",
+      "allowStitch": "Allow Stitch",
+      "forcedOff": "Turned off in this creator's TikTok privacy settings"
+    },
+    "commercial": {
+      "toggle": "Disclose video content",
+      "toggleHelp": "Turn on to disclose that this video promotes goods or services in exchange for something of value. Your video could promote yourself, a third party, or both.",
+      "brand": "Your brand",
+      "brandHelp": "You are promoting yourself or your own business. This video will be classified as Brand Organic.",
+      "branded": "Branded content",
+      "brandedHelp": "You are promoting another brand or a third party. This video will be classified as Branded Content.",
+      "changePrivacy": "{hint} Change who can view this video to enable Branded content.",
+      "labelPromo": "Your photo/video will be labeled as 'Promotional content'",
+      "labelPaid": "Your photo/video will be labeled as 'Paid partnership'"
+    },
+    "youtube": {
+      "title": "Title",
+      "titleHelp": "{length}/{max}",
+      "description": "Description",
+      "descriptionHelp": "{bytes}/{max} bytes",
+      "tags": "Tags",
+      "tagsPlaceholder": "tag one, tag two, tag three",
+      "tagsHelp": "Comma-separated. {count}/{maxCount} tags, {chars}/{maxChars} characters.",
+      "visibility": "Visibility",
+      "visibilityNote": "If your Google Cloud project has not passed YouTube's API audit, YouTube may force the video to private. The actual visibility is shown in the schedule list after publishing.",
+      "madeForKids": "Made for kids",
+      "madeForKidsHelp": "Select if this video is made for kids, as defined by YouTube and applicable law.",
+      "consent": "By posting, you agree to the <terms>YouTube Terms of Service</terms> and the <privacy>Google Privacy Policy</privacy>.",
+      "successNote": "At the scheduled time it will be uploaded to YouTube. After uploading, YouTube may need a few minutes to process the video. You can follow its status below.",
+      "confirmNote": "Your video will be uploaded to YouTube only at the publish time, after you confirm.",
+      "kidsYes": "Yes",
+      "kidsNo": "No"
+    },
+    "publishTime": "Publish time",
+    "consent": {
+      "music": "By posting, you agree to TikTok's <music>Music Usage Confirmation</music>.",
+      "brandedMusic": "By posting, you agree to TikTok's <branded>Branded Content Policy</branded> and <music>Music Usage Confirmation</music>."
+    },
+    "submit": "Schedule Post",
+    "success": {
+      "title": "Post scheduled successfully!",
+      "note": "At the scheduled time it will be sent to TikTok. After publishing, it may take a few minutes for the content to process and be visible on your TikTok profile. You can follow its status below."
+    },
+    "confirm": {
+      "title": "Confirm publication",
+      "tiktokAccount": "TikTok account",
+      "youtubeChannel": "YouTube channel",
+      "caption": "Caption",
+      "videoTitle": "Title",
+      "description": "Description",
+      "tags": "Tags",
+      "madeForKids": "Made for kids",
+      "whoCanView": "Who can view",
+      "visibility": "Visibility",
+      "publishTime": "Publish time",
+      "note": "Your video will be uploaded to TikTok only at the publish time, after you confirm.",
+      "cancel": "Cancel",
+      "confirm": "Confirm"
+    },
+    "errors": {
+      "selectAccount": "Select a TikTok account.",
+      "selectAnyAccount": "Select an account.",
+      "cannotPost": "This account cannot post right now. Please try again later.",
+      "selectVideo": "Select a video.",
+      "durationTooLong": "This video is longer than the creator is allowed to post.",
+      "captionTooLong": "Caption is too long (maximum {max} characters).",
+      "choosePrivacy": "Choose who can view this video.",
+      "commercialRequired": "You need to indicate if your content promotes yourself, a third party, or both.",
+      "brandedPrivate": "Branded content visibility cannot be set to private.",
+      "chooseTime": "Choose when to publish.",
+      "ytTitleRequired": "Enter a video title.",
+      "ytTitleTooLong": "Title is too long (maximum {max} characters).",
+      "ytDescriptionTooLong": "Description is too long (maximum {max} bytes).",
+      "ytBadChars": "Title, description and tags cannot contain < or >.",
+      "ytTooManyTags": "Too many tags (maximum {max}).",
+      "ytTagsTooLong": "Tags are too long (maximum {max} characters in total).",
+      "chooseVisibility": "Choose the video visibility."
+    }
+  }
+}

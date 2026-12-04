@@ -12,6 +12,9 @@ import (
 // perScheduleTimeout bounds one publish/poll step (it includes probing a large video).
 const perScheduleTimeout = 10 * time.Minute
 
+// uploadStepTimeout bounds one claimed schedule, including a long YouTube upload.
+const uploadStepTimeout = 6 * time.Hour
+
 // RunWorker is the background loop: recover stuck jobs, publish due schedules, poll
 // TikTok status. It returns when ctx is cancelled, after finishing the current step.
 func (p *Publisher) RunWorker(ctx context.Context, interval time.Duration) {
@@ -31,8 +34,8 @@ func (p *Publisher) RunWorker(ctx context.Context, interval time.Duration) {
 
 // Tick runs one scheduler iteration.
 func (p *Publisher) Tick(ctx context.Context) error {
-	if _, unconfirmed, err := p.store.RecoverStuck(ctx, UnconfirmedLostResponse, func(s store.StuckSchedule) string {
-		return RecoveryAction(&model.Schedule{InitSentAt: s.InitSentAt})
+	if _, unconfirmed, err := p.store.RecoverStuck(ctx, UnconfirmedLostResponse, UnconfirmedYouTube, func(s store.StuckSchedule) string {
+		return RecoveryAction(&model.Schedule{InitSentAt: s.InitSentAt, YouTubeVideoID: s.YouTubeVideoID})
 	}); err != nil {
 		return err
 	} else if len(unconfirmed) > 0 {
@@ -59,7 +62,7 @@ func (p *Publisher) Tick(ctx context.Context) error {
 	for _, id := range claimed {
 		// Each step runs to completion even if shutdown starts: cancelling an init
 		// request mid-flight would leave the outcome unknown.
-		stepCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), perScheduleTimeout)
+		stepCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), uploadStepTimeout)
 		if err := p.StartPublish(stepCtx, id); err != nil {
 			// The lease stays set; RecoverStuck decides after it expires.
 			slog.Error("start_publish failed", "schedule", id, "err", err)

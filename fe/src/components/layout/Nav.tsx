@@ -4,20 +4,23 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
+import { useTranslations } from 'next-intl';
+import LanguageSwitcher from './LanguageSwitcher';
 
+// The Studio tab is hidden for now; the /studio route itself is untouched.
 const links = [
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/accounts', label: 'Accounts' },
-  { href: '/upload', label: 'Upload' },
-  { href: '/library', label: 'Library' },
-  { href: '/editor', label: 'Editor' },
-  { href: '/studio', label: 'Studio' },
-  { href: '/schedule', label: 'Schedule' },
-  { href: '/calendar', label: 'Calendar' },
-  { href: '/settings', label: 'Settings' },
-];
+  { href: '/dashboard', key: 'dashboard' },
+  { href: '/accounts', key: 'accounts' },
+  { href: '/upload', key: 'upload' },
+  { href: '/library', key: 'library' },
+  { href: '/editor', key: 'editor' },
+  { href: '/schedule', key: 'schedule' },
+  { href: '/calendar', key: 'calendar' },
+  { href: '/settings', key: 'settings' },
+] as const;
 
 export default function Nav() {
+  const t = useTranslations('nav');
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
 
@@ -49,7 +52,7 @@ export default function Nav() {
                       : 'text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]',
                   )}
                 >
-                  {link.label}
+                  {t(link.key)}
                 </Link>
               );
             })}
@@ -58,6 +61,7 @@ export default function Nav() {
 
         {/* Right side */}
         <div className="flex items-center gap-3 shrink-0">
+          <LanguageSwitcher />
           {loading ? null : user ? (
             <>
               <span className="hidden md:inline text-sm text-text-helper">{user.email}</span>
@@ -65,7 +69,7 @@ export default function Nav() {
                 onClick={() => logout()}
                 className="text-sm px-3 py-1.5 rounded-standard text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)] transition-colors duration-150"
               >
-                Logout
+                {t('logout')}
               </button>
             </>
           ) : (
@@ -74,13 +78,13 @@ export default function Nav() {
                 href="/login"
                 className="text-sm px-3 py-1.5 rounded-standard text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)] transition-colors duration-150"
               >
-                Login
+                {t('login')}
               </Link>
               <Link
                 href="/register"
                 className="text-sm px-[15px] py-[9px] rounded-comfortable bg-action-blue text-white font-medium hover:bg-[#0a50e0] transition-colors duration-150 border border-[rgba(16,96,255,0.5)]"
               >
-                Sign Up
+                {t('signUp')}
               </Link>
             </>
           )}

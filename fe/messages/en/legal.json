@@ -1,0 +1,254 @@
+{
+  "legal": {
+    "common": {
+      "legal": "Legal",
+      "lastUpdated": "Last updated: April 2026"
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "sections": [
+        {
+          "title": "Overview",
+          "blocks": [
+            {
+              "p": "Quedula (“we”, “us”, “our”) is a SaaS platform for scheduling TikTok publications. This Privacy Policy describes what personal data we collect, why we collect it, how we store it, and what rights you have over it."
+            }
+          ]
+        },
+        {
+          "title": "What data we collect",
+          "blocks": [
+            {
+              "p": "When you connect a TikTok account, we collect and store:"
+            },
+            {
+              "ul": [
+                "**TikTok username and display name** — to identify the account in our interface",
+                "**Profile avatar URL** — displayed in the accounts list",
+                "**OAuth access and refresh tokens** — encrypted at rest, used exclusively to publish videos on your behalf"
+              ]
+            },
+            {
+              "p": "When you upload a video, we store the video file in encrypted object storage, along with the title, description, and hashtags you provide."
+            }
+          ]
+        },
+        {
+          "title": "Why we collect it",
+          "blocks": [
+            {
+              "p": "The collected data is used solely for the purpose of this service:"
+            },
+            {
+              "ul": [
+                "Publishing scheduled videos to TikTok on your behalf at the time you specify",
+                "Displaying your account information in our interface",
+                "Sending you status notifications about scheduled publications"
+              ]
+            },
+            {
+              "p": "We do not use your data for advertising, profiling, or any purpose beyond operating the service."
+            }
+          ]
+        },
+        {
+          "title": "How we store it",
+          "blocks": [
+            {
+              "p": "All data is stored in PostgreSQL databases hosted on our infrastructure. OAuth tokens are encrypted using AES-256 before being written to the database. Video files are stored in S3-compatible object storage with server-side encryption."
+            },
+            {
+              "p": "Access to the database is restricted to internal services only and is not accessible from the public internet."
+            }
+          ]
+        },
+        {
+          "title": "Data retention and deletion",
+          "blocks": [
+            {
+              "p": "When you disconnect a TikTok account from Quedula, all associated data is deleted immediately: tokens, username, avatar, and any pending scheduled posts for that account."
+            },
+            {
+              "p": "Uploaded video files are deleted from storage when you remove them from your library or close your account."
+            },
+            {
+              "p": "To request full account deletion, contact us at the email below. All data will be permanently purged within 7 days."
+            }
+          ]
+        },
+        {
+          "title": "Third-party sharing",
+          "blocks": [
+            {
+              "p": "We do not sell, rent, or share your personal data with any third parties, except as strictly required to operate the service:"
+            },
+            {
+              "ul": [
+                "**TikTok** — we transmit your video, title, description, and hashtags to TikTok’s API when publishing a scheduled post. This is the core function of the service."
+              ]
+            },
+            {
+              "p": "No other third parties receive your data."
+            }
+          ]
+        },
+        {
+          "title": "Cookies and tracking",
+          "blocks": [
+            {
+              "p": "We use a single session cookie to keep you authenticated with our service. We do not use analytics cookies, advertising pixels, or any third-party tracking scripts."
+            }
+          ]
+        },
+        {
+          "title": "Your rights",
+          "blocks": [
+            {
+              "p": "You have the right to:"
+            },
+            {
+              "ul": [
+                "Access the data we hold about you",
+                "Correct inaccurate data",
+                "Request deletion of your data",
+                "Disconnect any TikTok account at any time"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Contact",
+          "blocks": [
+            {
+              "p": "For privacy-related questions or deletion requests, contact us at {email}."
+            }
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "sections": [
+        {
+          "title": "Acceptance of Terms",
+          "blocks": [
+            {
+              "p": "By accessing or using Quedula (“the Service”), you agree to be bound by these Terms of Service. If you do not agree, do not use the Service."
+            }
+          ]
+        },
+        {
+          "title": "Description of Service",
+          "blocks": [
+            {
+              "p": "Quedula is a web-based platform that allows users to schedule video publications to TikTok. The Service acts as an intermediary and publishes content on your behalf using TikTok’s official API."
+            }
+          ]
+        },
+        {
+          "title": "Eligibility",
+          "blocks": [
+            {
+              "p": "You must be at least 18 years old and have a valid TikTok account to use this Service. By connecting your TikTok account, you represent that you have the authority to grant us access to publish on that account."
+            }
+          ]
+        },
+        {
+          "title": "Acceptable Use",
+          "blocks": [
+            {
+              "p": "You agree not to use the Service to:"
+            },
+            {
+              "ul": [
+                "Publish content that violates TikTok’s Community Guidelines or Terms of Service",
+                "Publish content that is illegal, defamatory, or infringes third-party intellectual property",
+                "Attempt to circumvent TikTok’s rate limits or automate actions beyond scheduling",
+                "Resell or sublicense access to the Service without prior written agreement",
+                "Probe, scan, or test the vulnerability of our systems"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Content Responsibility",
+          "blocks": [
+            {
+              "p": "You are solely responsible for all videos, titles, descriptions, and hashtags you upload and schedule through the Service. We do not review content before publication. We reserve the right to suspend accounts that receive abuse reports or violate these Terms."
+            }
+          ]
+        },
+        {
+          "title": "Service Availability",
+          "blocks": [
+            {
+              "p": "We strive for high availability but do not guarantee uninterrupted access. Scheduled posts may fail due to TikTok API outages, account token expiration, or content policy rejections by TikTok. We are not liable for missed publication windows."
+            },
+            {
+              "p": "We reserve the right to modify, suspend, or discontinue the Service at any time with reasonable notice."
+            }
+          ]
+        },
+        {
+          "title": "Account Security",
+          "blocks": [
+            {
+              "p": "You are responsible for maintaining the security of your account. If you suspect unauthorized access, disconnect your TikTok accounts immediately and contact us. We are not liable for losses resulting from unauthorized use of your account."
+            }
+          ]
+        },
+        {
+          "title": "Intellectual Property",
+          "blocks": [
+            {
+              "p": "You retain all rights to the videos and content you upload. By uploading content, you grant us a limited, non-exclusive license to store and transmit the content solely for the purpose of providing the Service."
+            },
+            {
+              "p": "The Quedula platform, its interface, and underlying code are our intellectual property and may not be copied or reproduced without permission."
+            }
+          ]
+        },
+        {
+          "title": "Disclaimer of Warranties",
+          "blocks": [
+            {
+              "p": "The Service is provided “as is” without warranties of any kind, express or implied. We do not warrant that the Service will be error-free, secure, or continuously available."
+            }
+          ]
+        },
+        {
+          "title": "Limitation of Liability",
+          "blocks": [
+            {
+              "p": "To the fullest extent permitted by law, Quedula shall not be liable for indirect, incidental, special, or consequential damages arising from your use of the Service, including failed or delayed publications."
+            }
+          ]
+        },
+        {
+          "title": "Governing Law",
+          "blocks": [
+            {
+              "p": "These Terms are governed by applicable law. Any disputes shall be resolved through good-faith negotiation first. If unresolved, disputes shall be subject to binding arbitration."
+            }
+          ]
+        },
+        {
+          "title": "Changes to Terms",
+          "blocks": [
+            {
+              "p": "We may update these Terms from time to time. Continued use of the Service after changes constitutes acceptance of the new Terms. We will notify users of material changes via email or an in-app notice."
+            }
+          ]
+        },
+        {
+          "title": "Contact",
+          "blocks": [
+            {
+              "p": "Questions about these Terms? Contact us at {email}."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

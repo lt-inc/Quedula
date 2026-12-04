@@ -1,0 +1,41 @@
+{
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "ru": "Русский"
+  },
+  "footer": {
+    "rights": "© {year} Quedula. All rights reserved.",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "accounts": "Accounts",
+    "upload": "Upload",
+    "library": "Library",
+    "editor": "Editor",
+    "schedule": "Schedule",
+    "calendar": "Calendar",
+    "settings": "Settings",
+    "logout": "Logout",
+    "login": "Login",
+    "signUp": "Sign Up"
+  },
+  "seo": {
+    "title": "Quedula — Schedule TikTok and YouTube videos automatically",
+    "description": "Quedula lets you schedule and auto-publish videos to TikTok and YouTube. Connect your accounts, upload videos, edit them and publish on your timeline via the official APIs.",
+    "keywords": [
+      "schedule TikTok posts",
+      "TikTok scheduler",
+      "YouTube scheduler",
+      "auto post to TikTok",
+      "auto post to YouTube",
+      "social media scheduler",
+      "video scheduling",
+      "Quedula"
+    ],
+    "ogLocale": "en_US",
+    "appDescription": "Video scheduling and auto-publishing to TikTok and YouTube through the official APIs."
+  }
+}

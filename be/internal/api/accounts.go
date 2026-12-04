@@ -26,7 +26,11 @@ const (
 
 type accountOut struct {
 	ID                  uuid.UUID       `json:"id"`
-	TikTokUsername      string          `json:"tiktok_username"`
+	Platform            string          `json:"platform"` // tiktok | youtube
+	ChannelID           *string         `json:"channel_id"` // youtube only
+	ChannelTitle        *string         `json:"channel_title"`
+	ChannelURL          *string         `json:"channel_url"`
+	TikTokUsername      string          `json:"tiktok_username"` // youtube: channel title
 	TikTokNickname      *string         `json:"tiktok_nickname"`
 	AvatarURL           *string         `json:"avatar_url"` // proxied via /accounts/{id}/avatar, or null
 	TokenExpiresAt      time.Time       `json:"token_expires_at"`
@@ -51,8 +55,25 @@ func toAccountOut(a *model.TikTokAccount) accountOut {
 	if len(opts) == 0 {
 		opts = json.RawMessage("{}")
 	}
+	platform := a.Platform
+	if platform == "" {
+		platform = model.PlatformTikTok
+	}
+	username := a.TikTokUsername
+	var chID, chTitle, chURL *string
+	if platform == model.PlatformYouTube {
+		id := a.TikTokUsername
+		chID = &id
+		chTitle = a.TikTokNickname
+		u := "https://www.youtube.com/channel/" + id
+		chURL = &u
+		if a.TikTokNickname != nil && *a.TikTokNickname != "" {
+			username = *a.TikTokNickname
+		}
+	}
 	return accountOut{
-		ID: a.ID, TikTokUsername: a.TikTokUsername, TikTokNickname: a.TikTokNickname, AvatarURL: avatar,
+		Platform: platform, ChannelID: chID, ChannelTitle: chTitle, ChannelURL: chURL,
+		ID: a.ID, TikTokUsername: username, TikTokNickname: a.TikTokNickname, AvatarURL: avatar,
 		TokenExpiresAt: a.TokenExpiresAt, PrivacyLevelOptions: opts, MaxVideoDurationSec: a.MaxVideoDurationSec,
 		CommentDisabled: a.CommentDisabled, DuetDisabled: a.DuetDisabled, StitchDisabled: a.StitchDisabled,
 		CanPost: a.CanPost, CanPostReason: a.CanPostReason, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
@@ -121,6 +142,13 @@ func (s *Server) refreshAccount(w http.ResponseWriter, r *http.Request, u *model
 	fail := func(err error) error {
 		slog.Error("failed to refresh account", "account", id, "err", err)
 		return httpErr(http.StatusBadGateway, "TikTok refresh failed: "+err.Error())
+	}
+	if a.Platform == model.PlatformYouTube {
+		if err := s.refreshYouTube(ctx, a); err != nil {
+			return fail(err)
+		}
+		writeJSON(w, http.StatusOK, toAccountOut(a))
+		return nil
 	}
 	token, err := s.pub.RefreshTokens(ctx, a)
 	if err != nil {
@@ -249,7 +277,7 @@ func (s *Server) connectAccount(ctx context.Context, user *model.User, code stri
 	}
 	expires := time.Now().Add(time.Duration(expiresIn) * time.Second)
 
-	existing, err := s.store.AccountByUsername(ctx, user.ID, username)
+	existing, err := s.store.AccountByUsername(ctx, user.ID, model.PlatformTikTok, username)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}

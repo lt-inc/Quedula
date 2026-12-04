@@ -2,11 +2,13 @@
 
 import { useState, FormEvent } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
 export default function RegisterPage() {
+  const t = useTranslations('auth.register');
   const { register } = useAuth();
 
   const [name, setName] = useState('');
@@ -22,11 +24,11 @@ export default function RegisterPage() {
     setError('');
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('passwordShort'));
       return;
     }
     if (password !== confirm) {
-      setError('Passwords do not match');
+      setError(t('passwordMismatch'));
       return;
     }
 
@@ -35,7 +37,7 @@ export default function RegisterPage() {
       await register(email, password, name);
       setRegistered(true);
     } catch (err) {
-      setError((err as Error).message || 'Registration failed');
+      setError((err as Error).message || t('failed'));
     } finally {
       setLoading(false);
     }
@@ -50,18 +52,19 @@ export default function RegisterPage() {
               <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke="#1060ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
-          <h1 className="text-xl font-semibold text-text-light mb-2">Check your email</h1>
+          <h1 className="text-xl font-semibold text-text-light mb-2">{t('checkEmailTitle')}</h1>
           <p className="text-sm text-text-helper mb-6 leading-relaxed">
-            We&apos;ve sent a verification link to{' '}
-            <span className="text-text-secondary">{email}</span>.
+            {t.rich('checkEmailBody', {
+              email: () => <span className="text-text-secondary">{email}</span>,
+            })}
             <br />
-            Click the link to activate your account.
+            {t('checkEmailAction')}
           </p>
           <Link
             href="/dashboard"
             className="text-sm text-link-blue hover:underline"
           >
-            Continue to dashboard →
+            {t('continue')}
           </Link>
         </div>
       </div>
@@ -72,41 +75,41 @@ export default function RegisterPage() {
     <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-6">
       <div className="w-full max-w-sm">
         <h1 className="text-xl font-semibold text-text-light text-center mb-1">
-          Create your account
+          {t('title')}
         </h1>
         <p className="text-sm text-text-helper text-center mb-8">
-          Start scheduling TikTok posts for free
+          {t('subtitle')}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input
-            label="Name"
+            label={t('name')}
             type="text"
-            placeholder="Your name"
+            placeholder={t('namePlaceholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
           <Input
-            label="Email"
+            label={t('email')}
             type="email"
-            placeholder="you@example.com"
+            placeholder={t('emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
           <Input
-            label="Password"
+            label={t('password')}
             type="password"
-            placeholder="At least 8 characters"
+            placeholder={t('passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
           <Input
-            label="Confirm Password"
+            label={t('confirm')}
             type="password"
-            placeholder="Repeat your password"
+            placeholder={t('confirmPlaceholder')}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required
@@ -121,14 +124,14 @@ export default function RegisterPage() {
             loading={loading}
             className="w-full justify-center bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
           >
-            Create Account
+            {t('submit')}
           </Button>
         </form>
 
         <p className="text-sm text-text-helper text-center mt-6">
-          Already have an account?{' '}
+          {t('haveAccount')}{' '}
           <Link href="/login" className="text-link-blue hover:underline">
-            Sign in
+            {t('signIn')}
           </Link>
         </p>
       </div>

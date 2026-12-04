@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { apiGet, type Video } from '@/lib/api';
-import { formatBytes, formatDate, formatDuration } from '@/lib/utils';
+import { formatDuration } from '@/lib/utils';
+import { useFormatters } from '@/lib/useFormatters';
 import Spinner from '@/components/ui/Spinner';
 import VideoModal from './VideoModal';
 
 export default function VideoLibrary() {
+  const t = useTranslations('videoLibrary');
+  const { formatBytes, formatDate } = useFormatters();
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<Video | null>(null);
@@ -29,7 +33,9 @@ export default function VideoLibrary() {
   if (videos.length === 0) {
     return (
       <p className="text-sm text-text-helper">
-        No videos yet. <Link href="/upload" className="text-link-blue hover:underline">Upload your first video</Link>.
+        {t.rich('empty', {
+          link: (chunks) => <Link href="/upload" className="text-link-blue hover:underline">{chunks}</Link>,
+        })}
       </p>
     );
   }

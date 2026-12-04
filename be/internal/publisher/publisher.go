@@ -29,6 +29,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/storage"
 	"github.com/lt-inc/naebalus/be/internal/store"
 	"github.com/lt-inc/naebalus/be/internal/tiktok"
+	"github.com/lt-inc/naebalus/be/internal/youtube"
 )
 
 // TransientRetryWindow: if creator_info keeps failing transiently, give up this long
@@ -55,6 +56,7 @@ type Publisher struct {
 	cfg     Config
 	store   *store.Store
 	tiktok  *tiktok.Client
+	yt      *youtube.Client
 	box     *crypto.Box
 	storage *storage.Storage
 
@@ -87,7 +89,9 @@ func ScheduleCaption(s *model.Schedule, v *model.Video) (string, error) {
 // RecoveryAction says what to do with a "publishing" schedule whose lease expired and
 // that has no publish_id.
 func RecoveryAction(s *model.Schedule) string {
-	if s.InitSentAt != nil {
+	// YouTube: init_sent_at is set right before the final chunk; a finished upload
+	// (video id known) must never be uploaded again either.
+	if s.InitSentAt != nil || (s.YouTubeVideoID != nil && *s.YouTubeVideoID != "") {
 		return "unconfirmed"
 	}
 	return "retry"
@@ -184,6 +188,11 @@ func (p *Publisher) StartPublish(ctx context.Context, id uuid.UUID) error {
 	if sc.Status != model.StatusPublishing || (sc.TikTokPublishID != nil && *sc.TikTokPublishID != "") {
 		return nil
 	}
+	if sc.Platform == model.PlatformYouTube {
+		return p.startYouTube(ctx, sc)
+	}
+	ctx, cancelStep := context.WithTimeout(ctx, perScheduleTimeout)
+	defer cancelStep()
 	video, err := p.store.VideoByID(ctx, sc.VideoID)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err

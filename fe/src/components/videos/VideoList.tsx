@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { Video } from '@/lib/api';
 import { apiGet } from '@/lib/api';
 import VideoCard from './VideoCard';
@@ -11,6 +12,7 @@ interface VideoListProps {
 }
 
 export default function VideoList({ limit }: VideoListProps) {
+  const t = useTranslations('videoList');
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,7 +39,9 @@ export default function VideoList({ limit }: VideoListProps) {
   if (videos.length === 0) {
     return (
       <p className="text-sm text-text-helper py-4">
-        No videos yet. <a href="/upload" className="text-link-blue hover:underline">Upload your first video</a>.
+        {t.rich('empty', {
+          link: (chunks) => <a href="/upload" className="text-link-blue hover:underline">{chunks}</a>,
+        })}
       </p>
     );
   }

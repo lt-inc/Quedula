@@ -96,6 +96,9 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 | `TIKTOK_CLIENT_KEY` | `naeb-secret` | из TikTok Developer Portal |
 | `TIKTOK_CLIENT_SECRET` | `naeb-secret` | из TikTok Developer Portal |
 | `TIKTOK_REDIRECT_URI` | ConfigMap | https://www.quedula.me/api/auth/tiktok/callback |
+| `GOOGLE_CLIENT_ID` | `naeb-secret` | Google OAuth web client (YouTube); пусто → YouTube выключен |
+| `GOOGLE_CLIENT_SECRET` | `naeb-secret` | секрет Google OAuth клиента |
+| `GOOGLE_REDIRECT_URI` | ConfigMap | https://www.quedula.me/api/auth/youtube/callback |
 | `FRONTEND_URL` | ConfigMap | https://www.quedula.me |
 | `ENCRYPTION_KEY` | `naeb-secret` | Fernet ключ для шифрования токенов (обязателен: без него сервис не стартует) |
 | `SCHEDULER_INTERVAL_SEC` | ConfigMap | 30 |
@@ -121,6 +124,13 @@ Deploy: `actions-hub/kubectl` с `KUBE_HOST` / `KUBE_TOKEN` / `KUBE_CA`
 - **Подпись:** `schedules.caption` — ровно тот текст, который пользователь подтвердил; уходит в `post_info.title` (≤ 2200 UTF-16).
 - **Sandbox ограничение:** до получения аудита можно публиковать только на приватные аккаунты (`SELF_ONLY` + аккаунт должен быть приватным в настройках TikTok)
 - **Аудит:** не подан, ждём рабочее демо
+
+## YouTube API
+
+- **OAuth:** `GET /api/auth/youtube` (авторизованный, редирект на Google; state = Fernet(`user_id.PKCE verifier`), 5 мин) → `/api/auth/youtube/callback`. Скоуп только `youtube.force-ssl`, `access_type=offline`, `prompt=consent`, PKCE S256. После обмена `channels.list?mine=true` — ровно один канал.
+- **Аккаунты:** строки `tiktok_accounts` с `platform='youtube'` (`tiktok_username` = id канала, `tiktok_nickname` = название). Токены шифруются как у TikTok. `invalid_grant` → `can_post=false` (нужно переподключить).
+- **Загрузка:** resumable `videos.insert`, чанки 8 MiB из MinIO; `schedules.youtube_session_uri/youtube_offset` переживают рестарт. `init_sent_at` ставится перед последним чанком; потерянный ответ на него → `unconfirmed` (не переотправляется).
+- **Ограничения:** квота ~1600 units на загрузку (10 000/день по умолчанию); у непроверенных (unaudited) проектов видео принудительно `private` — реальная приватность в `youtube_privacy_actual`.
 
 ## DB схема (база naeb)
 

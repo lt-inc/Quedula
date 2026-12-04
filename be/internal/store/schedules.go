@@ -13,16 +13,25 @@ import (
 const scheduleCols = `s.id, s.video_id, s.account_id, s.user_id, s.scheduled_at, s.privacy_level,
 	s.disable_comments, s.disable_duet, s.disable_stitch, s.brand_content_toggle, s.brand_organic_toggle,
 	s.caption, s.status, s.lease_expires_at, s.publish_started_at, s.init_sent_at, s.media_token,
-	s.media_token_expires_at, s.tiktok_publish_id, s.error_message, s.published_at, s.created_at`
+	s.media_token_expires_at, s.tiktok_publish_id, s.error_message, s.published_at, s.created_at,
+	s.platform, s.youtube_title, s.youtube_description, s.youtube_tags, s.youtube_privacy,
+	s.youtube_made_for_kids, s.youtube_category_id, s.youtube_video_id, s.youtube_session_uri,
+	s.youtube_offset, s.youtube_privacy_actual`
 
 func scanSchedule(row interface{ Scan(...any) error }, extra ...any) (*model.Schedule, error) {
 	var s model.Schedule
 	dest := []any{&s.ID, &s.VideoID, &s.AccountID, &s.UserID, &s.ScheduledAt, &s.PrivacyLevel,
 		&s.DisableComments, &s.DisableDuet, &s.DisableStitch, &s.BrandContentToggle, &s.BrandOrganicToggle,
 		&s.Caption, &s.Status, &s.LeaseExpiresAt, &s.PublishStartedAt, &s.InitSentAt, &s.MediaToken,
-		&s.MediaTokenExpiresAt, &s.TikTokPublishID, &s.ErrorMessage, &s.PublishedAt, &s.CreatedAt}
+		&s.MediaTokenExpiresAt, &s.TikTokPublishID, &s.ErrorMessage, &s.PublishedAt, &s.CreatedAt,
+		&s.Platform, &s.YouTubeTitle, &s.YouTubeDescription, &s.YouTubeTags, &s.YouTubePrivacy,
+		&s.YouTubeMadeForKids, &s.YouTubeCategoryID, &s.YouTubeVideoID, &s.YouTubeSessionURI,
+		&s.YouTubeOffset, &s.YouTubePrivacyActual}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, mapErr(err)
+	}
+	if s.YouTubeTags == nil {
+		s.YouTubeTags = []string{}
 	}
 	return &s, nil
 }
@@ -35,7 +44,7 @@ func (s *Store) ScheduleByID(ctx context.Context, id uuid.UUID) (*model.Schedule
 func (s *Store) ScheduleView(ctx context.Context, id uuid.UUID) (*model.ScheduleView, error) {
 	var v model.ScheduleView
 	sch, err := scanSchedule(s.Pool.QueryRow(ctx,
-		`SELECT `+scheduleCols+`, v.title, a.tiktok_username
+		`SELECT `+scheduleCols+`, v.title, CASE WHEN a.platform = 'youtube' THEN COALESCE(a.tiktok_nickname, a.tiktok_username) ELSE a.tiktok_username END
 		 FROM schedules s
 		 JOIN videos v ON s.video_id = v.id
 		 JOIN tiktok_accounts a ON s.account_id = a.id
@@ -55,7 +64,7 @@ type ScheduleFilter struct {
 }
 
 func (s *Store) ListScheduleViews(ctx context.Context, f ScheduleFilter) ([]*model.ScheduleView, error) {
-	q := `SELECT ` + scheduleCols + `, v.title, a.tiktok_username
+	q := `SELECT ` + scheduleCols + `, v.title, CASE WHEN a.platform = 'youtube' THEN COALESCE(a.tiktok_nickname, a.tiktok_username) ELSE a.tiktok_username END
 		FROM schedules s
 		JOIN videos v ON s.video_id = v.id
 		JOIN tiktok_accounts a ON s.account_id = a.id
@@ -99,11 +108,14 @@ func (s *Store) CreateSchedule(ctx context.Context, sc *model.Schedule) error {
 		err := tx.QueryRow(ctx,
 			`INSERT INTO schedules
 			 (user_id, video_id, account_id, scheduled_at, caption, privacy_level, disable_comments,
-			  disable_duet, disable_stitch, brand_content_toggle, brand_organic_toggle)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			  disable_duet, disable_stitch, brand_content_toggle, brand_organic_toggle, platform, youtube_title,
+			  youtube_description, youtube_tags, youtube_privacy, youtube_made_for_kids, youtube_category_id)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
 			 RETURNING id, status, created_at`,
 			sc.UserID, sc.VideoID, sc.AccountID, sc.ScheduledAt, sc.Caption, sc.PrivacyLevel,
-			sc.DisableComments, sc.DisableDuet, sc.DisableStitch, sc.BrandContentToggle, sc.BrandOrganicToggle).
+			sc.DisableComments, sc.DisableDuet, sc.DisableStitch, sc.BrandContentToggle, sc.BrandOrganicToggle,
+			platformOrDefault(sc.Platform), sc.YouTubeTitle, sc.YouTubeDescription, nonNilTags(sc.YouTubeTags),
+			sc.YouTubePrivacy, sc.YouTubeMadeForKids, categoryOrDefault(sc.YouTubeCategoryID)).
 			Scan(&sc.ID, &sc.Status, &sc.CreatedAt)
 		if err != nil {
 			return err
@@ -118,10 +130,14 @@ func (s *Store) CreateSchedule(ctx context.Context, sc *model.Schedule) error {
 func (s *Store) UpdatePendingSchedule(ctx context.Context, sc *model.Schedule) error {
 	tag, err := s.Pool.Exec(ctx,
 		`UPDATE schedules SET scheduled_at=$2, caption=$3, privacy_level=$4, disable_comments=$5,
-		   disable_duet=$6, disable_stitch=$7, brand_content_toggle=$8, brand_organic_toggle=$9
+		   disable_duet=$6, disable_stitch=$7, brand_content_toggle=$8, brand_organic_toggle=$9,
+		   youtube_title=$10, youtube_description=$11, youtube_tags=$12, youtube_privacy=$13,
+		   youtube_made_for_kids=$14, youtube_category_id=$15
 		 WHERE id=$1 AND status='pending'`,
 		sc.ID, sc.ScheduledAt, sc.Caption, sc.PrivacyLevel, sc.DisableComments, sc.DisableDuet,
-		sc.DisableStitch, sc.BrandContentToggle, sc.BrandOrganicToggle)
+		sc.DisableStitch, sc.BrandContentToggle, sc.BrandOrganicToggle,
+		sc.YouTubeTitle, sc.YouTubeDescription, nonNilTags(sc.YouTubeTags), sc.YouTubePrivacy,
+		sc.YouTubeMadeForKids, categoryOrDefault(sc.YouTubeCategoryID))
 	if err != nil {
 		return err
 	}
@@ -148,16 +164,32 @@ func (s *Store) DeleteSchedule(ctx context.Context, id, videoID uuid.UUID) error
 	})
 }
 
+func nonNilTags(t []string) []string {
+	if t == nil {
+		return []string{}
+	}
+	return t
+}
+
+func categoryOrDefault(c string) string {
+	if c == "" {
+		return "22"
+	}
+	return c
+}
+
 // ---- worker ----
 
 // SaveScheduleState persists the fields the publisher changes.
 func (s *Store) SaveScheduleState(ctx context.Context, sc *model.Schedule) error {
 	_, err := s.Pool.Exec(ctx,
 		`UPDATE schedules SET status=$2, lease_expires_at=$3, init_sent_at=$4, media_token=$5,
-		   media_token_expires_at=$6, tiktok_publish_id=$7, error_message=$8, published_at=$9
+		   media_token_expires_at=$6, tiktok_publish_id=$7, error_message=$8, published_at=$9,
+		   youtube_video_id=$10, youtube_session_uri=$11, youtube_offset=$12, youtube_privacy_actual=$13
 		 WHERE id=$1`,
 		sc.ID, sc.Status, sc.LeaseExpiresAt, sc.InitSentAt, sc.MediaToken, sc.MediaTokenExpiresAt,
-		sc.TikTokPublishID, sc.ErrorMessage, sc.PublishedAt)
+		sc.TikTokPublishID, sc.ErrorMessage, sc.PublishedAt,
+		sc.YouTubeVideoID, sc.YouTubeSessionURI, sc.YouTubeOffset, sc.YouTubePrivacyActual)
 	return err
 }
 
@@ -166,8 +198,10 @@ func (s *Store) FinishSchedule(ctx context.Context, sc *model.Schedule, videoID 
 	return s.InTx(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			`UPDATE schedules SET status=$2, error_message=$3, lease_expires_at=NULL,
-			   media_token_expires_at=$4, published_at=$5 WHERE id=$1`,
-			sc.ID, sc.Status, sc.ErrorMessage, sc.MediaTokenExpiresAt, sc.PublishedAt)
+			   media_token_expires_at=$4, published_at=$5, youtube_video_id=$6, youtube_privacy_actual=$7,
+			   youtube_session_uri=NULL WHERE id=$1`,
+			sc.ID, sc.Status, sc.ErrorMessage, sc.MediaTokenExpiresAt, sc.PublishedAt,
+			sc.YouTubeVideoID, sc.YouTubePrivacyActual)
 		if err != nil {
 			return err
 		}
@@ -196,16 +230,19 @@ type StuckSchedule struct {
 	ID         uuid.UUID
 	VideoID    uuid.UUID
 	InitSentAt *time.Time
+	Platform   string
+	// YouTubeVideoID is set when the upload already finished.
+	YouTubeVideoID *string
 }
 
 // RecoverStuck handles claimed schedules whose worker died before init finished.
 // decide maps each one to "retry" (back to pending) or anything else (unconfirmed).
-func (s *Store) RecoverStuck(ctx context.Context, unconfirmedMsg string,
+func (s *Store) RecoverStuck(ctx context.Context, unconfirmedMsg, youtubeUnconfirmedMsg string,
 	decide func(StuckSchedule) string) (retried, unconfirmed []uuid.UUID, err error) {
 
 	err = s.InTx(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx,
-			`SELECT id, video_id, init_sent_at FROM schedules
+			`SELECT id, video_id, init_sent_at, platform, youtube_video_id FROM schedules
 			 WHERE status = 'publishing' AND tiktok_publish_id IS NULL
 			   AND (lease_expires_at IS NULL OR lease_expires_at < now())
 			 FOR UPDATE SKIP LOCKED`)
@@ -215,7 +252,7 @@ func (s *Store) RecoverStuck(ctx context.Context, unconfirmedMsg string,
 		var stuck []StuckSchedule
 		for rows.Next() {
 			var st StuckSchedule
-			if err := rows.Scan(&st.ID, &st.VideoID, &st.InitSentAt); err != nil {
+			if err := rows.Scan(&st.ID, &st.VideoID, &st.InitSentAt, &st.Platform, &st.YouTubeVideoID); err != nil {
 				rows.Close()
 				return err
 			}
@@ -226,6 +263,10 @@ func (s *Store) RecoverStuck(ctx context.Context, unconfirmedMsg string,
 			return err
 		}
 		for _, st := range stuck {
+			msg := unconfirmedMsg
+			if st.Platform == model.PlatformYouTube {
+				msg = youtubeUnconfirmedMsg
+			}
 			if decide(st) == "retry" {
 				if _, err := tx.Exec(ctx,
 					`UPDATE schedules SET status='pending', lease_expires_at=NULL WHERE id=$1`, st.ID); err != nil {
@@ -239,7 +280,7 @@ func (s *Store) RecoverStuck(ctx context.Context, unconfirmedMsg string,
 			} else {
 				if _, err := tx.Exec(ctx,
 					`UPDATE schedules SET status='unconfirmed', error_message=$2, lease_expires_at=NULL WHERE id=$1`,
-					st.ID, unconfirmedMsg); err != nil {
+					st.ID, msg); err != nil {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `UPDATE videos SET status='unconfirmed' WHERE id=$1`, st.VideoID); err != nil {
