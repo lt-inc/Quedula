@@ -12,6 +12,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/config"
 	"github.com/lt-inc/naebalus/be/internal/crypto"
 	"github.com/lt-inc/naebalus/be/internal/editor"
+	"github.com/lt-inc/naebalus/be/internal/ltid"
 	"github.com/lt-inc/naebalus/be/internal/mail"
 	"github.com/lt-inc/naebalus/be/internal/obs"
 	"github.com/lt-inc/naebalus/be/internal/publisher"
@@ -29,6 +30,7 @@ type Server struct {
 	box     *crypto.Box
 	storage *storage.Storage
 	mailer  *mail.Mailer
+	ltid    *ltid.Client
 	pub     *publisher.Publisher
 	tiktok  *tiktok.Client
 	yt      *youtube.Client
@@ -63,7 +65,8 @@ type Deps struct {
 
 func New(d Deps) *Server {
 	return &Server{
-		cfg: d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
+		ltid: ltid.New(*d.Config),
+		cfg:  d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
 		pub: d.Pub, tiktok: d.TikTok, yt: d.YouTube, metrics: d.Metrics, bg: d.Background,
 		luts: d.LUTs, planner: d.Planner, previewSem: make(chan struct{}, 4),
 	}
@@ -80,6 +83,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /metrics", promhttp.HandlerFor(s.metrics.Registry, promhttp.HandlerOpts{}))
 
 	// auth
+	mux.HandleFunc("GET /auth/methods", s.h(s.authMethods))
+	mux.HandleFunc("GET /auth/ltid", s.h(s.startLtID))
+	mux.HandleFunc("GET /auth/ltid/callback", s.h(s.callbackLtID))
 	mux.HandleFunc("POST /auth/register", s.h(s.register))
 	mux.HandleFunc("POST /auth/login", s.h(s.login))
 	mux.HandleFunc("POST /auth/refresh", s.h(s.refresh))
@@ -111,6 +117,21 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /videos/{id}/preview", s.authed(s.preview))
 	mux.HandleFunc("GET /videos/{id}/download", s.authed(s.download))
 	mux.HandleFunc("DELETE /videos/{id}", s.authed(s.deleteVideo))
+
+	// Publishing API settings are managed by the signed-in Quedula user.
+	mux.HandleFunc("GET /auth/publishing", s.authed(s.publishingSettings))
+	mux.HandleFunc("POST /auth/publishing/keys", s.authed(s.createPublishingKey))
+	mux.HandleFunc("DELETE /auth/publishing/keys/{id}", s.authed(s.revokePublishingKey))
+	mux.HandleFunc("PATCH /auth/publishing/accounts", s.authed(s.selectAPIAccounts))
+
+	mux.HandleFunc("GET /v1/accounts", s.publishingAuthed(s.publishingAccounts))
+	mux.HandleFunc("POST /v1/videos/upload", s.publishingAuthed(s.uploadVideo))
+	mux.HandleFunc("POST /v1/schedules", s.publishingAuthed(s.createPublishingSchedule))
+	mux.HandleFunc("GET /v1/schedules", s.publishingAuthed(s.listSchedules))
+	mux.HandleFunc("GET /v1/schedules/{id}/status", s.publishingAuthed(s.scheduleStatus))
+	mux.HandleFunc("PATCH /v1/schedules/{id}", s.publishingAuthed(s.updateSchedule))
+	mux.HandleFunc("DELETE /v1/schedules/{id}", s.publishingAuthed(s.cancelSchedule))
+	mux.HandleFunc("POST /schedules/{id}/resume", s.authed(s.resumeSchedule))
 
 	// schedules
 	mux.HandleFunc("POST /schedules", s.authed(s.createSchedule))

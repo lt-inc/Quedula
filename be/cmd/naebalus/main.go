@@ -18,6 +18,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/crypto"
 	"github.com/lt-inc/naebalus/be/internal/editor"
 	"github.com/lt-inc/naebalus/be/internal/llmctl"
+	"github.com/lt-inc/naebalus/be/internal/ltid"
 	"github.com/lt-inc/naebalus/be/internal/mail"
 	"github.com/lt-inc/naebalus/be/internal/migrate"
 	"github.com/lt-inc/naebalus/be/internal/obs"
@@ -107,6 +108,7 @@ func run() error {
 		slog.Info("YouTube publishing disabled: GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET not set")
 	}
 	pub.SetYouTube(yt)
+	pub.SetLtID(ltid.New(*cfg))
 	pub.OnFinish = metrics.PublishFinished
 
 	luts := editor.NewLUTStore(cfg.EditorLUTDir)

@@ -84,7 +84,7 @@ func (s *Store) SaveVideoDuration(ctx context.Context, id uuid.UUID, sec int) er
 
 func (s *Store) DeleteVideo(ctx context.Context, id uuid.UUID) error {
 	_, err := s.Pool.Exec(ctx, `DELETE FROM videos WHERE id = $1`, id)
-	return err
+	return mapErr(err)
 }
 
 // VideoKeysByUser lists the MinIO object keys (video + thumbnail) of a user.

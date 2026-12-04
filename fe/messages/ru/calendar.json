@@ -6,6 +6,8 @@
   },
   "publicationCalendar": {
     "status": {
+      "paused": "На паузе",
+      "cancelled": "Отменена",
       "pending": "Ожидает",
       "publishing": "Публикуется",
       "published": "Опубликовано",
@@ -59,6 +61,7 @@
       "whoCanView": "Кто может смотреть",
       "processing": "Обрабатывается в TikTok. Пост может появиться в профиле через несколько минут.",
       "moveTo": "Перенести на",
+      "resume": "Возобновить",
       "reschedule": "Перенести",
       "cancelPost": "Отменить пост"
     }

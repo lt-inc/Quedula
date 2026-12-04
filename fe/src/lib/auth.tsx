@@ -8,6 +8,7 @@ interface User {
   email: string;
   name: string | null;
   email_verified: boolean;
+  ltid_linked?: boolean;
 }
 
 interface AuthContextValue {

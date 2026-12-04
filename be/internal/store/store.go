@@ -16,6 +16,8 @@ var ErrNotFound = errors.New("not found")
 // ErrConflict is returned on a unique-constraint violation.
 var ErrConflict = errors.New("conflict")
 
+var ErrPublishingInFlight = errors.New("publishing is still in progress")
+
 type Store struct {
 	Pool *pgxpool.Pool
 }
@@ -37,8 +39,13 @@ func mapErr(err error) error {
 		return ErrNotFound
 	}
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		return ErrConflict
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			return ErrConflict
+		case "55000":
+			return ErrPublishingInFlight
+		}
 	}
 	return err
 }

@@ -279,6 +279,9 @@ func (p *Publisher) startYouTube(ctx context.Context, sc *model.Schedule) error 
 		n := min(int64(youtube.ChunkSize), size-off)
 		final := off+n == size
 		if final {
+			if allowed, err := p.checkDispatch(ctx, sc); !allowed || err != nil {
+				return err
+			}
 			// Point of no return: from here a lost answer must not trigger a re-send.
 			now := time.Now()
 			sc.InitSentAt = &now
@@ -353,7 +356,14 @@ func (p *Publisher) startYouTube(ctx context.Context, sc *model.Schedule) error 
 		sc.YouTubePrivacyActual = &privacy
 	}
 	if err := p.store.SaveScheduleState(context.WithoutCancel(ctx), sc); err != nil {
+		if sc.ViaAPI {
+			return err
+		}
 		slog.Error("failed to store YouTube video id", "schedule", sc.ID, "video_id", id, "err", err)
+	}
+	if sc.ViaAPI {
+		// The provider accepted the upload. Keep the reservation until processing is confirmed.
+		return nil
 	}
 	slog.Info("schedule uploaded to YouTube", "schedule", sc.ID, "video_id", id, "privacy", privacy)
 	p.finish(sc, video, model.StatusPublished, "")

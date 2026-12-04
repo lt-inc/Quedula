@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import { apiPatch, apiPost } from '@/lib/api';
+import PublishingAPISettings from '@/components/auth/PublishingAPISettings';
 import AuthGuard from '@/components/auth/AuthGuard';
 import Card, { CardHeader } from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
@@ -105,7 +106,7 @@ export default function SettingsPage() {
         method: 'DELETE',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: deletePw }),
+        body: JSON.stringify(user?.ltid_linked ? { confirmation_email: deletePw } : { password: deletePw }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -129,6 +130,8 @@ export default function SettingsPage() {
             {t('subtitle')}
           </p>
         </div>
+
+        <PublishingAPISettings />
 
         {/* Profile */}
         <Card padding="md" className="mb-5">
@@ -228,11 +231,11 @@ export default function SettingsPage() {
           ) : (
             <div className="flex flex-col gap-3">
               <Input
-                label={t('danger.confirmPassword')}
-                type="password"
+                label={t(user?.ltid_linked ? 'danger.confirmEmail' : 'danger.confirmPassword')}
+                type={user?.ltid_linked ? 'email' : 'password'}
                 value={deletePw}
                 onChange={(e) => setDeletePw(e.target.value)}
-                placeholder={t('danger.enterPassword')}
+                placeholder={user?.ltid_linked ? user.email : t('danger.enterPassword')}
                 required
               />
               {deleteErr && <p className="text-sm text-[#f05252]">{deleteErr}</p>}
