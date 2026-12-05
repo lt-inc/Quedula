@@ -236,7 +236,8 @@ jobs:
         with:
           args: logs deployment/naeb-editor-gpu -n admin --tail=100 --all-containers
 
-      - name: Diagnose editor GPU worker (node)
+
+      - name: Diagnose editor GPU worker (events)
         if: failure()
         uses: actions-hub/kubectl@master
         env:
@@ -244,4 +245,4 @@ jobs:
           KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
           KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
         with:
-          args: describe node ru-lt-inc
+          args: get events -n admin --sort-by=.lastTimestamp
