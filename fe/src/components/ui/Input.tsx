@@ -1,7 +1,16 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { cn } from '@/lib/utils';
+
+/** Shared field look: square, on the paper, a 1px muted edge, azure on focus. Use for selects too. */
+export const fieldClasses =
+  'w-full bg-paper text-ink text-sm border border-rule-2 rounded-card px-3 py-2.5 outline-none ' +
+  'placeholder:text-muted hover:border-muted focus-visible:border-accent focus-visible:outline-none ' +
+  'transition-colors duration-micro ease-out ' +
+  'disabled:opacity-50 disabled:cursor-not-allowed aria-[invalid=true]:border-error';
+
+export const labelClasses = 'text-sm font-medium text-ink-2';
 
 interface InputProps {
   label?: string;
@@ -18,6 +27,8 @@ interface InputProps {
   className?: string;
   name?: string;
   min?: string;
+  autoComplete?: string;
+  id?: string;
 }
 
 export default function Input({
@@ -35,29 +46,25 @@ export default function Input({
   className,
   name,
   min,
+  autoComplete,
+  id,
 }: InputProps) {
-  const inputBase = cn(
-    'w-full bg-surface-darkest text-text-light text-sm',
-    'border border-[rgb(97,104,117)] rounded-comfortable',
-    'px-[11px] py-[11px] outline-none',
-    'placeholder:text-text-helper',
-    'focus:border-action-blue focus:ring-1 focus:ring-action-blue/20',
-    'transition-colors duration-150',
-    disabled && 'opacity-50 cursor-not-allowed',
-    error && 'border-[#f05252] focus:border-[#f05252] focus:ring-[#f05252]/20',
-    className,
-  );
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  const describedBy = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
+  const classes = cn(fieldClasses, className);
 
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label className="text-xs font-medium text-text-secondary tracking-wide">
+        <label htmlFor={fieldId} className={labelClasses}>
           {label}
-          {required && <span className="text-[#f05252] ml-0.5">*</span>}
+          {required && <span className="text-error ml-0.5" aria-hidden="true">*</span>}
         </label>
       )}
       {multiline ? (
         <textarea
+          id={fieldId}
           name={name}
           value={value}
           onChange={onChange as React.ChangeEventHandler<HTMLTextAreaElement>}
@@ -65,10 +72,13 @@ export default function Input({
           required={required}
           disabled={disabled}
           rows={rows}
-          className={cn(inputBase, 'resize-none leading-relaxed')}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={cn(classes, 'resize-y leading-relaxed')}
         />
       ) : (
         <input
+          id={fieldId}
           name={name}
           type={type}
           value={value}
@@ -77,14 +87,17 @@ export default function Input({
           required={required}
           disabled={disabled}
           min={min}
-          className={inputBase}
+          autoComplete={autoComplete}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={classes}
         />
       )}
       {hint && !error && (
-        <p className="text-xs text-text-helper">{hint}</p>
+        <p id={`${fieldId}-hint`} className="text-xs text-muted">{hint}</p>
       )}
       {error && (
-        <p className="text-xs text-[#f05252]">{error}</p>
+        <p id={`${fieldId}-error`} className="text-xs text-error" role="alert">{error}</p>
       )}
     </div>
   );

@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { useTranslations } from 'next-intl';
 import LanguageSwitcher from './LanguageSwitcher';
+import { buttonClasses } from '@/components/ui/Button';
 
 // The Studio tab is hidden for now; the /studio route itself is untouched.
-const links = [
+export const navLinks = [
   { href: '/dashboard', key: 'dashboard' },
   { href: '/accounts', key: 'accounts' },
   { href: '/upload', key: 'upload' },
@@ -19,71 +21,120 @@ const links = [
   { href: '/settings', key: 'settings' },
 ] as const;
 
-export default function Nav() {
+function Wordmark() {
+  return (
+    <Link href="/" className="flex items-center gap-2 shrink-0 -mx-1 px-1 py-1">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo-light.png" alt="" width={22} height={22} className="shrink-0" />
+      <span className="display text-base text-ink">Quedula</span>
+    </Link>
+  );
+}
+
+function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
-  const { user, loading, logout } = useAuth();
+  return (
+    <ul className="flex flex-col gap-px">
+      {navLinks.map((link) => {
+        const active = pathname === link.href || pathname.startsWith(link.href + '/');
+        return (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex items-center h-10 px-3 text-sm transition-colors duration-micro ease-out',
+                active ? 'bg-paper-3 text-ink' : 'text-muted hover:text-ink hover:bg-paper-3',
+              )}
+            >
+              {t(link.key)}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function AccountFoot() {
+  const t = useTranslations('nav');
+  const { user, logout } = useAuth();
+  if (!user) return null;
+  return (
+    <div className="flex flex-col gap-3 border-t border-rule pt-4">
+      <p className="text-xs text-muted truncate" title={user.email}>
+        {t('signedInAs', { email: user.email })}
+      </p>
+      <div className="flex items-center justify-between gap-2">
+        <LanguageSwitcher />
+        <button type="button" onClick={() => logout()} className={buttonClasses('ghost', 'sm')}>
+          {t('logout')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Signed in: a sidebar at 60rem and up, a bar with a menu below it. Signed out: a top bar. */
+export default function Nav() {
+  const t = useTranslations('nav');
+  const { user, loading } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  if (!loading && user) {
+    return (
+      <>
+        <aside className="hidden min-[960px]:flex fixed inset-y-0 left-0 z-sticky-nav w-sidebar flex-col gap-8 bg-paper-2 px-4 py-5">
+          <Wordmark />
+          <nav aria-label={t('mainNav')} className="flex-1 overflow-y-auto -mx-1 px-1">
+            <NavList />
+          </nav>
+          <AccountFoot />
+        </aside>
+
+        <header className="min-[960px]:hidden sticky top-0 z-sticky-nav bg-paper-2">
+          <div className="h-shell-bar px-4 flex items-center justify-between gap-4">
+            <Wordmark />
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              onClick={() => setMenuOpen((o) => !o)}
+              className={buttonClasses('secondary', 'sm')}
+            >
+              {t('menu')}
+            </button>
+          </div>
+          {menuOpen && (
+            <div id="mobile-nav" className="border-t border-rule px-4 py-4 flex flex-col gap-6 max-h-[calc(100dvh-var(--shell-bar))] overflow-y-auto">
+              <nav aria-label={t('mainNav')}>
+                <NavList onNavigate={() => setMenuOpen(false)} />
+              </nav>
+              <AccountFoot />
+            </div>
+          )}
+        </header>
+      </>
+    );
+  }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border-subtle bg-surface-darkest/80 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-light.png" alt="Quedula" width={24} height={24} className="shrink-0" />
-          <span className="text-sm font-semibold text-text-light tracking-tight">
-            Quedula
-          </span>
-        </Link>
-
-        {/* Nav links — only when authenticated */}
-        {!loading && user && (
-          <nav className="flex items-center gap-1 min-w-0 overflow-x-auto">
-            {links.map((link) => {
-              const active = pathname === link.href || pathname.startsWith(link.href + '/');
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={cn(
-                    'px-3 py-1.5 rounded-standard text-sm whitespace-nowrap transition-colors duration-150',
-                    active
-                      ? 'text-text-light bg-[rgba(178,182,189,0.1)]'
-                      : 'text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]',
-                  )}
-                >
-                  {t(link.key)}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
-
-        {/* Right side */}
-        <div className="flex items-center gap-3 shrink-0">
+    <header className="sticky top-0 z-sticky-nav bar-translucent">
+      <div className="max-w-container mx-auto px-4 sm:px-6 h-shell-bar flex items-center justify-between gap-4">
+        <Wordmark />
+        <div className="flex items-center gap-2">
           <LanguageSwitcher />
-          {loading ? null : user ? (
+          {!loading && (
             <>
-              <span className="hidden md:inline text-sm text-text-helper">{user.email}</span>
-              <button
-                onClick={() => logout()}
-                className="text-sm px-3 py-1.5 rounded-standard text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)] transition-colors duration-150"
-              >
-                {t('logout')}
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="text-sm px-3 py-1.5 rounded-standard text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)] transition-colors duration-150"
-              >
+              <Link href="/login" className={buttonClasses('ghost', 'sm')}>
                 {t('login')}
               </Link>
-              <Link
-                href="/register"
-                className="text-sm px-[15px] py-[9px] rounded-comfortable bg-action-blue text-white font-medium hover:bg-[#0a50e0] transition-colors duration-150 border border-[rgba(16,96,255,0.5)]"
-              >
+              <Link href="/register" className={buttonClasses('primary', 'sm')}>
                 {t('signUp')}
               </Link>
             </>

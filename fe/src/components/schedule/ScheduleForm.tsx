@@ -11,17 +11,19 @@
  * For a YouTube account sections 3-5 are replaced by title/description/tags and visibility.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Account, Video } from '@/lib/api';
 import { apiGet, apiPost, getVideoPreviewUrl } from '@/lib/api';
 import { buildCaption, MAX_CAPTION_LENGTH } from '@/lib/caption';
 import { usePrivacyLabel } from '@/lib/privacy';
-import { formatDuration, toLocalDatetimeInput } from '@/lib/utils';
+import { cn, formatDuration, toLocalDatetimeInput } from '@/lib/utils';
 import { useFormatters } from '@/lib/useFormatters';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
-import Spinner from '@/components/ui/Spinner';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import HelpTip from '@/components/ui/HelpTip';
+import { fieldClasses, labelClasses } from '@/components/ui/Input';
+import Skeleton from '@/components/ui/Skeleton';
 import PrivacySelect from '@/components/schedule/PrivacySelect';
 
 const MUSIC_USAGE_URL = 'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
@@ -47,6 +49,7 @@ function Checkbox({
   onChange,
   disabled,
   title,
+  help,
 }: {
   label: string;
   description?: string;
@@ -54,42 +57,40 @@ function Checkbox({
   onChange: (v: boolean) => void;
   disabled?: boolean;
   title?: string;
+  /** Shown in a HelpTip beside the label (outside the <label>, so it never toggles the box). */
+  help?: string;
 }) {
   return (
-    <label
-      title={title}
-      className={`flex items-start gap-2.5 group ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-    >
-      <div className="relative w-4 h-4 shrink-0 mt-0.5">
+    <span className="flex items-start gap-2">
+      <label
+        title={title}
+        className={cn('flex items-start gap-2.5 group', disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer')}
+      >
         <input
           type="checkbox"
           checked={checked}
           onChange={(e) => !disabled && onChange(e.target.checked)}
           disabled={disabled}
-          className="peer sr-only"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
         />
-        <div className="w-4 h-4 rounded-subtle border border-[rgb(97,104,117)] bg-surface-darkest peer-checked:bg-action-blue peer-checked:border-action-blue transition-colors" />
-        <svg
-          className="absolute inset-0 m-auto w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"
-          viewBox="0 0 10 10" fill="none"
-        >
-          <path d="M2 5l2.5 2.5L8 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </div>
-      <span className="flex flex-col">
-        <span className="text-sm text-text-secondary group-hover:text-text-light transition-colors">{label}</span>
-        {description && <span className="text-xs text-text-helper">{description}</span>}
-      </span>
-    </label>
+        <span className="flex flex-col">
+          <span className="text-sm text-ink-2 group-hover:text-ink transition-colors duration-micro">{label}</span>
+          {description && <span className="text-xs text-muted">{description}</span>}
+        </span>
+      </label>
+      {help && <HelpTip>{help}</HelpTip>}
+    </span>
   );
 }
 
+/** One step of the composer: a hairline, its number and title, then the controls. aria-label makes it a named region. */
 function Section({ step, title, children }: { step: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3" aria-label={title}>
-      <p className="text-xs font-medium text-text-secondary tracking-wide">
-        <span className="text-text-helper mr-1.5">{step}.</span>{title}
-      </p>
+    <section className="border-t border-rule pt-5 space-y-3" aria-label={title}>
+      <h3 className="flex items-baseline gap-2 text-base text-ink">
+        <span className="text-sm text-muted tabular-nums">{step}</span>
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -103,8 +104,23 @@ function utf8Length(s: string): number {
   return new TextEncoder().encode(s).length;
 }
 
+type TimePreset = 'h1' | 'h3' | 'tomorrowNoon' | 'tomorrowEvening';
+
+function presetDate(kind: TimePreset): Date {
+  const now = new Date();
+  if (kind === 'h1') return new Date(now.getTime() + 60 * 60 * 1000);
+  if (kind === 'h3') return new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, kind === 'tomorrowNoon' ? 12 : 18, 0);
+}
+
+/** The default publish time: a quarter of an hour ahead, so it is still in the future when the form is sent. */
+function defaultPublishTime(): string {
+  return toLocalDatetimeInput(new Date(Date.now() + 15 * 60 * 1000).toISOString());
+}
+
 export default function ScheduleForm({ preselectedVideoId, onScheduled }: ScheduleFormProps) {
   const t = useTranslations('scheduleForm');
+  const tu = useTranslations('ui');
   const locale = useLocale();
   const { formatBytes } = useFormatters();
   const privacyLabel = usePrivacyLabel();
@@ -112,6 +128,8 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [videos, setVideos] = useState<Video[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [refreshingCreator, setRefreshingCreator] = useState(false);
 
   const [videoId, setVideoId] = useState(preselectedVideoId ?? '');
@@ -141,6 +159,8 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [timeError, setTimeError] = useState('');
+  const timeInputRef = useRef<HTMLInputElement>(null);
 
   const selectedAccount = accounts.find((a) => a.id === accountId) || null;
   const selectedVideo = videos.find((v) => v.id === videoId) || null;
@@ -177,13 +197,14 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
   const ytBadChars = /[<>]/.test(ytTitle + ytDescription + ytTags);
 
   useEffect(() => {
-    const nowStr = toLocalDatetimeInput();
-    setScheduledAt(nowStr);
-    setMinAt(nowStr);
+    setScheduledAt(defaultPublishTime());
+    setMinAt(toLocalDatetimeInput());
   }, []);
 
   // Point 1a: fetch the latest creator info every time the composer renders.
   useEffect(() => {
+    setLoadingData(true);
+    setLoadError('');
     Promise.all([apiGet<Account[]>('/accounts?fresh=true'), apiGet<Video[]>('/videos')])
       .then(([accs, vids]) => {
         setAccounts(accs);
@@ -191,9 +212,9 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         if (accs.length === 1) setAccountId(accs[0].id);
         if (!preselectedVideoId && vids.length === 1) setVideoId(vids[0].id);
       })
-      .catch((e) => setError((e as Error).message))
+      .catch((e) => setLoadError((e as Error).message))
       .finally(() => setLoadingData(false));
-  }, [preselectedVideoId]);
+  }, [preselectedVideoId, reloadKey]);
 
   // Prefill the caption / YouTube details from the video's metadata; the user can edit them freely.
   useEffect(() => {
@@ -239,7 +260,6 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       if (ytTooManyTags) return t('errors.ytTooManyTags', { max: YT_MAX_TAGS });
       if (ytTagsTooLong) return t('errors.ytTagsTooLong', { max: YT_MAX_TAGS_CHARS });
       if (!privacy) return t('errors.chooseVisibility');
-      if (!scheduledAt) return t('errors.chooseTime');
       return null;
     }
     if (durationTooLong) return t('errors.durationTooLong');
@@ -247,15 +267,40 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
     if (!privacy) return t('errors.choosePrivacy');
     if (commercialSelectionMissing) return commercialRequiredHint;
     if (brandContent && privacy === 'SELF_ONLY') return brandedPrivateHint;
-    if (!scheduledAt) return t('errors.chooseTime');
     return null;
+  }
+
+  /** The publish time is checked at submit: a time picked earlier can have passed while the form was filled. */
+  function validateTime(): string | null {
+    if (!scheduledAt) return t('errors.chooseTime');
+    const at = new Date(scheduledAt).getTime();
+    if (!Number.isFinite(at) || at <= Date.now()) return t('errors.pastTime');
+    return null;
+  }
+
+  function showTimeError(message: string) {
+    setTimeError(message);
+    setMinAt(toLocalDatetimeInput());
+    timeInputRef.current?.focus();
+  }
+
+  function applyPreset(kind: TimePreset) {
+    setScheduledAt(toLocalDatetimeInput(presetDate(kind).toISOString()));
+    setMinAt(toLocalDatetimeInput());
+    setTimeError('');
   }
 
   async function submitSchedule() {
     const validationError = validateForm();
-    setConfirmOpen(false);
     if (validationError) {
+      setConfirmOpen(false);
       setError(validationError);
+      return;
+    }
+    const timeProblem = validateTime();
+    if (timeProblem) {
+      setConfirmOpen(false);
+      showTimeError(timeProblem);
       return;
     }
     setSuccess(false);
@@ -287,8 +332,10 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
           brand_organic_toggle: commercialToggle && brandOrganic,
         });
       }
+      setConfirmOpen(false);
       setVideoId('');
-      setScheduledAt(toLocalDatetimeInput());
+      setScheduledAt(defaultPublishTime());
+      setMinAt(toLocalDatetimeInput());
       setPrivacy('');
       setAllowComment(false);
       setAllowDuet(false);
@@ -300,6 +347,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       if (onScheduled) onScheduled();
       setSuccess(true);
     } catch (e) {
+      setConfirmOpen(false);
       setError((e as Error).message);
     } finally {
       setSubmitting(false);
@@ -314,21 +362,41 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       return;
     }
     setError('');
+    const timeProblem = validateTime();
+    if (timeProblem) {
+      showTimeError(timeProblem);
+      return;
+    }
+    setTimeError('');
     setConfirmOpen(true);
   }
 
   if (loadingData) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Spinner size={20} color="#656a76" />
+      <div className="space-y-6" aria-busy="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="border-t border-rule pt-5 space-y-3">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-10 w-full max-w-xl" />
+          </div>
+        ))}
       </div>
     );
   }
 
-  const selectBase =
-    'w-full bg-surface-darkest text-text-light text-sm border border-[rgb(97,104,117)] rounded-comfortable px-[11px] py-[11px] outline-none focus:border-action-blue transition-colors duration-150 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-  const textBase =
-    'w-full bg-surface-darkest text-text-light text-sm border border-[rgb(97,104,117)] rounded-comfortable px-[11px] py-[11px] outline-none focus:border-action-blue transition-colors duration-150';
+  if (loadError) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 py-6">
+        <p className="text-sm text-error">{tu('loadError')}</p>
+        <p className="text-xs text-muted">{loadError}</p>
+        <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+          {tu('retry')}
+        </Button>
+      </div>
+    );
+  }
+
+  const selectClasses = cn(fieldClasses, 'cursor-pointer');
 
   const accountName = (a: Account): string =>
     a.platform === 'youtube'
@@ -371,19 +439,30 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
     ? t('errors.captionTooLong', { max: MAX_CAPTION_LENGTH })
     : undefined;
 
-  const linkClass = 'text-link-blue hover:underline';
+  const linkClass =
+    'text-ink underline decoration-rule-2 underline-offset-2 hover:text-accent hover:decoration-accent transition-colors duration-micro';
   const extLink = (href: string) => (chunks: React.ReactNode) => (
     <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
       {chunks}
     </a>
   );
+  const countClass = (over: boolean) => cn('text-xs tabular-nums', over ? 'text-error' : 'text-muted');
+  const clockLabel = (hour: number) =>
+    new Date(2000, 0, 1, hour, 0).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const presets: { kind: TimePreset; label: string }[] = [
+    { kind: 'h1', label: t('time.plusHours', { count: 1 }) },
+    { kind: 'h3', label: t('time.plusHours', { count: 3 }) },
+    { kind: 'tomorrowNoon', label: t('time.tomorrowAt', { time: clockLabel(12) }) },
+    { kind: 'tomorrowEvening', label: t('time.tomorrowAt', { time: clockLabel(18) }) },
+  ];
+  const showPreview = Boolean(selectedVideo && previewUrl);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className={cn('relative space-y-6', showPreview && 'lg:pr-72')}>
       {/* ---- 1. Creator ---- */}
       <Section step={1} title={hasYoutube ? t('section.accountAny') : t('section.accountTikTok')}>
         {accounts.length === 0 ? (
-          <p className="text-sm text-text-helper">
+          <p className="text-sm text-muted">
             {t.rich('account.none', {
               link: (chunks) => <a href="/accounts" className={linkClass}>{chunks}</a>,
             })}
@@ -395,7 +474,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
                 aria-label={hasYoutube ? t('account.ariaAny') : t('account.ariaTikTok')}
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className={selectBase}
+                className={cn(selectClasses, 'max-w-xl')}
               >
                 <option value="">{t('account.select')}</option>
                 {accounts.map((a) => (
@@ -406,34 +485,31 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
               </select>
             )}
             {selectedAccount && (
-              <div
-                data-testid="creator-card"
-                className="flex items-center gap-3 rounded-lg border border-border-subtle bg-[rgba(178,182,189,0.04)] p-3"
-              >
+              <div data-testid="creator-card" className="flex items-center gap-3 max-w-xl">
                 {selectedAccount.avatar_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={selectedAccount.avatar_url} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-surface-darkest shrink-0" />
+                  <div className="w-10 h-10 rounded-full bg-paper-3 shrink-0" aria-hidden="true" />
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-text-light truncate">
+                  <p className="text-sm font-medium text-ink truncate">
                     {t.rich('account.postingAs', {
                       name: () => <span data-testid="creator-nickname">{creatorName}</span>,
                     })}
                   </p>
-                  <p className="text-xs text-text-helper truncate">
-                    {isYoutube ? t('platform.youtube') : `@${selectedAccount.tiktok_username}`}
-                    {!isYoutube &&
-                      selectedAccount.max_video_duration_sec != null &&
-                      ` · ${t('account.maxLength', { duration: formatDuration(selectedAccount.max_video_duration_sec) })}`}
+                  <p className="flex flex-wrap gap-x-3 text-xs text-muted">
+                    <span className="truncate">{isYoutube ? t('platform.youtube') : `@${selectedAccount.tiktok_username}`}</span>
+                    {!isYoutube && selectedAccount.max_video_duration_sec != null && (
+                      <span className="tabular-nums">
+                        {t('account.maxLength', { duration: formatDuration(selectedAccount.max_video_duration_sec) })}
+                      </span>
+                    )}
                   </p>
                   {creatorBlocked ? (
-                    <p className="text-xs text-[#f87171] mt-0.5">
-                      {selectedAccount.can_post_reason || cannotPostText}
-                    </p>
+                    <p className="text-xs text-error mt-0.5">{selectedAccount.can_post_reason || cannotPostText}</p>
                   ) : (
-                    <p className="text-xs text-[#4ade80] mt-0.5">{t('account.ready')}</p>
+                    <p className="text-xs text-success mt-0.5">{t('account.ready')}</p>
                   )}
                 </div>
                 <Button type="button" variant="secondary" size="sm" loading={refreshingCreator} onClick={refreshCreator}>
@@ -448,30 +524,36 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       {/* ---- 2. Video ---- */}
       <Section step={2} title={t('section.video')}>
         {videos.length === 0 ? (
-          <p className="text-sm text-text-helper">
+          <p className="text-sm text-muted">
             {t.rich('video.none', {
               link: (chunks) => <a href="/upload" className={linkClass}>{chunks}</a>,
             })}
           </p>
         ) : (
-          <select aria-label={t('video.aria')} value={videoId} onChange={(e) => setVideoId(e.target.value)} className={selectBase}>
+          <select
+            aria-label={t('video.aria')}
+            value={videoId}
+            onChange={(e) => setVideoId(e.target.value)}
+            className={cn(selectClasses, 'max-w-xl')}
+          >
             <option value="">{t('video.select')}</option>
             {videos.map((v) => (
               <option key={v.id} value={v.id}>{v.title}</option>
             ))}
           </select>
         )}
-        {selectedVideo && previewUrl && (
-          <div data-testid="video-preview" className="rounded-lg bg-[rgba(178,182,189,0.04)] border border-border-subtle p-3 space-y-2">
-            <video src={previewUrl} controls preload="metadata" className="w-full rounded max-h-[320px] bg-black" />
-            <div className="flex items-center gap-3 text-xs text-text-helper">
+        {/* On wide screens the preview sits beside the fields, in the form's right gutter. */}
+        {showPreview && selectedVideo && previewUrl && (
+          <div data-testid="video-preview" className="space-y-2 max-w-xs lg:absolute lg:right-0 lg:top-0 lg:w-64">
+            <video src={previewUrl} poster={selectedVideo.thumbnail_url ?? undefined} controls preload="metadata" className="w-full max-h-[480px] object-contain bg-paper" />
+            <div className="flex items-center gap-3 text-xs text-muted tabular-nums">
               {selectedVideo.duration_sec != null && <span>{formatDuration(selectedVideo.duration_sec)}</span>}
               {selectedVideo.size_bytes != null && <span>{formatBytes(selectedVideo.size_bytes)}</span>}
             </div>
           </div>
         )}
         {durationTooLong && selectedAccount && selectedVideo && (
-          <p className="text-xs text-[#f87171] bg-[rgba(240,82,82,0.08)] border border-[rgba(240,82,82,0.2)] rounded-standard px-3 py-2">
+          <p role="alert" className="text-xs text-error max-w-xl">
             {t('video.tooLong', {
               duration: formatDuration(selectedVideo.duration_sec!),
               name: creatorName,
@@ -485,43 +567,49 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         <>
           {/* ---- 3 (YouTube). Title, description, tags ---- */}
           <Section step={3} title={t('section.ytDetails')}>
-            <div className="space-y-1">
-              <label htmlFor="yt-title" className="text-xs font-medium text-text-secondary">{t('youtube.title')}</label>
+            <div className="space-y-1.5 max-w-xl">
+              <label htmlFor="yt-title" className={labelClasses}>{t('youtube.title')}</label>
               <input
                 id="yt-title"
                 type="text"
                 value={ytTitle}
                 onChange={(e) => setYtTitle(e.target.value)}
-                className={textBase}
+                aria-invalid={ytTitleTooLong || undefined}
+                aria-describedby="yt-title-help"
+                className={fieldClasses}
               />
-              <p className={`text-xs ${ytTitleTooLong ? 'text-[#f87171]' : 'text-text-helper'}`}>
+              <p id="yt-title-help" className={countClass(ytTitleTooLong)}>
                 {t('youtube.titleHelp', { length: ytTitle.trim().length, max: YT_MAX_TITLE })}
               </p>
             </div>
-            <div className="space-y-1">
-              <label htmlFor="yt-description" className="text-xs font-medium text-text-secondary">{t('youtube.description')}</label>
+            <div className="space-y-1.5 max-w-xl">
+              <label htmlFor="yt-description" className={labelClasses}>{t('youtube.description')}</label>
               <textarea
                 id="yt-description"
                 value={ytDescription}
                 onChange={(e) => setYtDescription(e.target.value)}
                 rows={5}
-                className={`${textBase} resize-y`}
+                aria-invalid={ytDescriptionTooLong || undefined}
+                aria-describedby="yt-description-help"
+                className={cn(fieldClasses, 'resize-y min-h-24 leading-relaxed')}
               />
-              <p className={`text-xs ${ytDescriptionTooLong ? 'text-[#f87171]' : 'text-text-helper'}`}>
+              <p id="yt-description-help" className={countClass(ytDescriptionTooLong)}>
                 {t('youtube.descriptionHelp', { bytes: ytDescriptionBytes, max: YT_MAX_DESCRIPTION_BYTES })}
               </p>
             </div>
-            <div className="space-y-1">
-              <label htmlFor="yt-tags" className="text-xs font-medium text-text-secondary">{t('youtube.tags')}</label>
+            <div className="space-y-1.5 max-w-xl">
+              <label htmlFor="yt-tags" className={labelClasses}>{t('youtube.tags')}</label>
               <input
                 id="yt-tags"
                 type="text"
                 value={ytTags}
                 onChange={(e) => setYtTags(e.target.value)}
                 placeholder={t('youtube.tagsPlaceholder')}
-                className={textBase}
+                aria-invalid={ytTooManyTags || ytTagsTooLong || undefined}
+                aria-describedby="yt-tags-help"
+                className={fieldClasses}
               />
-              <p className={`text-xs ${ytTooManyTags || ytTagsTooLong ? 'text-[#f87171]' : 'text-text-helper'}`}>
+              <p id="yt-tags-help" className={countClass(ytTooManyTags || ytTagsTooLong)}>
                 {t('youtube.tagsHelp', {
                   count: ytTagList.length,
                   maxCount: YT_MAX_TAGS,
@@ -530,20 +618,24 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
                 })}
               </p>
             </div>
-            {ytBadChars && <p className="text-xs text-[#f87171]">{t('errors.ytBadChars')}</p>}
+            {ytBadChars && <p role="alert" className="text-xs text-error">{t('errors.ytBadChars')}</p>}
           </Section>
 
           {/* ---- 4 (YouTube). Visibility ---- */}
           <Section step={4} title={t('section.ytVisibility')}>
-            <PrivacySelect
-              label={t('youtube.visibility')}
-              value={privacy}
-              options={privacyOptions}
-              onChange={setPrivacy}
-              disabled={!selectedAccount}
-              placeholder={t('privacy.placeholder')}
-            />
-            <p className="text-xs text-text-helper">{t('youtube.visibilityNote')}</p>
+            <div className="flex items-center gap-2 max-w-xl">
+              <div className="flex-1 min-w-0">
+                <PrivacySelect
+                  label={t('youtube.visibility')}
+                  value={privacy}
+                  options={privacyOptions}
+                  onChange={setPrivacy}
+                  disabled={!selectedAccount}
+                  placeholder={t('privacy.placeholder')}
+                />
+              </div>
+              <HelpTip>{t('youtube.visibilityNote')}</HelpTip>
+            </div>
             <Checkbox
               label={t('youtube.madeForKids')}
               description={t('youtube.madeForKidsHelp')}
@@ -557,35 +649,41 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
         <>
           {/* ---- 3. Caption ---- */}
           <Section step={3} title={t('section.caption')}>
-            <textarea
-              aria-label={t('caption.aria')}
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              rows={4}
-              placeholder={t('caption.placeholder')}
-              className="w-full bg-surface-darkest text-text-light text-sm border border-[rgb(97,104,117)] rounded-comfortable px-[11px] py-[11px] outline-none focus:border-action-blue transition-colors duration-150 resize-y"
-            />
-            <p className={`text-xs ${captionTooLong ? 'text-[#f87171]' : 'text-text-helper'}`}>
-              {t('caption.note', { length: caption.length, max: MAX_CAPTION_LENGTH })}
-            </p>
+            <div className="space-y-1.5 max-w-xl">
+              <textarea
+                aria-label={t('caption.aria')}
+                aria-describedby="caption-note"
+                aria-invalid={captionTooLong || undefined}
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                rows={4}
+                placeholder={t('caption.placeholder')}
+                className={cn(fieldClasses, 'resize-y min-h-24 leading-relaxed')}
+              />
+              <p id="caption-note" className={countClass(captionTooLong)}>
+                {t('caption.note', { length: caption.length, max: MAX_CAPTION_LENGTH })}
+              </p>
+            </div>
           </Section>
 
           {/* ---- 4. Privacy & interactions ---- */}
           <Section step={4} title={t('section.privacy')}>
-            <PrivacySelect
-              label={t('privacy.label')}
-              value={privacy}
-              options={privacyOptions}
-              onChange={setPrivacy}
-              disabled={!selectedAccount}
-              disabledReasons={brandContent ? { SELF_ONLY: brandedPrivateHint } : undefined}
-              placeholder={t('privacy.placeholder')}
-            />
-            {brandContent && privacyOptions.includes('SELF_ONLY') && (
-              <p className="text-xs text-text-helper">{brandedPrivateHint}</p>
-            )}
+            <div className="max-w-xl space-y-1.5">
+              <PrivacySelect
+                label={t('privacy.label')}
+                value={privacy}
+                options={privacyOptions}
+                onChange={setPrivacy}
+                disabled={!selectedAccount}
+                disabledReasons={brandContent ? { SELF_ONLY: brandedPrivateHint } : undefined}
+                placeholder={t('privacy.placeholder')}
+              />
+              {brandContent && privacyOptions.includes('SELF_ONLY') && (
+                <p className="text-xs text-muted">{brandedPrivateHint}</p>
+              )}
+            </div>
 
-            <p className="text-xs font-medium text-text-secondary tracking-wide pt-1">{t('privacy.allowUsersTo')}</p>
+            <p className={cn(labelClasses, 'pt-1')}>{t('privacy.allowUsersTo')}</p>
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               {([
                 [t('privacy.allowComment'), allowComment, setAllowComment, commentForced],
@@ -599,6 +697,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
                   onChange={setter}
                   disabled={forced || !selectedAccount}
                   title={forced ? t('privacy.forcedOff') : undefined}
+                  help={forced ? t('privacy.forcedOff') : undefined}
                 />
               ))}
             </div>
@@ -606,12 +705,10 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
 
           {/* ---- 5. Commercial content disclosure ---- */}
           <Section step={5} title={t('section.disclosure')}>
-            <label className="flex items-start justify-between gap-4 cursor-pointer">
+            <label className="flex items-start justify-between gap-4 cursor-pointer max-w-xl">
               <span className="flex flex-col">
-                <span className="text-sm text-text-light">{t('commercial.toggle')}</span>
-                <span className="text-xs text-text-helper">
-                  {t('commercial.toggleHelp')}
-                </span>
+                <span className="text-sm text-ink">{t('commercial.toggle')}</span>
+                <span className="text-xs text-muted">{t('commercial.toggleHelp')}</span>
               </span>
               <input
                 type="checkbox"
@@ -629,12 +726,17 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
               />
               <span
                 aria-hidden
-                className="relative mt-0.5 h-5 w-9 shrink-0 rounded-full bg-[rgb(60,64,74)] transition-colors peer-checked:bg-action-blue after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"
+                className={cn(
+                  'relative mt-0.5 h-5 w-9 shrink-0 bg-rule-2 transition-colors duration-short ease-out motion-reduce:transition-none',
+                  'peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus',
+                  'after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-ink',
+                  'after:transition-transform after:duration-short after:ease-out peer-checked:after:translate-x-4 peer-checked:after:bg-accent-ink motion-reduce:after:transition-none',
+                )}
               />
             </label>
 
             {commercialToggle && (
-              <div className="ml-1 space-y-3">
+              <div className="space-y-3 border-l border-rule pl-4 max-w-xl">
                 <Checkbox
                   label={t('commercial.brand')}
                   description={t('commercial.brandHelp')}
@@ -650,20 +752,12 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
                   title={privacy === 'SELF_ONLY' ? brandedPrivateHint : undefined}
                 />
                 {privacy === 'SELF_ONLY' && (
-                  <p className="text-xs text-text-helper">
-                    {t('commercial.changePrivacy', { hint: brandedPrivateHint })}
-                  </p>
+                  <p className="text-xs text-muted">{t('commercial.changePrivacy', { hint: brandedPrivateHint })}</p>
                 )}
 
-                {brandOrganic && !brandContent && (
-                  <p className="text-xs text-[#f59e0b]">{t('commercial.labelPromo')}</p>
-                )}
-                {brandContent && (
-                  <p className="text-xs text-[#f59e0b]">{t('commercial.labelPaid')}</p>
-                )}
-                {commercialSelectionMissing && (
-                  <p className="text-xs text-[#f87171]">{commercialRequiredHint}</p>
-                )}
+                {brandOrganic && !brandContent && <p className="text-xs text-warning">{t('commercial.labelPromo')}</p>}
+                {brandContent && <p className="text-xs text-warning">{t('commercial.labelPaid')}</p>}
+                {commercialSelectionMissing && <p className="text-xs text-error">{commercialRequiredHint}</p>}
               </div>
             )}
           </Section>
@@ -671,25 +765,50 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       )}
 
       {/* Quedula: publish time */}
-      <Input
-        type="datetime-local"
-        label={t('publishTime')}
-        value={scheduledAt}
-        onChange={(e) => setScheduledAt(e.target.value)}
-        min={minAt}
-        required
-      />
+      <div className="border-t border-rule pt-5 space-y-2 max-w-xl">
+        <label htmlFor="publish-time" className={labelClasses}>
+          {t('publishTime')}
+          <span className="text-error ml-0.5" aria-hidden="true">*</span>
+        </label>
+        <div role="group" aria-label={t('time.presets')} className="flex flex-wrap gap-2">
+          {presets.map((p) => (
+            <Button key={p.kind} type="button" variant="secondary" size="sm" onClick={() => applyPreset(p.kind)}>
+              <span className="tabular-nums">{p.label}</span>
+            </Button>
+          ))}
+        </div>
+        <input
+          ref={timeInputRef}
+          id="publish-time"
+          type="datetime-local"
+          value={scheduledAt}
+          onChange={(e) => {
+            setScheduledAt(e.target.value);
+            setTimeError('');
+          }}
+          min={minAt}
+          required
+          aria-invalid={timeError ? true : undefined}
+          aria-describedby={timeError ? 'publish-time-error' : undefined}
+          className={cn(fieldClasses, 'tabular-nums sm:max-w-xs')}
+        />
+        {timeError && (
+          <p id="publish-time-error" role="alert" className="text-xs text-error">
+            {timeError}
+          </p>
+        )}
+      </div>
 
       {/* Consent declaration, right before the publish button */}
       {isYoutube ? (
-        <p data-testid="consent-declaration" className="text-xs text-text-helper leading-relaxed">
+        <p data-testid="consent-declaration" className="text-xs text-muted leading-relaxed max-w-xl">
           {t.rich('youtube.consent', {
             terms: extLink(YOUTUBE_TERMS_URL),
             privacy: extLink(GOOGLE_PRIVACY_URL),
           })}
         </p>
       ) : (
-        <p data-testid="consent-declaration" className="text-xs text-text-helper leading-relaxed">
+        <p data-testid="consent-declaration" className="text-xs text-muted leading-relaxed max-w-xl">
           {commercialToggle && brandContent
             ? t.rich('consent.brandedMusic', {
                 branded: extLink(BRANDED_POLICY_URL),
@@ -700,7 +819,7 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       )}
 
       {error && (
-        <p className="text-sm text-[#f87171] bg-[rgba(240,82,82,0.08)] border border-[rgba(240,82,82,0.2)] rounded-standard px-3 py-2">
+        <p role="alert" className="text-sm text-error max-w-xl">
           {error}
         </p>
       )}
@@ -712,85 +831,75 @@ export default function ScheduleForm({ preselectedVideoId, onScheduled }: Schedu
       </div>
 
       {success && (
-        <div className="text-sm text-[#22c55e] bg-[rgba(34,197,94,0.08)] border border-[rgba(34,197,94,0.2)] rounded-standard px-3 py-2 space-y-1">
-          <p className="font-medium">{t('success.title')}</p>
-          <p className="text-xs text-text-helper">
-            {isYoutube ? t('youtube.successNote') : t('success.note')}
-          </p>
+        <div role="status" className="space-y-1 max-w-xl">
+          <p className="text-sm font-medium text-success">{t('success.title')}</p>
+          <p className="text-xs text-muted">{isYoutube ? t('youtube.successNote') : t('success.note')}</p>
         </div>
       )}
 
-      {confirmOpen && selectedAccount && selectedVideo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-card border border-border-subtle bg-surface-dark p-5 space-y-4">
-            <p className="text-sm font-semibold text-text-light">{t('confirm.title')}</p>
-            <dl className="text-sm space-y-2">
+      <ConfirmDialog
+        open={confirmOpen && selectedAccount != null && selectedVideo != null}
+        title={t('confirm.title')}
+        confirmLabel={t('confirm.confirm')}
+        cancelLabel={t('confirm.cancel')}
+        loading={submitting}
+        onConfirm={submitSchedule}
+        onCancel={() => setConfirmOpen(false)}
+      >
+        {selectedAccount && selectedVideo && (
+          <>
+            <dl className="text-sm divide-y divide-rule">
               {isYoutube ? (
                 <>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.youtubeChannel')}</dt>
-                    <dd className="text-text-light">{creatorName}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.videoTitle')}</dt>
-                    <dd className="text-text-light break-words">{ytTitle.trim()}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.description')}</dt>
-                    <dd className="text-text-light whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
+                  <ConfirmRow term={t('confirm.youtubeChannel')}>{creatorName}</ConfirmRow>
+                  <ConfirmRow term={t('confirm.videoTitle')}>
+                    <span className="break-words">{ytTitle.trim()}</span>
+                  </ConfirmRow>
+                  <ConfirmRow term={t('confirm.description')}>
+                    <span className="block whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
                       {ytDescription || '—'}
-                    </dd>
-                  </div>
+                    </span>
+                  </ConfirmRow>
                   {ytTagList.length > 0 && (
-                    <div>
-                      <dt className="text-xs text-text-helper">{t('confirm.tags')}</dt>
-                      <dd className="text-text-light break-words">{ytTagList.join(', ')}</dd>
-                    </div>
+                    <ConfirmRow term={t('confirm.tags')}>
+                      <span className="break-words">{ytTagList.join(', ')}</span>
+                    </ConfirmRow>
                   )}
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.visibility')}</dt>
-                    <dd className="text-text-light">{privacyLabel(privacy)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.madeForKids')}</dt>
-                    <dd className="text-text-light">{ytMadeForKids ? t('youtube.kidsYes') : t('youtube.kidsNo')}</dd>
-                  </div>
+                  <ConfirmRow term={t('confirm.visibility')}>{privacyLabel(privacy)}</ConfirmRow>
+                  <ConfirmRow term={t('confirm.madeForKids')}>
+                    {ytMadeForKids ? t('youtube.kidsYes') : t('youtube.kidsNo')}
+                  </ConfirmRow>
                 </>
               ) : (
                 <>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.tiktokAccount')}</dt>
-                    <dd className="text-text-light">{creatorName} (@{selectedAccount.tiktok_username})</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.caption')}</dt>
-                    <dd className="text-text-light whitespace-pre-wrap break-words max-h-32 overflow-y-auto">{caption || t('caption.none')}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-text-helper">{t('confirm.whoCanView')}</dt>
-                    <dd className="text-text-light">{privacyLabel(privacy)}</dd>
-                  </div>
+                  <ConfirmRow term={t('confirm.tiktokAccount')}>
+                    {creatorName} (@{selectedAccount.tiktok_username})
+                  </ConfirmRow>
+                  <ConfirmRow term={t('confirm.caption')}>
+                    <span className="block whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
+                      {caption || t('caption.none')}
+                    </span>
+                  </ConfirmRow>
+                  <ConfirmRow term={t('confirm.whoCanView')}>{privacyLabel(privacy)}</ConfirmRow>
                 </>
               )}
-              <div>
-                <dt className="text-xs text-text-helper">{t('confirm.publishTime')}</dt>
-                <dd className="text-text-light">{new Date(scheduledAt).toLocaleString(locale)}</dd>
-              </div>
+              <ConfirmRow term={t('confirm.publishTime')}>
+                <span className="tabular-nums">{new Date(scheduledAt).toLocaleString(locale)}</span>
+              </ConfirmRow>
             </dl>
-            <p className="text-xs text-text-helper">
-              {isYoutube ? t('youtube.confirmNote') : t('confirm.note')}
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="secondary" onClick={() => setConfirmOpen(false)} type="button">
-                {t('confirm.cancel')}
-              </Button>
-              <Button onClick={submitSchedule} loading={submitting} type="button">
-                {t('confirm.confirm')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            <p className="text-xs text-muted">{isYoutube ? t('youtube.confirmNote') : t('confirm.note')}</p>
+          </>
+        )}
+      </ConfirmDialog>
     </form>
+  );
+}
+
+function ConfirmRow({ term, children }: { term: string; children: React.ReactNode }) {
+  return (
+    <div className="py-2 first:pt-0">
+      <dt className="text-xs text-muted">{term}</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
   );
 }

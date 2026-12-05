@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
 import Slider, { Select, Toggle } from './Slider';
 import type { CaptionStyle, EditSpec, RelightDirection, Video } from '@/lib/api';
 import { formatDuration } from '@/lib/utils';
@@ -47,7 +48,7 @@ export default function AiPanel({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-text-helper">{t('runsOn')}</p>
+        <p className="text-xs text-muted">{t('runsOn')}</p>
         {gpuOnline === null ? null : gpuOnline ? (
           <Badge status="published" label={t('gpuOnline')} />
         ) : (
@@ -98,9 +99,7 @@ export default function AiPanel({
             />
             {bg.kind === 'video' ? (
               bgCandidates.length === 0 ? (
-                <p className="text-xs text-text-helper">
-                  {t('uploadAnother')}
-                </p>
+                <p className="text-xs text-muted">{t('uploadAnother')}</p>
               ) : (
                 <div className="flex flex-col gap-1.5">
                   <Select
@@ -118,9 +117,7 @@ export default function AiPanel({
                       label: v.title + (v.duration_sec != null ? ' (' + formatDuration(v.duration_sec) + ')' : ''),
                     }))}
                   />
-                  <p className="text-xs text-text-helper">
-                    {t('bgVideoHint')}
-                  </p>
+                  <p className="text-xs text-muted">{t('bgVideoHint')}</p>
                   <Slider
                     label={t('backgroundZoom')}
                     value={bg.zoom ?? 1}
@@ -134,15 +131,12 @@ export default function AiPanel({
                     }
                   />
                   <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onEditBg(!editingBg)}
-                      className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-secondary hover:border-[rgba(178,182,189,0.65)]"
-                    >
+                    <Button size="sm" variant="secondary" onClick={() => onEditBg(!editingBg)}>
                       {editingBg ? t('donePositioning') : t('positionInPlayer')}
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       onClick={() =>
                         onChange(
                           setAi(spec, {
@@ -150,10 +144,9 @@ export default function AiPanel({
                           }),
                         )
                       }
-                      className="text-xs px-2.5 py-1 rounded-standard border border-border-subtle text-text-helper hover:text-text-secondary"
                     >
                       {t('resetPosition')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )
@@ -161,13 +154,14 @@ export default function AiPanel({
               <div className="flex items-center gap-3">
                 <input
                   type="color"
+                  aria-label={t('bgKinds.color')}
                   value={bg.color}
                   onChange={(e) =>
                     onChange(setAi(spec, { remove_bg: { background: { kind: 'color', color: e.target.value } } }))
                   }
-                  className="h-9 w-12 bg-transparent border border-[rgb(97,104,117)] rounded-comfortable cursor-pointer"
+                  className="h-8 w-12 p-0.5 bg-paper border border-rule-2 cursor-pointer hover:border-muted active:border-accent focus-visible:outline-focus transition-colors duration-micro"
                 />
-                <span className="text-xs text-text-helper tabular-nums">{bg.color}</span>
+                <span className="text-xs text-muted tabular-nums">{bg.color}</span>
               </div>
             ) : (
               <Slider
@@ -207,11 +201,12 @@ export default function AiPanel({
             <div className="flex items-center gap-3">
               <input
                 type="color"
+                aria-label={t('rimGlow')}
                 value={ai.glow.color}
                 onChange={(e) => onChange(setAi(spec, { glow: { ...ai.glow!, color: e.target.value } }))}
-                className="h-9 w-12 bg-transparent border border-[rgb(97,104,117)] rounded-comfortable cursor-pointer"
+                className="h-8 w-12 p-0.5 bg-paper border border-rule-2 cursor-pointer hover:border-muted active:border-accent focus-visible:outline-focus transition-colors duration-micro"
               />
-              <span className="text-xs text-text-helper tabular-nums">{ai.glow.color}</span>
+              <span className="text-xs text-muted tabular-nums">{ai.glow.color}</span>
             </div>
             <Slider
               label={t('glowIntensity')}

@@ -16,7 +16,7 @@ export default function AudioPanel({ spec, onChange }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('audio')}</h3>
+        <h3 className="text-sm font-medium text-ink">{t('audio')}</h3>
         <Toggle
           label={t('normalize')}
           hint={t('normalizeHint')}
@@ -30,7 +30,7 @@ export default function AudioPanel({ spec, onChange }: Props) {
         />
       </section>
       <section className="flex flex-col gap-3.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('fade')}</h3>
+        <h3 className="text-sm font-medium text-ink">{t('fade')}</h3>
         <Slider
           label={t('fadeIn')}
           value={fade.in}

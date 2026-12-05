@@ -17,7 +17,13 @@
       "resultPlaceholder": "{title} (edited)",
       "render": "Render",
       "nothingSelected": "Nothing selected yet: change something on the tabs above to enable Render.",
-      "clearAll": "Clear all"
+      "clearAll": "Clear all",
+      "emptyTitle": "Your library is empty",
+      "emptyBody": "Upload a video to start editing.",
+      "upload": "Upload a video",
+      "loadError": "Could not load your videos: {error}",
+      "toolsLabel": "Editing tools",
+      "tabChanged": "has changes"
     },
     "problems": {
       "trimEnd": "Trim: end must be after start.",
@@ -54,7 +60,7 @@
       "seconds": "{value} s"
     },
     "bg": {
-      "hint": "Drag to move the background · scroll to zoom"
+      "hint": "Drag to move the background, scroll to zoom"
     },
     "color": {
       "presets": "Presets",
@@ -117,7 +123,24 @@
       "working": "Working…",
       "openInSchedule": "Open in Schedule",
       "cancel": "Cancel",
-      "delete": "Delete"
+      "delete": "Delete",
+      "emptyBody": "Change something on the tabs above and press Render: the job shows up here.",
+      "stagesHelp": "A render runs in up to three stages: preparing on the server (trim, silences, speed, reframe), the AI effects on the GPU worker if the edit has any, then finishing on the server (colour, fade, audio). Empty stages are skipped.",
+      "progress": "Render progress",
+      "stagesLabel": "Stages",
+      "stages": {
+        "pre": "Preparing",
+        "gpu": "AI on the GPU",
+        "post": "Finishing"
+      },
+      "retry": "Retry",
+      "retried": "The render is queued again.",
+      "deleteTitle": "Delete this job?",
+      "deleteBody": "The job leaves this list. A finished video stays in your library.",
+      "cancelTitle": "Cancel this render?",
+      "cancelBody": "The render stops and the job leaves this list.",
+      "cancelConfirm": "Cancel render",
+      "keep": "Keep"
     },
     "looks": {
       "myLooks": "My looks",
@@ -156,7 +179,9 @@
       "captureHint": "Pause or seek the video to capture a frame.",
       "withEdits": "With colour edits",
       "rendering": "Rendering…",
-      "noChanges": "No colour changes yet."
+      "noChanges": "No colour changes yet.",
+      "shortcuts": "Keyboard shortcuts",
+      "shortcutsHelp": "Space plays or pauses. Left and right arrows seek 1 s, with Shift 5 s. They work while focus is not in a field or on a button."
     },
     "ai": {
       "unavailable": "Unavailable: the GPU worker has no model for this installed.",

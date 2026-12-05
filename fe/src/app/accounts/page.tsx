@@ -6,80 +6,88 @@ import type { Account } from '@/lib/api';
 import { apiGet } from '@/lib/api';
 import AccountCard from '@/components/accounts/AccountCard';
 import ConnectButton from '@/components/accounts/ConnectButton';
-import Spinner from '@/components/ui/Spinner';
 import AuthGuard from '@/components/auth/AuthGuard';
+import PageHeader from '@/components/ui/PageHeader';
+import Card from '@/components/ui/Card';
+import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+
+function ConnectButtons() {
+  return (
+    <>
+      <ConnectButton platform="tiktok" />
+      <ConnectButton platform="youtube" />
+    </>
+  );
+}
 
 export default function AccountsPage() {
   const t = useTranslations('accounts');
+  const tu = useTranslations('ui');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError('');
     apiGet<Account[]>('/accounts')
       .then(setAccounts)
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
+
+  const empty = !loading && !error && accounts.length === 0;
 
   return (
     <AuthGuard>
-    <div className="max-w-4xl mx-auto px-6 py-10">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-xl font-semibold text-text-light">{t('title')}</h1>
-          <p className="text-sm text-text-helper mt-0.5">
-            {t('subtitle')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <ConnectButton platform="tiktok" />
-          <ConnectButton platform="youtube" />
-        </div>
-      </div>
+      <div className="max-w-container mx-auto px-6 py-10">
+        {/* The empty state carries the connect actions itself; the header does not repeat them. */}
+        <PageHeader title={t('title')} description={t('subtitle')} actions={empty ? undefined : <ConnectButtons />} />
 
-      {/* Body */}
-      {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <Spinner size={24} color="#656a76" />
-        </div>
-      ) : error ? (
-        <div className="rounded-card border border-[rgba(240,82,82,0.2)] bg-[rgba(240,82,82,0.06)] px-5 py-4">
-          <p className="text-sm text-[#f87171]">{error}</p>
-        </div>
-      ) : accounts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-14 h-14 rounded-card border border-border-subtle bg-surface-dark flex items-center justify-center mb-5">
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-              <circle cx="14" cy="14" r="11" stroke="#656a76" strokeWidth="1.5"/>
-              <path d="M14 9v5M14 17v1" stroke="#656a76" strokeWidth="1.5" strokeLinecap="round"/>
-            </svg>
-          </div>
-          <p className="text-base font-medium text-text-secondary">{t('emptyTitle')}</p>
-          <p className="text-sm text-text-helper mt-1 mb-6 max-w-xs">
-            {t('emptyBody')}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <ConnectButton platform="tiktok" />
-            <ConnectButton platform="youtube" />
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {accounts.map((a) => (
-            <AccountCard
-              key={a.id}
-              account={a}
-              onDisconnected={(id) => setAccounts((prev) => prev.filter((x) => x.id !== id))}
-              onRefreshed={(updated) =>
-                setAccounts((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
-              }
-            />
-          ))}
-        </div>
-      )}
-    </div>
+        {loading ? (
+          <Card padding="none" className="px-5">
+            <SkeletonRows rows={3} />
+          </Card>
+        ) : error ? (
+          <Card padding="md">
+            <p role="alert" className="text-sm text-error">{error}</p>
+            <div className="mt-4">
+              <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+                {tu('retry')}
+              </Button>
+            </div>
+          </Card>
+        ) : empty ? (
+          <EmptyState
+            title={t('emptyTitle')}
+            body={t('emptyBody')}
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <ConnectButtons />
+              </div>
+            }
+          />
+        ) : (
+          <Card padding="none" className="px-5">
+            <ul className="divide-y divide-rule">
+              {accounts.map((a) => (
+                <li key={a.id}>
+                  <AccountCard
+                    account={a}
+                    onDisconnected={(id) => setAccounts((prev) => prev.filter((x) => x.id !== id))}
+                    onRefreshed={(updated) =>
+                      setAccounts((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
     </AuthGuard>
   );
 }

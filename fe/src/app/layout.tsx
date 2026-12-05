@@ -46,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   };
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning className="overflow-x-clip">
       <head>
         <script
           type="application/ld+json"
@@ -55,30 +55,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@300;400&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-surface-darkest text-text-light antialiased">
+      <body className="overflow-x-clip">
         <NextIntlClientProvider>
           <ClientLayout>
             {children}
           </ClientLayout>
-          <footer className="border-t border-border-subtle py-6 mt-16">
-            <div className="max-w-6xl mx-auto px-6 flex items-center justify-between gap-4">
-              <p className="text-xs text-[#404450]">
-                {t('rights', { year: new Date().getFullYear() })}
-              </p>
-              <div className="flex items-center gap-4">
-                <a href="/privacy" className="text-xs text-text-helper hover:text-text-secondary transition-colors">
-                  {t('privacy')}
-                </a>
-                <a href="/terms" className="text-xs text-text-helper hover:text-text-secondary transition-colors">
-                  {t('terms')}
-                </a>
-              </div>
-            </div>
-          </footer>
         </NextIntlClientProvider>
       </body>
     </html>

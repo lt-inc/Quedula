@@ -20,7 +20,8 @@
       "rescheduleFailed": "Could not reschedule: {error}",
       "cancelConfirm": "Cancel the scheduled post \"{title}\"?",
       "cancelled": "Scheduled post cancelled.",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "keep": "Keep post"
     },
     "chipTitle": "{time} · {account} · {title}",
     "chipTitleDrag": "{time} · {account} · {title} (drag to another day to reschedule)",
@@ -49,8 +50,6 @@
     "localTime": "local time",
     "accounts": "Accounts",
     "selectHint": "Select a post to see its details, or a day to list its posts.",
-    "nothingMonth": "Nothing scheduled in this month. <link>Schedule a post</link>.",
-    "nothingWeek": "Nothing scheduled in this week. <link>Schedule a post</link>.",
     "noPostsDay": "No posts on this day.",
     "details": {
       "close": "Close details",
@@ -64,6 +63,12 @@
       "resume": "Resume",
       "reschedule": "Reschedule",
       "cancelPost": "Cancel post"
+    },
+    "empty": {
+      "month": "Nothing scheduled in this month",
+      "week": "Nothing scheduled in this week",
+      "body": "Posts you schedule appear on the day they go out.",
+      "action": "Schedule a post"
     }
   }
 }

@@ -3,7 +3,7 @@
     "publishingApi": {
       "title": "Publishing API",
       "inactive": "Ask an administrator to activate your Quedula API tariff.",
-      "limits": "{posts} publications per period · {accounts} active channels",
+      "limits": "{posts} publications per period, {accounts} active channels",
       "channels": "Channels active for the API",
       "save": "Save channels",
       "saved": "Channels updated",
@@ -12,7 +12,12 @@
       "create": "Create key",
       "revoke": "Revoke",
       "copyOnce": "Copy this key now. It is only shown once.",
-      "noChannels": "Connect a TikTok or YouTube channel in Accounts."
+      "noChannels": "Connect a TikTok or YouTube channel in Accounts.",
+      "copy": "Copy",
+      "copied": "Key copied",
+      "copyFailed": "Could not copy. Select the key and copy it by hand.",
+      "revokeTitle": "Revoke the key {name}?",
+      "revokeBody": "Anything that uses this key can no longer publish. This cannot be undone."
     },
     "title": "Settings",
     "subtitle": "Manage your account settings and preferences",
@@ -22,32 +27,32 @@
       "namePlaceholder": "Your name",
       "email": "Email",
       "emailPlaceholder": "you@example.com",
-      "currentPassword": "Current Password",
+      "currentPassword": "Current password",
       "currentPasswordHint": "Required to change email",
-      "save": "Save Changes",
+      "save": "Save changes",
       "noChanges": "No changes to save",
       "updated": "Profile updated"
     },
     "password": {
-      "title": "Change Password",
-      "current": "Current Password",
-      "new": "New Password",
+      "title": "Change password",
+      "current": "Current password",
+      "new": "New password",
       "newHint": "Minimum 8 characters",
-      "confirm": "Confirm New Password",
-      "submit": "Change Password",
+      "confirm": "Confirm new password",
+      "submit": "Change password",
       "tooShort": "Password must be at least 8 characters",
       "mismatch": "Passwords do not match",
       "changed": "Password changed successfully"
     },
     "danger": {
       "confirmEmail": "Confirm your Quedula profile email",
-      "title": "Danger Zone",
+      "title": "Danger zone",
       "description": "Permanently delete your account and all associated data including videos, schedules, and connected TikTok accounts. This action cannot be undone.",
-      "delete": "Delete Account",
+      "delete": "Delete account",
       "confirmPassword": "Confirm your password",
       "enterPassword": "Enter your password",
       "passwordRequired": "Password is required",
-      "confirmDelete": "Permanently Delete",
+      "confirmDelete": "Delete permanently",
       "cancel": "Cancel"
     }
   }

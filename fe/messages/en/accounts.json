@@ -11,7 +11,9 @@
     "refresh": "Refresh",
     "disconnect": "Disconnect",
     "disconnectConfirmTiktok": "Disconnect {name}? Pending schedules for this account will be cancelled.",
-    "disconnectConfirmYoutube": "Disconnect the YouTube channel {name}? Pending schedules for this channel will be cancelled."
+    "disconnectConfirmYoutube": "Disconnect the YouTube channel {name}? Pending schedules for this channel will be cancelled.",
+    "canPost": "Can post",
+    "cannotPost": "Cannot post"
   },
   "connect": {
     "tiktok": "Connect TikTok",

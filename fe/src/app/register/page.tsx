@@ -8,6 +8,10 @@ import { useAuth } from '@/lib/auth';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
+const quietLink =
+  'text-muted underline underline-offset-4 decoration-rule-2 hover:text-ink hover:decoration-accent active:text-ink-2 transition-colors duration-micro ease-out';
+const column = 'flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16';
+
 export default function RegisterPage() {
   const t = useTranslations('auth.register');
   const { register } = useAuth();
@@ -51,46 +55,37 @@ export default function RegisterPage() {
 
   if (registered) {
     return (
-      <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-6">
-        <div className="w-full max-w-sm text-center">
-          <div className="w-12 h-12 rounded-full bg-action-blue/10 border border-action-blue/20 flex items-center justify-center mx-auto mb-4">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke="#1060ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </div>
-          <h1 className="text-xl font-semibold text-text-light mb-2">{t('checkEmailTitle')}</h1>
-          <p className="text-sm text-text-helper mb-6 leading-relaxed">
+      <div className={column}>
+        <div className="w-full max-w-sm" role="status">
+          <h1 className="text-display">{t('checkEmailTitle')}</h1>
+          <p className="mt-4 text-sm text-ink-2">
             {t.rich('checkEmailBody', {
-              email: () => <span className="text-text-secondary">{email}</span>,
+              email: () => <span className="text-ink font-medium">{email}</span>,
             })}
-            <br />
-            {t('checkEmailAction')}
           </p>
-          <Link
-            href="/dashboard"
-            className="text-sm text-link-blue hover:underline"
-          >
-            {t('continue')}
-          </Link>
+          <p className="mt-2 text-sm text-muted">{t('checkEmailAction')}</p>
+          <p className="mt-8 text-sm">
+            <Link href="/dashboard" className={quietLink}>
+              {t('continue')}
+            </Link>
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-6">
+    <div className={column}>
       <div className="w-full max-w-sm">
-        <h1 className="text-xl font-semibold text-text-light text-center mb-1">
-          {t('title')}
-        </h1>
-        <p className="text-sm text-text-helper text-center mb-8">
-          {t('subtitle')}
-        </p>
+        <h1 className="text-display">{t('title')}</h1>
+        <p className="mt-3 text-sm text-muted">{t('subtitle')}</p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
           <Input
             label={t('name')}
             type="text"
+            name="name"
+            autoComplete="name"
             placeholder={t('namePlaceholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -99,6 +94,8 @@ export default function RegisterPage() {
           <Input
             label={t('email')}
             type="email"
+            name="email"
+            autoComplete="email"
             placeholder={t('emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -107,6 +104,8 @@ export default function RegisterPage() {
           <Input
             label={t('password')}
             type="password"
+            name="password"
+            autoComplete="new-password"
             placeholder={t('passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -115,6 +114,8 @@ export default function RegisterPage() {
           <Input
             label={t('confirm')}
             type="password"
+            name="confirm"
+            autoComplete="new-password"
             placeholder={t('confirmPlaceholder')}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
@@ -122,21 +123,17 @@ export default function RegisterPage() {
           />
 
           {error && (
-            <p className="text-sm text-[#f05252]">{error}</p>
+            <p role="alert" className="text-sm text-error">{error}</p>
           )}
 
-          <Button
-            type="submit"
-            loading={loading}
-            className="w-full justify-center bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
-          >
+          <Button type="submit" loading={loading} className="w-full">
             {t('submit')}
           </Button>
         </form>
 
-        <p className="text-sm text-text-helper text-center mt-6">
+        <p className="text-sm text-muted mt-6">
           {t('haveAccount')}{' '}
-          <Link href="/login" className="text-link-blue hover:underline">
+          <Link href="/login" className={quietLink}>
             {t('signIn')}
           </Link>
         </p>

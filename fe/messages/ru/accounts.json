@@ -11,7 +11,9 @@
     "refresh": "Обновить",
     "disconnect": "Отключить",
     "disconnectConfirmTiktok": "Отключить {name}? Запланированные публикации для этого аккаунта будут отменены.",
-    "disconnectConfirmYoutube": "Отключить канал YouTube {name}? Запланированные публикации для этого канала будут отменены."
+    "disconnectConfirmYoutube": "Отключить канал YouTube {name}? Запланированные публикации для этого канала будут отменены.",
+    "canPost": "Можно публиковать",
+    "cannotPost": "Публикация недоступна"
   },
   "connect": {
     "tiktok": "Подключить TikTok",

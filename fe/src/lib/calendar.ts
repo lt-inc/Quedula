@@ -82,14 +82,6 @@ export function formatTime(iso: string, locale: string): string {
   return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
-/** Distinct, theme-friendly colors to tell accounts apart. */
-const ACCOUNT_COLORS = ['#5b8fff', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#22d3ee', '#fb923c', '#a3e635'];
-
-export function accountColor(accountIds: string[], accountId: string): string {
-  const i = accountIds.indexOf(accountId);
-  return ACCOUNT_COLORS[(i >= 0 ? i : 0) % ACCOUNT_COLORS.length];
-}
-
 export function localTimeZoneName(fallback = 'local time'): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;

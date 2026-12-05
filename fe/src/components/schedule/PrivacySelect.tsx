@@ -9,6 +9,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePrivacyLabel } from '@/lib/privacy';
+import { cn } from '@/lib/utils';
+import { fieldClasses } from '@/components/ui/Input';
 
 interface PrivacySelectProps {
   label: string;
@@ -99,13 +101,22 @@ export default function PrivacySelect({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`w-full flex items-center justify-between text-left bg-surface-darkest text-sm border rounded-comfortable px-[11px] py-[11px] outline-none transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${
-          open ? 'border-action-blue' : 'border-[rgb(97,104,117)] focus:border-action-blue'
-        } ${value ? 'text-text-light' : 'text-text-secondary'}`}
+        className={cn(
+          fieldClasses,
+          'flex items-center justify-between gap-2 text-left cursor-pointer',
+          open && 'border-accent',
+        )}
       >
-        <span>{value ? privacyLabel(value) : placeholder ?? t('placeholder')}</span>
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
-          <path d="M3 4.5L6 7.5L9 4.5" stroke="#b2b6bd" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <span className={cn('truncate', !value && 'text-muted')}>{value ? privacyLabel(value) : placeholder ?? t('placeholder')}</span>
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          aria-hidden
+          className={cn('shrink-0 text-muted transition-transform duration-micro ease-out motion-reduce:transition-none', open && 'rotate-180')}
+        >
+          <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
@@ -114,7 +125,7 @@ export default function PrivacySelect({
           id={listId}
           role="listbox"
           aria-label={label}
-          className="absolute z-20 mt-1 w-full rounded-comfortable border border-border-subtle bg-surface-dark py-1 shadow-lg"
+          className="absolute z-dropdown mt-1 w-full bg-paper-2 shadow-card py-1"
         >
           {options.map((opt, i) => {
             const reason = disabledReasons[opt];
@@ -128,20 +139,21 @@ export default function PrivacySelect({
                 onMouseLeave={() => setHovered(null)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(opt)}
-                className={`relative px-[11px] py-2 text-sm ${
+                className={cn(
+                  'relative px-3 py-2 text-sm transition-colors duration-micro ease-out',
                   reason
-                    ? 'text-text-helper opacity-60 cursor-not-allowed'
-                    : `cursor-pointer text-text-light ${i === active ? 'bg-[rgba(16,96,255,0.18)]' : ''}`
-                }`}
+                    ? 'text-muted opacity-60 cursor-not-allowed'
+                    : cn('cursor-pointer text-ink', i === active && 'bg-paper-3'),
+                )}
               >
                 <span className="flex items-center justify-between gap-2">
                   {privacyLabel(opt)}
-                  {opt === value && <span className="text-xs text-text-helper">{t('selected')}</span>}
+                  {opt === value && <span className="text-xs text-accent">{t('selected')}</span>}
                 </span>
                 {reason && hovered === opt && (
                   <span
                     role="tooltip"
-                    className="absolute left-24 top-1/2 -translate-y-1/2 z-30 rounded-standard border border-border-subtle bg-surface-darkest px-2 py-1 text-xs text-text-light shadow-lg whitespace-nowrap"
+                    className="absolute left-24 top-1/2 -translate-y-1/2 z-tooltip bg-paper px-2 py-1 text-xs text-ink whitespace-nowrap"
                   >
                     {reason}
                   </span>
