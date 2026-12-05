@@ -358,7 +358,7 @@ function EditorWorkspace() {
                 role="tablist"
                 aria-label={tp('toolsLabel')}
                 onKeyDown={onTabKey}
-                className="flex overflow-x-auto border-b border-rule"
+                className="flex flex-wrap border-b border-rule"
               >
                 {TABS.map((id) => {
                   const active = tab === id;

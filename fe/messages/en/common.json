@@ -48,5 +48,12 @@
     "help": "More about this",
     "retry": "Try again",
     "loadError": "Could not load this. Check the connection and try again."
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dusk": "Dusk",
+    "midnight": "Midnight",
+    "system": "System"
   }
 }

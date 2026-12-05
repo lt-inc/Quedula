@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { useTranslations } from 'next-intl';
 import LanguageSwitcher from './LanguageSwitcher';
+import ThemeSwitcher from './ThemeSwitcher';
 import { buttonClasses } from '@/components/ui/Button';
 
 // The Studio tab is hidden for now; the /studio route itself is untouched.
@@ -25,7 +26,9 @@ function Wordmark() {
   return (
     <Link href="/" className="flex items-center gap-2 shrink-0 -mx-1 px-1 py-1">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo-light.png" alt="" width={22} height={22} className="shrink-0" />
+      <img src="/logo.png" alt="" width={22} height={22} className="shrink-0 logo-on-light" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo-light.png" alt="" width={22} height={22} className="shrink-0 logo-on-dark" />
       <span className="display text-base text-ink">Quedula</span>
     </Link>
   );
@@ -67,6 +70,7 @@ function AccountFoot() {
       <p className="text-xs text-muted truncate" title={user.email}>
         {t('signedInAs', { email: user.email })}
       </p>
+      <ThemeSwitcher />
       <div className="flex items-center justify-between gap-2">
         <LanguageSwitcher />
         <button type="button" onClick={() => logout()} className={buttonClasses('ghost', 'sm')}>
@@ -128,6 +132,7 @@ export default function Nav() {
       <div className="max-w-container mx-auto px-4 sm:px-6 h-shell-bar flex items-center justify-between gap-4">
         <Wordmark />
         <div className="flex items-center gap-2">
+          <ThemeSwitcher className="hidden sm:flex" />
           <LanguageSwitcher />
           {!loading && (
             <>
