@@ -30,6 +30,14 @@ Utilities: `bg-paper | bg-paper-2 | bg-paper-3`, `text-ink | text-ink-2 | text-m
 `text-display` (page title), `text-hero` (landing only), `text-figure` + `.fig` (a count that is the point), `z-modal | toast | tooltip`.
 The type scale is fixed at 1.2 (app screens); spacing is Tailwind's 4px scale, which matches the token scale.
 
+## Themes
+Four, set on `<html data-theme>` from the `theme` cookie (server-rendered, no flash) and switched in the sidebar or the signed-out top bar (`components/layout/ThemeSwitcher.tsx`, `lib/theme.ts`):
+- **Light** (default): cool near-white paper, navy ink, a deeper azure. Chosen as the default because the owner found Midnight too dark to read.
+- **Dusk**: a dark slate blue, two steps lighter than Midnight.
+- **Midnight**: the deep midnight blue the redesign started from.
+- **System**: Light by day, Dusk when the OS asks for dark.
+Every theme sets the same colour roles in `tokens.css`; components never branch on the theme. The logo pair (`.logo-on-light` / `.logo-on-dark`) follows the theme.
+
 ## Rules
 - No literal colour anywhere outside `tokens.css`: no `bg-[#…]`, no `rgba(…)`, no `text-white`/`bg-black`, no Tailwind palette colours (`gray-500`, `blue-600`).
 - Square end to end: `rounded-*` resolves to 0; only `rounded-full` for a toggle knob or an avatar.

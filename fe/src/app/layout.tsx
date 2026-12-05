@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { cookies } from 'next/headers';
+import { defaultTheme, isTheme, THEME_COOKIE } from '@/lib/theme';
 import ClientLayout from '@/components/layout/ClientLayout';
 import { SITE_URL } from '@/lib/site';
 import '@/styles/globals.css';
@@ -32,6 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
+  const themeCookie = (await cookies()).get(THEME_COOKIE)?.value;
+  const theme = isTheme(themeCookie) ? themeCookie : defaultTheme;
   const t = await getTranslations('footer');
   const seo = await getTranslations('seo');
   const jsonLd = {
@@ -46,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   };
   return (
-    <html lang={locale} suppressHydrationWarning className="overflow-x-clip">
+    <html lang={locale} data-theme={theme} suppressHydrationWarning className="overflow-x-clip">
       <head>
         <script
           type="application/ld+json"
