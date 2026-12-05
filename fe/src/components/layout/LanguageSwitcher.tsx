@@ -17,7 +17,7 @@ export default function LanguageSwitcher() {
   }
 
   return (
-    <div role="group" aria-label={t('label')} className="flex items-center rounded-standard border border-border-subtle p-0.5">
+    <div role="group" aria-label={t('label')} className="flex items-center border border-rule-2">
       {locales.map((l) => (
         <button
           key={l}
@@ -25,11 +25,10 @@ export default function LanguageSwitcher() {
           onClick={() => choose(l)}
           aria-pressed={l === current}
           title={t(l)}
+          lang={l}
           className={cn(
-            'px-2 py-0.5 text-xs rounded-standard uppercase transition-colors duration-150',
-            l === current
-              ? 'bg-[rgba(178,182,189,0.15)] text-text-light'
-              : 'text-text-helper hover:text-text-secondary',
+            'h-8 px-2.5 text-xs transition-colors duration-micro ease-out',
+            l === current ? 'bg-ink text-paper' : 'text-muted hover:text-ink hover:bg-paper-3',
           )}
         >
           {l}

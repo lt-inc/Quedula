@@ -5,7 +5,9 @@ import { useTranslations } from 'next-intl';
 import type { Video } from '@/lib/api';
 import { apiGet } from '@/lib/api';
 import VideoCard from './VideoCard';
-import Spinner from '@/components/ui/Spinner';
+import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import Skeleton from '@/components/ui/Skeleton';
 
 interface VideoListProps {
   limit?: number;
@@ -13,36 +15,64 @@ interface VideoListProps {
 
 export default function VideoList({ limit }: VideoListProps) {
   const t = useTranslations('videoList');
+  const tui = useTranslations('ui');
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError('');
     apiGet<Video[]>('/videos')
-      .then((data) => setVideos(limit ? data.slice(0, limit) : data))
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setLoading(false));
-  }, [limit]);
+      .then((data) => alive && setVideos(limit ? data.slice(0, limit) : data))
+      .catch((e) => alive && setError((e as Error).message))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [limit, attempt]);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-10">
-        <Spinner size={20} color="#656a76" />
+      <div aria-busy="true">
+        {Array.from({ length: Math.min(limit ?? 5, 5) }, (_, i) => (
+          <div key={i} className="flex items-center gap-4 py-3 border-b border-rule last:border-0">
+            <Skeleton className="w-12 aspect-[9/16] shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-3 w-2/3" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm text-[#f87171] py-4">{error}</p>;
+    return (
+      <div className="flex flex-col items-start gap-3 py-4" role="alert">
+        <p className="text-sm text-ink">{tui('loadError')}</p>
+        <p className="text-xs text-error">{error}</p>
+        <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+          {tui('retry')}
+        </Button>
+      </div>
+    );
   }
 
   if (videos.length === 0) {
     return (
-      <p className="text-sm text-text-helper py-4">
-        {t.rich('empty', {
-          link: (chunks) => <a href="/upload" className="text-link-blue hover:underline">{chunks}</a>,
-        })}
-      </p>
+      <EmptyState
+        compact
+        title={t('emptyTitle')}
+        action={
+          <Button variant="secondary" size="sm" href="/upload">
+            {t('emptyAction')}
+          </Button>
+        }
+      />
     );
   }
 

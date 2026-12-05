@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiPost, type Video } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import Button from '@/components/ui/Button';
+import { fieldClasses } from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -363,23 +365,28 @@ export default function StudioChat({ tool, getBridge, ready, videos }: Props) {
   };
 
   return (
-    <div
-      className="flex flex-col rounded-card border border-border-subtle bg-surface-dark min-h-[360px]"
+    <section
+      aria-label="AI assistant"
+      className="flex flex-col bg-paper-2 min-h-[360px]"
       style={{ height: 'calc(100vh - 17rem)', minHeight: 560 }}
     >
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle">
-        <span className="text-sm font-medium text-text-light">AI assistant</span>
-        <span className="flex items-center gap-3 text-xs text-text-helper">
-          {cost > 0 && <span title="Spent in this chat">${cost.toFixed(3)}</span>}
-          <button type="button" onClick={reset} className="hover:text-text-secondary">
+      <div className="flex items-center justify-between gap-3 h-12 px-4 border-b border-rule">
+        <h2 className="text-sm font-medium text-ink">AI assistant</h2>
+        <span className="flex items-center gap-2 text-xs text-muted">
+          {cost > 0 && (
+            <span className="tabular-nums" title="Spent in this chat">
+              ${cost.toFixed(3)}
+            </span>
+          )}
+          <Button size="sm" variant="ghost" onClick={reset}>
             New chat
-          </button>
+          </Button>
         </span>
       </div>
 
-      <div ref={scroller} className="flex-1 overflow-y-auto px-3 py-3 space-y-2 text-sm">
+      <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 text-sm" aria-live="polite">
         {lines.length === 0 && (
-          <p className="text-xs text-text-helper">
+          <p className="text-sm text-muted">
             {!ready
               ? 'Waiting for the editor to start…'
               : controllable
@@ -389,25 +396,41 @@ export default function StudioChat({ tool, getBridge, ready, videos }: Props) {
         )}
         {lines.map((l, i) =>
           l.kind === 'user' ? (
-            <div key={i} className="ml-6 rounded-comfortable bg-[rgba(178,182,189,0.1)] px-3 py-2 text-text-light whitespace-pre-wrap">
+            <div key={i} className="ml-6 bg-paper-3 px-3 py-2 text-ink whitespace-pre-wrap">
               {l.text}
             </div>
           ) : l.kind === 'ai' ? (
-            <div key={i} className="mr-6 text-text-secondary whitespace-pre-wrap">
+            <div key={i} className="mr-6 text-ink-2 whitespace-pre-wrap leading-relaxed">
               {l.text}
             </div>
           ) : l.kind === 'tool' ? (
-            <div key={i} className="flex items-start gap-1.5 text-xs text-text-helper" title={l.detail}>
-              <span className={cn('mt-0.5', l.state === 'ok' && 'text-[#4ade80]', l.state === 'err' && 'text-[#f87171]')}>
-                {l.state === 'run' ? <Spinner size={10} color="#656a76" /> : l.state === 'ok' ? '✓' : '✗'}
+            <div key={i} className="flex items-start gap-2 text-xs text-muted" title={l.detail}>
+              <span
+                className={cn(
+                  'mt-0.5 inline-flex shrink-0',
+                  l.state === 'ok' && 'text-success',
+                  l.state === 'err' && 'text-error',
+                )}
+              >
+                {l.state === 'run' ? (
+                  <Spinner size={12} className="text-muted" label="Running" />
+                ) : l.state === 'ok' ? (
+                  <svg width="12" height="12" viewBox="0 0 14 14" fill="none" role="img" aria-label="Done">
+                    <path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg width="12" height="12" viewBox="0 0 14 14" fill="none" role="img" aria-label="Failed">
+                    <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                )}
               </span>
               <span className="min-w-0 break-words font-mono">
                 {l.label}
-                {l.state === 'err' && l.detail ? ' — ' + l.detail : ''}
+                {l.state === 'err' && l.detail ? ': ' + l.detail : ''}
               </span>
             </div>
           ) : (
-            <p key={i} className="text-xs text-[#f87171]">
+            <p key={i} className="text-xs text-error" role="alert">
               {l.text}
             </p>
           ),
@@ -415,7 +438,7 @@ export default function StudioChat({ tool, getBridge, ready, videos }: Props) {
       </div>
 
       <form
-        className="flex gap-2 border-t border-border-subtle p-2"
+        className="flex items-end gap-2 border-t border-rule p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -432,27 +455,20 @@ export default function StudioChat({ tool, getBridge, ready, videos }: Props) {
           }}
           rows={2}
           disabled={!controllable}
+          aria-label="Message to the assistant"
           placeholder={controllable ? 'What should I do in the editor?' : 'Not available'}
-          className="min-w-0 flex-1 resize-none rounded-standard border border-border-subtle bg-surface-darkest px-2 py-1.5 text-sm text-text-light disabled:opacity-50"
+          className={cn(fieldClasses, 'min-w-0 flex-1 resize-none focus-visible:border-accent')}
         />
         {running ? (
-          <button
-            type="button"
-            onClick={() => (stop.current = true)}
-            className="self-end rounded-comfortable border border-border-subtle px-3 py-1.5 text-sm text-text-secondary hover:border-[rgba(178,182,189,0.65)]"
-          >
+          <Button variant="secondary" onClick={() => (stop.current = true)}>
             Stop
-          </button>
+          </Button>
         ) : (
-          <button
-            type="submit"
-            disabled={!controllable || !input.trim()}
-            className="self-end rounded-comfortable border border-border-subtle px-3 py-1.5 text-sm font-medium text-text-secondary hover:border-[rgba(178,182,189,0.65)] hover:text-text-light disabled:opacity-50"
-          >
+          <Button type="submit" disabled={!controllable || !input.trim()}>
             Send
-          </button>
+          </Button>
         )}
       </form>
-    </div>
+    </section>
   );
 }

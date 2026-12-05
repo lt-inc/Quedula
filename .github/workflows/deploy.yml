@@ -156,6 +156,44 @@ jobs:
         with:
           args: rollout restart deployment/naeb-fe -n admin
 
+      - name: Check backend rollout
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: rollout status deployment/naeb-be -n admin --timeout=300s
+
+      - name: Check frontend rollout
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: rollout status deployment/naeb-fe -n admin --timeout=300s
+
+      - name: Diagnose failed rollout (deployments)
+        if: failure()
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: describe deployment naeb-be naeb-fe -n admin
+
+      - name: Diagnose failed rollout (events)
+        if: failure()
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: get events -n admin --sort-by=.lastTimestamp
+
   # Independent of `deploy`: a broken GPU image or a missing Deployment must not block be/fe.
   deploy-editor-gpu:
     runs-on: ubuntu-latest
@@ -177,3 +215,33 @@ jobs:
           KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
         with:
           args: rollout status deployment/naeb-editor-gpu -n admin --timeout=180s
+
+      - name: Diagnose editor GPU worker (pods)
+        if: failure()
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: describe pods -n admin -l app=naeb-editor-gpu
+
+      - name: Diagnose editor GPU worker (logs)
+        if: failure()
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: logs deployment/naeb-editor-gpu -n admin --tail=100 --all-containers
+
+      - name: Diagnose editor GPU worker (node)
+        if: failure()
+        uses: actions-hub/kubectl@master
+        env:
+          KUBE_HOST: ${{ secrets.KUBE_HOST }}
+          KUBE_TOKEN: ${{ secrets.KUBE_TOKEN }}
+          KUBE_CERTIFICATE: ${{ secrets.KUBE_CA }}
+        with:
+          args: describe node ru-lt-inc

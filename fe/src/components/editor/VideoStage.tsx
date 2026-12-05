@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
+import HelpTip from '@/components/ui/HelpTip';
 import Spinner from '@/components/ui/Spinner';
 import { getVideoPreviewUrl, previewFrame, type EditSpec, type Video } from '@/lib/api';
 import BgPositioner, { type BgPos } from './BgPositioner';
@@ -108,13 +109,43 @@ export default function VideoStage({ video, spec, videoRef, onMetadata, bg, edit
     [],
   );
 
+  // Keyboard on the stage: Space plays or pauses, arrows seek 1 s (Shift: 5 s). Skipped while focus
+  // is in a field or on a control that owns these keys (buttons, tabs, sliders, the player itself).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== ' ' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const el = e.target as HTMLElement | null;
+      if (
+        el?.closest?.(
+          'input, textarea, select, button, a, summary, video, dialog, [contenteditable="true"], [role="tab"], [role="tablist"]',
+        )
+      )
+        return;
+      const v = videoRef.current;
+      if (!v) return;
+      e.preventDefault();
+      if (e.key === ' ') {
+        if (v.paused) void v.play().catch(() => undefined);
+        else v.pause();
+      } else {
+        const delta = (e.shiftKey ? 5 : 1) * (e.key === 'ArrowLeft' ? -1 : 1);
+        const end = Number.isFinite(v.duration) ? v.duration : Infinity;
+        v.currentTime = Math.max(0, Math.min(end, v.currentTime + delta));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [videoRef]);
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="relative">
+      <div className="relative bg-paper">
         <video
           key={video.id}
           ref={videoRef}
           src={getVideoPreviewUrl(video.id)}
+          poster={video.thumbnail_url ?? undefined}
           controls
           playsInline
           preload="metadata"
@@ -125,8 +156,9 @@ export default function VideoStage({ video, spec, videoRef, onMetadata, bg, edit
           onLoadedData={grabFrame}
           onSeeked={grabFrame}
           onPause={grabFrame}
-          className="w-full max-h-[420px] bg-black rounded-card border border-border-subtle"
+          className="block w-full h-[min(62vh,560px)] bg-paper"
         />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-rule" />
         {bg && editBg && dims.w > 0 && (
           <BgPositioner bgVideoId={bg.video_id} pos={bg} srcW={dims.w} srcH={dims.h} onChange={onBgChange} />
         )}
@@ -134,11 +166,17 @@ export default function VideoStage({ video, spec, videoRef, onMetadata, bg, edit
           <button
             type="button"
             onClick={() => onEditBg(!editBg)}
-            className="absolute top-2 right-2 z-10 rounded-standard border border-border-subtle bg-black/70 px-2.5 py-1 text-xs text-white hover:border-[rgba(178,182,189,0.65)]"
+            aria-pressed={editBg}
+            className="absolute top-2 right-2 z-raised h-8 px-3 text-xs text-ink bg-paper-3 shadow-card border border-rule-2 hover:border-muted transition-colors duration-micro"
           >
             {editBg ? t('done') : t('positionBackground')}
           </button>
         )}
+      </div>
+
+      <div className="flex items-center gap-2 text-xs text-muted">
+        <span>{t('shortcuts')}</span>
+        <HelpTip label={t('shortcuts')}>{t('shortcutsHelp')}</HelpTip>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -171,18 +209,18 @@ function StillBox({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-text-secondary tracking-wide">{label}</span>
-        {busy && <Spinner size={12} color="#656a76" />}
+        <span className="text-xs text-muted">{label}</span>
+        {busy && <Spinner size={12} className="text-muted" />}
       </div>
-      <div className="relative aspect-video bg-surface-darkest rounded-comfortable border border-border-subtle overflow-hidden flex items-center justify-center">
+      <div className="relative aspect-video bg-paper-2 overflow-hidden flex items-center justify-center">
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt={label} className="max-h-full max-w-full object-contain" />
         ) : (
-          <span className="text-xs text-text-helper px-3 text-center">{empty}</span>
+          <span className="text-xs text-muted px-3 text-center">{empty}</span>
         )}
       </div>
-      {error && <p className="text-xs text-[#f87171]">{error}</p>}
+      {error && <p className="text-xs text-error">{error}</p>}
     </div>
   );
 }

@@ -7,7 +7,10 @@ import { useTranslations } from 'next-intl';
 import { apiGet } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/Button';
+import Button, { buttonClasses } from '@/components/ui/Button';
+
+const quietLink =
+  'text-muted underline underline-offset-4 decoration-rule-2 hover:text-ink hover:decoration-accent active:text-ink-2 transition-colors duration-micro ease-out';
 
 export default function LoginPage() {
   const t = useTranslations('auth.login');
@@ -43,27 +46,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-6">
+    <div className="flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16">
       <div className="w-full max-w-sm">
-        <h1 className="text-xl font-semibold text-text-light text-center mb-1">
-          {t('title')}
-        </h1>
-        <p className="text-sm text-text-helper text-center mb-8">
+        <h1 className="text-display">{t('title')}</h1>
+        <p className="mt-3 text-sm text-muted">
           {t(mode === 'link' ? 'linkPrompt' : 'subtitle')}
         </p>
 
         {mode === 'ltid' && (
-          <div className="flex flex-col gap-3 text-center">
-            <a className="rounded-standard bg-action-blue px-4 py-2 text-sm text-white" href="/api/auth/ltid">{t('ltid')}</a>
-            <a className="text-sm text-link-blue hover:underline" href="/api/auth/ltid?link=1">{t('linkExisting')}</a>
-            {error && <p role="alert" className="text-sm text-[#f05252]">{error}</p>}
+          <div className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
+            <a className={buttonClasses('primary', 'md', 'w-full')} href="/api/auth/ltid">{t('ltid')}</a>
+            <a className={`text-sm text-center ${quietLink}`} href="/api/auth/ltid?link=1">{t('linkExisting')}</a>
+            {error && <p role="alert" className="text-sm text-error">{error}</p>}
           </div>
         )}
         {(mode === 'legacy' || mode === 'link') && (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
           <Input
             label={t('email')}
             type="email"
+            name="email"
+            autoComplete="email"
             placeholder={t('emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -72,6 +75,8 @@ export default function LoginPage() {
           <Input
             label={t('password')}
             type="password"
+            name="password"
+            autoComplete="current-password"
             placeholder={t('passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -79,28 +84,24 @@ export default function LoginPage() {
           />
 
           <div className="flex justify-end -mt-1">
-            <Link href="/forgot-password" className="text-xs text-link-blue hover:underline">
+            <Link href="/forgot-password" className={`text-xs ${quietLink}`}>
               {t('forgot')}
             </Link>
           </div>
 
           {error && (
-            <p className="text-sm text-[#f05252]">{error}</p>
+            <p role="alert" className="text-sm text-error">{error}</p>
           )}
 
-          <Button
-            type="submit"
-            loading={loading}
-            className="w-full justify-center bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
-          >
+          <Button type="submit" loading={loading} className="w-full">
             {t(mode === 'link' ? 'linkSubmit' : 'submit')}
           </Button>
         </form>
         )}
 
-        {mode === 'legacy' && <p className="text-sm text-text-helper text-center mt-6">
+        {mode === 'legacy' && <p className="text-sm text-muted mt-6">
           {t('noAccount')}{' '}
-          <Link href="/register" className="text-link-blue hover:underline">
+          <Link href="/register" className={quietLink}>
             {t('signUp')}
           </Link>
         </p>}

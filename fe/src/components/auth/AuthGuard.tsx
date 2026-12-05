@@ -17,8 +17,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)]">
-        <Spinner size={24} color="#656a76" />
+      <div className="flex items-center justify-center min-h-[60dvh]">
+        <Spinner size={24} className="text-muted" />
       </div>
     );
   }

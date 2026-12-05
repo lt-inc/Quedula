@@ -2,25 +2,25 @@
 
 import { useTranslations } from 'next-intl';
 import type { Platform } from '@/lib/api';
+import { buttonClasses, type ButtonSize, type ButtonVariant } from '@/components/ui/Button';
 
 const HREF: Record<Platform, string> = {
   tiktok: '/api/auth/tiktok',
   youtube: '/api/auth/youtube',
 };
 
-export default function ConnectButton({ platform = 'tiktok' }: { platform?: Platform }) {
+interface ConnectButtonProps {
+  platform?: Platform;
+  /** Secondary by default: the screen's one primary action is usually elsewhere. */
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+// A plain <a>: the OAuth start is a server redirect, not a client route.
+export default function ConnectButton({ platform = 'tiktok', variant = 'secondary', size = 'md' }: ConnectButtonProps) {
   const t = useTranslations('connect');
   return (
-    <a
-      href={HREF[platform]}
-      className="inline-flex items-center gap-2 text-sm px-[15px] py-[9px] rounded-comfortable
-        bg-surface-dark text-text-secondary border border-border-subtle
-        hover:border-[rgba(178,182,189,0.65)] hover:text-text-light
-        transition-all duration-150 font-medium"
-    >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
-        <path d="M8 1v14M1 8h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-      </svg>
+    <a href={HREF[platform]} className={buttonClasses(variant, size)}>
       {t(platform)}
     </a>
   );

@@ -1,6 +1,9 @@
 {
   "scheduleForm": {
-    "platform": { "tiktok": "TikTok", "youtube": "YouTube" },
+    "platform": {
+      "tiktok": "TikTok",
+      "youtube": "YouTube"
+    },
     "section": {
       "accountTikTok": "Post to TikTok account",
       "accountAny": "Post to account",
@@ -15,7 +18,7 @@
       "ariaTikTok": "TikTok account",
       "ariaAny": "Account",
       "none": "No accounts connected. <link>Connect one first</link>.",
-      "select": "-- Select account --",
+      "select": "Select an account",
       "postingAs": "Posting as <name></name>",
       "maxLength": "Max video length {duration}",
       "ready": "Ready to post",
@@ -28,7 +31,7 @@
     "video": {
       "none": "No videos available. <link>Upload one first</link>.",
       "aria": "Video",
-      "select": "-- Select video --",
+      "select": "Select a video",
       "tooLong": "This video ({duration}) is longer than {name} can post ({max}). Choose a shorter video."
     },
     "caption": {
@@ -39,7 +42,7 @@
     },
     "privacy": {
       "label": "Who can view this video",
-      "placeholder": "-- Select privacy --",
+      "placeholder": "Select privacy",
       "allowUsersTo": "Allow users to",
       "allowComment": "Allow Comment",
       "allowDuet": "Allow Duet",
@@ -76,6 +79,11 @@
       "kidsNo": "No"
     },
     "publishTime": "Publish time",
+    "time": {
+      "presets": "Quick times",
+      "plusHours": "+{count} h",
+      "tomorrowAt": "Tomorrow {time}"
+    },
     "consent": {
       "music": "By posting, you agree to TikTok's <music>Music Usage Confirmation</music>.",
       "brandedMusic": "By posting, you agree to TikTok's <branded>Branded Content Policy</branded> and <music>Music Usage Confirmation</music>."
@@ -118,7 +126,19 @@
       "ytBadChars": "Title, description and tags cannot contain < or >.",
       "ytTooManyTags": "Too many tags (maximum {max}).",
       "ytTagsTooLong": "Tags are too long (maximum {max} characters in total).",
-      "chooseVisibility": "Choose the video visibility."
+      "chooseVisibility": "Choose the video visibility.",
+      "pastTime": "This time has already passed. Choose a time in the future."
     }
+  },
+  "scheduleQueue": {
+    "scheduleAgain": "Schedule again",
+    "emptyTitle": "No scheduled posts yet",
+    "emptyBody": "Every post you schedule appears here with its hour and its state.",
+    "emptyUpcomingTitle": "Nothing is waiting to go out",
+    "emptyUpcomingBody": "Scheduled posts appear here, soonest first, until they are published.",
+    "emptyAction": "Schedule a post",
+    "cancelBody": "“{title}” will not be published.",
+    "keep": "Keep post",
+    "cancelled": "Scheduled post cancelled."
   }
 }

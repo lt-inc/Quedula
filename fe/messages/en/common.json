@@ -20,7 +20,10 @@
     "settings": "Settings",
     "logout": "Logout",
     "login": "Login",
-    "signUp": "Sign Up"
+    "signUp": "Sign Up",
+    "menu": "Menu",
+    "mainNav": "Main",
+    "signedInAs": "Signed in as {email}"
   },
   "seo": {
     "title": "Quedula — Schedule TikTok and YouTube videos automatically",
@@ -37,5 +40,13 @@
     ],
     "ogLocale": "en_US",
     "appDescription": "Video scheduling and auto-publishing to TikTok and YouTube through the official APIs."
+  },
+  "ui": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "help": "More about this",
+    "retry": "Try again",
+    "loadError": "Could not load this. Check the connection and try again."
   }
 }

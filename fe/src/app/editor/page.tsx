@@ -1,12 +1,16 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import AuthGuard from '@/components/auth/AuthGuard';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
-import Spinner from '@/components/ui/Spinner';
+import PageHeader from '@/components/ui/PageHeader';
+import Skeleton from '@/components/ui/Skeleton';
+import { useToast } from '@/components/ui/Toast';
 import AiPanel from '@/components/editor/AiPanel';
 import AudioPanel from '@/components/editor/AudioPanel';
 import ColorPanel from '@/components/editor/ColorPanel';
@@ -62,7 +66,9 @@ function tabChanged(tab: Tab, spec: EditSpec): boolean {
 export default function EditorPage() {
   return (
     <AuthGuard>
-      <EditorWorkspace />
+      <Suspense fallback={null}>
+        <EditorWorkspace />
+      </Suspense>
     </AuthGuard>
   );
 }
@@ -70,6 +76,13 @@ export default function EditorPage() {
 function EditorWorkspace() {
   const t = useTranslations('editor');
   const tp = useTranslations('editor.page');
+  const tj = useTranslations('editor.jobs');
+  const tu = useTranslations('ui');
+  const { toast } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // Read once on load: later URL updates come from picking a video here and must not reload the library.
+  const wantedVideo = useRef(searchParams.get('video'));
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [videos, setVideos] = useState<Video[]>([]);
@@ -83,10 +96,17 @@ function EditorWorkspace() {
   const [capsError, setCapsError] = useState('');
 
   const [spec, setSpecRaw] = useState<EditSpec>({});
-  const [tab, setTab] = useState<Tab>('color');
+  // The first tab leads; if the planner is off (capabilities), the first tab that works does.
+  const [tab, setTabRaw] = useState<Tab>(TABS[0]);
+  const tabPicked = useRef(false);
+  const setTab = useCallback((next: Tab) => {
+    tabPicked.current = true;
+    setTabRaw(next);
+  }, []);
   const [title, setTitle] = useState('');
 
   const [jobs, setJobs] = useState<EditJob[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
   const [jobsError, setJobsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -113,16 +133,28 @@ function EditorWorkspace() {
   }, []);
   const duration = mediaDuration ?? video?.duration_sec ?? 0;
 
-  // Library + capabilities.
-  useEffect(() => {
+  // Library + capabilities. ?video=<id> preselects that video (the library links here).
+  const loadVideos = useCallback(() => {
+    setVideosLoading(true);
+    setVideosError('');
     apiGet<Video[]>('/videos')
       .then((data) => {
         setVideos(data);
-        if (data.length) setVideoId((cur) => cur || data[0].id);
+        if (data.length) {
+          setVideoId(
+            (cur) => {
+              const want = wantedVideo.current;
+              return cur || (want && data.some((v) => v.id === want) ? want : data[0].id);
+            },
+          );
+        }
       })
       .catch((e) => setVideosError((e as Error).message))
       .finally(() => setVideosLoading(false));
   }, []);
+  useEffect(() => {
+    loadVideos();
+  }, [loadVideos]);
 
   useEffect(() => {
     listLooks()
@@ -145,6 +177,12 @@ function EditorWorkspace() {
     return () => clearInterval(t);
   }, [refreshCaps]);
 
+  // Prompt needs the planner: when the server has none, open on the first tab that works.
+  const plannerOff = caps ? !caps.planner_enabled : false;
+  useEffect(() => {
+    if (plannerOff && !tabPicked.current) setTabRaw((cur) => (cur === 'prompt' ? 'color' : cur));
+  }, [plannerOff]);
+
   // Jobs: load once, then poll every 2s while something is queued/running.
   const refreshJobs = useCallback(async () => {
     try {
@@ -155,6 +193,8 @@ function EditorWorkspace() {
     } catch (e) {
       setJobsError((e as Error).message);
       return null;
+    } finally {
+      setJobsLoading(false);
     }
   }, []);
 
@@ -187,6 +227,8 @@ function EditorWorkspace() {
       void _drop;
       return rest;
     });
+    // The chosen video lives in the URL, so a reload or a shared link opens it again.
+    router.replace(`/editor?video=${encodeURIComponent(id)}`, { scroll: false });
   }
 
   const problems = specProblems(spec, caps, t);
@@ -214,51 +256,80 @@ function EditorWorkspace() {
       await deleteEditJob(id);
       setJobs((js) => js.filter((j) => j.id !== id));
     } catch (e) {
-      setJobsError((e as Error).message);
+      toast((e as Error).message, 'error');
     }
   }
 
+  async function retryJob(job: EditJob) {
+    try {
+      await createEditJob(job.video_id, job.spec, job.title);
+      toast(tj('retried'));
+      await refreshJobs();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  }
+
+  // Tabs: a standard tablist, arrows move between tabs, Home/End jump to the ends.
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
+    const i = TABS.indexOf(tab);
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = TABS.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    setTab(TABS[next]);
+    tabRefs.current[TABS[next]]?.focus();
+  }
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
-      <div className="mb-8">
-        <h1 className="text-xl font-semibold text-text-light">{tp('title')}</h1>
-        <p className="text-sm text-text-helper mt-0.5">
-          {tp('subtitle')}
-        </p>
-      </div>
+    <div className="max-w-container mx-auto px-4 sm:px-6 py-8">
+      <PageHeader title={tp('title')} description={tp('subtitle')} />
 
       {videosLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <Spinner size={24} color="#656a76" />
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" aria-busy="true">
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-10 w-full max-w-md" />
+            <Skeleton className="h-[min(62vh,560px)] w-full" />
+          </div>
+          <Skeleton className="h-96 w-full" />
         </div>
       ) : videosError ? (
-        <p className="text-sm text-[#f87171]">{videosError}</p>
+        <div className="flex flex-col items-start gap-3 py-12" role="alert">
+          <p className="text-sm text-error">{tp('loadError', { error: videosError })}</p>
+          <Button variant="secondary" onClick={loadVideos}>
+            {tu('retry')}
+          </Button>
+        </div>
       ) : videos.length === 0 ? (
-        <Card padding="lg">
-          <p className="text-sm text-text-helper">
-            {tp.rich('empty', {
-              link: (chunks) => (
-                <a href="/upload" className="text-link-blue hover:underline">
-                  {chunks}
-                </a>
-              ),
-            })}
-          </p>
-        </Card>
+        <EmptyState
+          title={tp('emptyTitle')}
+          body={tp('emptyBody')}
+          action={
+            <Button variant="secondary" href="/upload">
+              {tp('upload')}
+            </Button>
+          }
+        />
       ) : (
         <div className="flex flex-col gap-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-            {/* Left: source + preview */}
-            <Card padding="lg" className="flex flex-col gap-5 min-w-0">
-              <Select
-                label={tp('sourceVideo')}
-                value={videoId}
-                onChange={selectVideo}
-                options={videos.map((v) => ({
-                  value: v.id,
-                  label: v.duration_sec ? `${v.title} (${formatDuration(v.duration_sec)})` : v.title,
-                }))}
-              />
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
+            {/* The stage: the picture leads, on the page ground with a 1px inset rule. */}
+            <section className="flex flex-col gap-4 min-w-0" aria-label={tp('sourceVideo')}>
+              <div className="max-w-md">
+                <Select
+                  label={tp('sourceVideo')}
+                  value={videoId}
+                  onChange={selectVideo}
+                  options={videos.map((v) => ({
+                    value: v.id,
+                    label: v.duration_sec ? `${v.title} (${formatDuration(v.duration_sec)})` : v.title,
+                  }))}
+                />
+              </div>
               {video && (
                 <VideoStage
                   video={video}
@@ -272,38 +343,56 @@ function EditorWorkspace() {
                 />
               )}
               {capsError && (
-                <p className="text-xs text-[#f87171]">
-                  {tp('capsError', { error: capsError })}
-                </p>
+                <div className="flex flex-wrap items-center gap-3" role="alert">
+                  <p className="text-xs text-error">{tp('capsError', { error: capsError })}</p>
+                  <Button size="sm" variant="secondary" onClick={refreshCaps}>
+                    {tu('retry')}
+                  </Button>
+                </div>
               )}
-            </Card>
+            </section>
 
-            {/* Right: tools */}
-            <Card padding="none" className="min-w-0 self-start">
-              <div className="flex gap-1 p-2 border-b border-border-subtle overflow-x-auto">
+            {/* The tools: a tablist beside the stage on wide screens, below it otherwise. */}
+            <Card padding="none" className="min-w-0">
+              <div
+                role="tablist"
+                aria-label={tp('toolsLabel')}
+                onKeyDown={onTabKey}
+                className="flex overflow-x-auto border-b border-rule"
+              >
                 {TABS.map((id) => {
                   const active = tab === id;
+                  const changed = tabChanged(id, spec);
                   return (
                     <button
                       key={id}
+                      ref={(el) => {
+                        tabRefs.current[id] = el;
+                      }}
+                      id={`editor-tab-${id}`}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-controls="editor-tabpanel"
+                      tabIndex={active ? 0 : -1}
                       onClick={() => setTab(id)}
                       className={cn(
-                        'relative px-3 py-1.5 rounded-standard text-sm whitespace-nowrap transition-colors duration-150',
+                        'h-10 shrink-0 px-3 -mb-px text-sm whitespace-nowrap border-b-2 transition-colors duration-micro',
+                        'focus-visible:outline-focus focus-visible:-outline-offset-2 active:bg-paper-3',
                         active
-                          ? 'text-text-light bg-[rgba(178,182,189,0.1)]'
-                          : 'text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]',
+                          ? 'border-accent text-ink'
+                          : changed
+                            ? 'border-muted text-ink-2 hover:text-ink hover:bg-paper-3'
+                            : 'border-transparent text-muted hover:text-ink hover:bg-paper-3',
                       )}
                     >
                       {tp(`tabs.${id}`)}
-                      {tabChanged(id, spec) && (
-                        <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-action-blue" />
-                      )}
+                      {changed && <span className="sr-only">{', ' + tp('tabChanged')}</span>}
                     </button>
                   );
                 })}
               </div>
-              <div className="p-5">
+              <div id="editor-tabpanel" role="tabpanel" aria-labelledby={`editor-tab-${tab}`} className="p-5">
                 {tab === 'prompt' && (
                   <PromptPanel
                     spec={spec}
@@ -355,8 +444,8 @@ function EditorWorkspace() {
             </Card>
           </div>
 
-          {/* Render */}
-          <Card padding="lg">
+          {/* Render: the one primary action of the screen. */}
+          <Card padding="lg" as="section">
             <div className="flex flex-col gap-4">
               <div className="flex flex-col sm:flex-row sm:items-end gap-4">
                 <div className="flex-1 min-w-0">
@@ -373,39 +462,41 @@ function EditorWorkspace() {
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {ops.length === 0 ? (
-                  <span className="text-xs text-text-helper">
-                    {tp('nothingSelected')}
-                  </span>
+                  <span className="text-xs text-muted">{tp('nothingSelected')}</span>
                 ) : (
                   ops.map((o) => (
-                    <span
-                      key={o}
-                      className="text-xs px-2 py-0.5 rounded-subtle bg-[rgba(16,96,255,0.1)] text-[#5b8fff]"
-                    >
+                    <span key={o} className="text-xs px-2 py-0.5 bg-paper-3 text-ink-2">
                       {o}
                     </span>
                   ))
                 )}
                 {ops.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSpecRaw({})}
-                    className="text-xs text-text-helper hover:text-text-secondary ml-1"
-                  >
+                  <Button size="sm" variant="ghost" onClick={() => setSpecRaw({})} className="ml-1">
                     {tp('clearAll')}
-                  </button>
+                  </Button>
                 )}
               </div>
               {problems.map((p) => (
-                <p key={p} className="text-xs text-[#fbbf24]">
+                <p key={p} className="text-xs text-warning">
                   {p}
                 </p>
               ))}
-              {submitError && <p className="text-xs text-[#f87171]">{submitError}</p>}
+              {submitError && (
+                <p className="text-xs text-error" role="alert">
+                  {submitError}
+                </p>
+              )}
             </div>
           </Card>
 
-          <JobsPanel jobs={jobs} error={jobsError} onDelete={removeJob} />
+          <JobsPanel
+            jobs={jobs}
+            loading={jobsLoading}
+            error={jobsError}
+            onReload={() => void refreshJobs()}
+            onDelete={removeJob}
+            onRetry={retryJob}
+          />
         </div>
       )}
     </div>

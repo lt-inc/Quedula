@@ -16,7 +16,7 @@ www.quedula.me/api/ → naeb-be (Go, port 8000; ingress не срезает /api
 ```
 
 - **Backend:** Go (net/http + pgx), один бинарь: HTTP API + воркер публикации
-- **Frontend:** Next.js 15 + TypeScript + TailwindCSS (HashiCorp dark design)
+- **Frontend:** Next.js 15 + TypeScript + TailwindCSS. Дизайн-система — `DESIGN.md` (Hallmark, тема Midnight): токены в `fe/src/styles/tokens.css`, утилиты из `fe/tailwind.config.ts`; литеральные цвета в компонентах запрещены
 - **DB:** PostgreSQL 17, база `naeb`, юзер `naeb`, пароль в `naeb-secret`
 - **Storage:** MinIO, бакет `naeb`
 - **K8s namespace:** `admin`

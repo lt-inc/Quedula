@@ -130,10 +130,10 @@ export default function BgPositioner({ bgVideoId, pos, srcW, srcH, onChange }: P
               opacity: 0.6,
             }}
           />
-          <div className="absolute inset-0 border-2 border-dashed border-[rgba(43,137,255,0.85)] pointer-events-none" />
+          <div className="absolute inset-0 border-2 border-dashed border-accent pointer-events-none" />
         </div>
       )}
-      <p className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-standard bg-black/70 px-2 py-1 text-[11px] text-white pointer-events-none whitespace-nowrap">
+      <p className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-paper-3 shadow-card px-2 py-1 text-xs text-ink pointer-events-none whitespace-nowrap">
         {t('hint')}
       </p>
     </div>

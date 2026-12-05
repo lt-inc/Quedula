@@ -6,6 +6,9 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import Spinner from '@/components/ui/Spinner';
 
+const quietLink =
+  'text-muted underline underline-offset-4 decoration-rule-2 hover:text-ink hover:decoration-accent active:text-ink-2 transition-colors duration-micro ease-out';
+
 function VerifyEmailContent() {
   const t = useTranslations('auth.verify');
   const searchParams = useSearchParams();
@@ -17,48 +20,38 @@ function VerifyEmailContent() {
 
   if (error) {
     return (
-      <div className="text-center">
-        <div className="w-12 h-12 rounded-full bg-[#f05252]/10 border border-[#f05252]/20 flex items-center justify-center mx-auto mb-4">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M18 6L6 18M6 6l12 12" stroke="#f05252" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
-        </div>
-        <h1 className="text-xl font-semibold text-text-light mb-2">{t('failedTitle')}</h1>
-        <p className="text-sm text-text-helper mb-6 leading-relaxed">
-          {t('failedBody')}
+      <div>
+        <h1 className="text-display">{t('failedTitle')}</h1>
+        <p role="alert" className="mt-4 text-sm text-error">{t('failedBody')}</p>
+        <p className="mt-8 text-sm">
+          <Link href="/dashboard" className={quietLink}>
+            {t('goDashboard')}
+          </Link>
         </p>
-        <Link href="/dashboard" className="text-sm text-link-blue hover:underline">
-          {t('goDashboard')}
-        </Link>
       </div>
     );
   }
 
   return (
-    <div className="text-center">
-      <div className="w-12 h-12 rounded-full bg-action-blue/10 border border-action-blue/20 flex items-center justify-center mx-auto mb-4">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke="#1060ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </div>
-      <h1 className="text-xl font-semibold text-text-light mb-2">{t('title')}</h1>
-      <p className="text-sm text-text-helper mb-6 leading-relaxed">
-        {t('body')}
+    <div>
+      <h1 className="text-display">{t('title')}</h1>
+      <p className="mt-4 text-sm text-ink-2">{t('body')}</p>
+      <p className="mt-8 text-sm">
+        <Link href="/dashboard" className={quietLink}>
+          {t('goDashboard')}
+        </Link>
       </p>
-      <Link href="/dashboard" className="text-sm text-link-blue hover:underline">
-        {t('goDashboard')}
-      </Link>
     </div>
   );
 }
 
 export default function VerifyEmailPage() {
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-6">
+    <div className="flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16">
       <div className="w-full max-w-sm">
         <Suspense fallback={
           <div className="flex justify-center py-12">
-            <Spinner size={20} color="#656a76" />
+            <Spinner size={20} className="text-muted" />
           </div>
         }>
           <VerifyEmailContent />

@@ -1,16 +1,22 @@
 {
   "uploadPage": {
-    "title": "Upload Video",
+    "title": "Upload video",
     "subtitle": "Upload a video to your library and then schedule it for publishing",
-    "cardTitle": "Video File",
+    "cardTitle": "Video file",
     "cardDescription": "Accepted formats: MP4, MOV, WebM — up to 500 MB"
   },
   "libraryPage": {
     "title": "Library",
-    "subtitle": "Watch your videos and download the originals or finished edits"
+    "subtitle": "Watch your videos and download the originals or finished edits",
+    "upload": "Upload video"
   },
   "videoFormat": {
-    "units": { "b": "B", "kb": "KB", "mb": "MB", "gb": "GB" }
+    "units": {
+      "b": "B",
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
   },
   "uploadForm": {
     "errors": {
@@ -21,7 +27,7 @@
     },
     "remove": "Remove",
     "dropPrompt": "Drop video here or <link>browse</link>",
-    "dropHint": "MP4, MOV, WebM · max 500 MB",
+    "dropHint": "MP4, MOV or WebM, up to 500 MB",
     "titleLabel": "Title",
     "titlePlaceholder": "My awesome TikTok",
     "descriptionLabel": "Description",
@@ -29,19 +35,59 @@
     "hashtagsLabel": "Hashtags",
     "hashtagsPlaceholder": "#fyp #trending #viral",
     "hashtagsHint": "Space-separated hashtags, including # symbol",
-    "success": "Upload complete. Redirecting to schedule...",
-    "submit": "Upload Video"
+    "success": "Upload complete. Opening the schedule for this video.",
+    "submit": "Upload video",
+    "progressLabel": "Upload progress"
   },
   "videoList": {
-    "empty": "No videos yet. <link>Upload your first video</link>."
+    "empty": "No videos yet. <link>Upload your first video</link>.",
+    "emptyTitle": "No videos yet",
+    "emptyAction": "Upload a video"
   },
   "videoLibrary": {
-    "empty": "No videos yet. <link>Upload your first video</link>."
+    "empty": "No videos yet. <link>Upload your first video</link>.",
+    "emptyTitle": "No videos yet",
+    "emptyBody": "Uploaded videos and finished edits land here, ready to schedule.",
+    "emptyAction": "Upload a video",
+    "searchLabel": "Search by title",
+    "searchPlaceholder": "Search by title",
+    "sortLabel": "Sort",
+    "sort": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "name": "By name"
+    },
+    "filterLabel": "Show",
+    "filter": {
+      "all": "All videos",
+      "unscheduled": "Not scheduled",
+      "scheduled": "Scheduled",
+      "published": "Published"
+    },
+    "count": "{count, plural, one {# video} other {# videos}}",
+    "noMatchTitle": "No videos match",
+    "noMatchBody": "Try another title or show all videos.",
+    "clearFilters": "Clear filters",
+    "scheduledOn": "Scheduled {date}",
+    "select": "Select {title}",
+    "selectUnscheduled": "Select all unscheduled",
+    "clearSelection": "Clear ({count})",
+    "deleteSelected": "Delete ({count})",
+    "deleteTitle": "{count, plural, one {Delete # video?} other {Delete # videos?}}",
+    "deleteBody": "The files are removed from storage. This cannot be undone.",
+    "deleteBodyQueued": "{count, plural, one {# of them has posts in the queue; those posts are removed too.} other {# of them have posts in the queue; those posts are removed too.}}",
+    "deleteConfirm": "Delete",
+    "deleted": "{count, plural, one {Deleted # video} other {Deleted # videos}}",
+    "deleteFailed": "{count, plural, one {# video could not be deleted. Try again.} other {# videos could not be deleted. Try again.}}"
   },
   "videoModal": {
     "close": "Close",
     "download": "Download",
     "schedule": "Schedule",
-    "edit": "Edit"
+    "edit": "Edit",
+    "previous": "Previous video",
+    "next": "Next video",
+    "position": "{current} of {total}",
+    "delete": "Delete"
   }
 }

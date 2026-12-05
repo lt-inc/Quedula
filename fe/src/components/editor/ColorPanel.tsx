@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/Button';
+import { labelClasses } from '@/components/ui/Input';
 import Slider, { Select } from './Slider';
 import type { ColorSpec, EditSpec, EditorCapabilities, Look } from '@/lib/api';
 import { LookChips, SaveLook } from './Looks';
@@ -30,7 +31,7 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
       <LookChips looks={looks} onApply={onApplyLook} onRemove={onRemoveLook} />
       {caps && caps.presets.length > 0 && (
         <div>
-          <p className="text-xs font-medium text-text-secondary tracking-wide mb-2">{t('presets')}</p>
+          <p className={cn(labelClasses, 'mb-2')}>{t('presets')}</p>
           <div className="flex flex-wrap gap-1.5">
             {caps.presets.map((p) => {
               const active = JSON.stringify(cleanSpec({ color: p.color }).color ?? {}) === currentKey;
@@ -39,12 +40,13 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
                   key={p.id}
                   type="button"
                   title={p.description}
+                  aria-pressed={active}
                   onClick={() => setColor({ ...p.color })}
                   className={cn(
-                    'text-xs px-2.5 py-1 rounded-standard border transition-colors',
+                    'h-8 px-3 text-xs border transition-colors duration-micro',
                     active
-                      ? 'border-action-blue text-text-light bg-[rgba(16,96,255,0.12)]'
-                      : 'border-border-subtle text-text-helper hover:text-text-secondary hover:border-[rgba(178,182,189,0.65)]',
+                      ? 'border-accent text-ink bg-paper-3'
+                      : 'border-rule-2 text-ink-2 hover:text-ink hover:bg-paper-3',
                   )}
                 >
                   {p.name}
@@ -92,10 +94,10 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
         ))}
       </div>
 
-      <div>
+      <div className="flex flex-wrap items-start gap-2 border-t border-rule pt-4">
         <Button
           size="sm"
-          variant="primary"
+          variant="secondary"
           disabled={currentKey === '{}'}
           onClick={() => {
             const { color: _drop, ...rest } = spec;
@@ -105,9 +107,8 @@ export default function ColorPanel({ spec, caps, looks, onApplyLook, onLookSaved
         >
           {t('reset')}
         </Button>
+        <SaveLook spec={spec} onSaved={onLookSaved} />
       </div>
-
-      <SaveLook spec={spec} onSaved={onLookSaved} />
     </div>
   );
 }

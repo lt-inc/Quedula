@@ -1,15 +1,39 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import { apiPatch, apiPost } from '@/lib/api';
 import PublishingAPISettings from '@/components/auth/PublishingAPISettings';
 import AuthGuard from '@/components/auth/AuthGuard';
-import Card, { CardHeader } from '@/components/ui/Card';
+import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+
+/** A settings section: an h2 and its description on the left, the form on the right, parted by a hairline. */
+function Section({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="grid gap-6 md:grid-cols-[16rem_1fr] py-8 border-t border-rule">
+      <div className="min-w-0">
+        <h2 id={id} className="text-lg text-ink">{title}</h2>
+        {description && <p className="text-sm text-muted mt-2">{description}</p>}
+      </div>
+      <div className="min-w-0 max-w-xl">{children}</div>
+    </section>
+  );
+}
 
 export default function SettingsPage() {
   const t = useTranslations('settings');
@@ -121,24 +145,25 @@ export default function SettingsPage() {
     }
   }
 
+  function closeDelete() {
+    setShowDelete(false);
+    setDeletePw('');
+    setDeleteErr('');
+  }
+
   return (
     <AuthGuard>
-      <div className="max-w-2xl mx-auto px-6 py-10">
-        <div className="mb-8">
-          <h1 className="text-xl font-semibold text-text-light">{t('title')}</h1>
-          <p className="text-sm text-text-helper mt-0.5">
-            {t('subtitle')}
-          </p>
-        </div>
+      <div className="max-w-container mx-auto px-6 py-10">
+        <PageHeader title={t('title')} description={t('subtitle')} />
 
         <PublishingAPISettings />
 
-        {/* Profile */}
-        <Card padding="md" className="mb-5">
-          <CardHeader title={t('profile.title')} />
-          <form onSubmit={handleProfile} className="flex flex-col gap-4 mt-4">
+        <Section id="settings-profile" title={t('profile.title')}>
+          <form onSubmit={handleProfile} className="flex flex-col gap-5">
             <Input
               label={t('profile.name')}
+              name="name"
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('profile.namePlaceholder')}
@@ -146,6 +171,8 @@ export default function SettingsPage() {
             <Input
               label={t('profile.email')}
               type="email"
+              name="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('profile.emailPlaceholder')}
@@ -155,33 +182,29 @@ export default function SettingsPage() {
               <Input
                 label={t('profile.currentPassword')}
                 type="password"
+                autoComplete="current-password"
                 value={emailPassword}
                 onChange={(e) => setEmailPassword(e.target.value)}
                 hint={t('profile.currentPasswordHint')}
                 required
               />
             )}
-            {profileErr && <p className="text-sm text-[#f05252]">{profileErr}</p>}
-            {profileMsg && <p className="text-sm text-[#22c55e]">{profileMsg}</p>}
+            {profileErr && <p role="alert" className="text-sm text-error">{profileErr}</p>}
+            {profileMsg && <p role="status" className="text-sm text-success">{profileMsg}</p>}
             <div>
-              <Button
-                type="submit"
-                loading={profileLoading}
-                className="bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
-              >
+              <Button type="submit" variant="primary" loading={profileLoading}>
                 {t('profile.save')}
               </Button>
             </div>
           </form>
-        </Card>
+        </Section>
 
-        {/* Change Password */}
-        <Card padding="md" className="mb-5">
-          <CardHeader title={t('password.title')} />
-          <form onSubmit={handlePassword} className="flex flex-col gap-4 mt-4">
+        <Section id="settings-password" title={t('password.title')}>
+          <form onSubmit={handlePassword} className="flex flex-col gap-5">
             <Input
               label={t('password.current')}
               type="password"
+              autoComplete="current-password"
               value={currentPw}
               onChange={(e) => setCurrentPw(e.target.value)}
               required
@@ -189,6 +212,7 @@ export default function SettingsPage() {
             <Input
               label={t('password.new')}
               type="password"
+              autoComplete="new-password"
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
               hint={t('password.newHint')}
@@ -197,66 +221,49 @@ export default function SettingsPage() {
             <Input
               label={t('password.confirm')}
               type="password"
+              autoComplete="new-password"
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
               required
             />
-            {pwErr && <p className="text-sm text-[#f05252]">{pwErr}</p>}
-            {pwMsg && <p className="text-sm text-[#22c55e]">{pwMsg}</p>}
+            {pwErr && <p role="alert" className="text-sm text-error">{pwErr}</p>}
+            {pwMsg && <p role="status" className="text-sm text-success">{pwMsg}</p>}
             <div>
-              <Button
-                type="submit"
-                loading={pwLoading}
-                className="bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
-              >
+              <Button type="submit" variant="secondary" loading={pwLoading}>
                 {t('password.submit')}
               </Button>
             </div>
           </form>
-        </Card>
+        </Section>
 
-        {/* Danger Zone */}
-        <Card padding="md" className="border-[#f05252]/30">
-          <CardHeader title={t('danger.title')} />
-          <p className="text-sm text-text-helper mt-2 mb-4">
-            {t('danger.description')}
-          </p>
-          {!showDelete ? (
-            <Button
-              onClick={() => setShowDelete(true)}
-              className="bg-transparent text-[#f05252] border-[#f05252]/40 hover:bg-[#f05252]/10"
-            >
-              {t('danger.delete')}
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <Input
-                label={t(user?.ltid_linked ? 'danger.confirmEmail' : 'danger.confirmPassword')}
-                type={user?.ltid_linked ? 'email' : 'password'}
-                value={deletePw}
-                onChange={(e) => setDeletePw(e.target.value)}
-                placeholder={user?.ltid_linked ? user.email : t('danger.enterPassword')}
-                required
-              />
-              {deleteErr && <p className="text-sm text-[#f05252]">{deleteErr}</p>}
-              <div className="flex items-center gap-2">
-                <Button
-                  onClick={handleDelete}
-                  loading={deleteLoading}
-                  className="bg-[#f05252] text-white border-[#f05252]/60 hover:bg-[#dc2626]"
-                >
-                  {t('danger.confirmDelete')}
-                </Button>
-                <Button
-                  onClick={() => { setShowDelete(false); setDeletePw(''); setDeleteErr(''); }}
-                  className="bg-transparent text-text-helper border-border-subtle hover:text-text-secondary"
-                >
-                  {t('danger.cancel')}
-                </Button>
-              </div>
-            </div>
-          )}
-        </Card>
+        <Section id="settings-danger" title={t('danger.title')} description={t('danger.description')}>
+          <Button variant="danger" onClick={() => setShowDelete(true)}>
+            {t('danger.delete')}
+          </Button>
+        </Section>
+
+        <ConfirmDialog
+          open={showDelete}
+          tone="danger"
+          title={t('danger.delete')}
+          body={t('danger.description')}
+          confirmLabel={t('danger.confirmDelete')}
+          cancelLabel={t('danger.cancel')}
+          loading={deleteLoading}
+          onConfirm={() => void handleDelete()}
+          onCancel={closeDelete}
+        >
+          <Input
+            label={t(user?.ltid_linked ? 'danger.confirmEmail' : 'danger.confirmPassword')}
+            type={user?.ltid_linked ? 'email' : 'password'}
+            autoComplete={user?.ltid_linked ? 'email' : 'current-password'}
+            value={deletePw}
+            onChange={(e) => setDeletePw(e.target.value)}
+            placeholder={user?.ltid_linked ? user.email : t('danger.enterPassword')}
+            error={deleteErr || undefined}
+            required
+          />
+        </ConfirmDialog>
       </div>
     </AuthGuard>
   );

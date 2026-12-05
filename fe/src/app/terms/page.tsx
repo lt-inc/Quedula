@@ -18,7 +18,7 @@ function Inline({ text }: { text: string }) {
       {parts.map((part, i) => {
         if (part === '{email}') {
           return (
-            <a key={i} href={`mailto:${EMAIL}`} className="text-link-blue hover:underline">
+            <a key={i} href={`mailto:${EMAIL}`} className="text-ink underline underline-offset-4 decoration-rule-2 hover:decoration-accent active:text-ink-2 transition-colors duration-micro ease-out">
               {EMAIL}
             </a>
           );
@@ -35,14 +35,16 @@ export default async function TermsPage() {
   const tc = await getTranslations('legal.common');
   const sections = t.raw('sections') as SectionData[];
   return (
-    <div className="max-w-3xl mx-auto px-6 py-14">
-      <div className="mb-10">
-        <p className="text-xs font-semibold uppercase tracking-widest text-text-helper mb-2">{tc('legal')}</p>
-        <h1 className="text-2xl font-semibold text-text-light">{t('title')}</h1>
-        <p className="text-sm text-text-helper mt-1">{tc('lastUpdated')}</p>
-      </div>
+    <article className="max-w-container mx-auto px-6 lg:px-16 py-16 lg:py-24">
+      <header className="max-w-prose">
+        <h1 className="text-display">{t('title')}</h1>
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+          <span>{tc('legal')}</span>
+          <span>{tc('lastUpdated')}</span>
+        </p>
+      </header>
 
-      <div className="space-y-8">
+      <div className="mt-12 max-w-prose space-y-10">
         {sections.map((s) => (
           <Section key={s.title} title={s.title}>
             {s.blocks.map((b, i) =>
@@ -59,17 +61,17 @@ export default async function TermsPage() {
           </Section>
         ))}
       </div>
-    </div>
+    </article>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="border-t border-border-subtle pt-8">
-      <h2 className="text-base font-semibold text-text-light mb-4">{title}</h2>
-      <div className="space-y-3 text-sm text-text-secondary leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_strong]:text-text-light [&_a]:text-link-blue [&_a:hover]:underline">
+    <section className="border-t border-rule pt-8">
+      <h2 className="text-xl mb-4">{title}</h2>
+      <div className="space-y-3 text-base text-ink-2 leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_li::marker]:text-muted [&_strong]:text-ink [&_strong]:font-medium">
         {children}
       </div>
-    </div>
+    </section>
   );
 }

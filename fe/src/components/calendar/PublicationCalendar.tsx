@@ -1,13 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Account, Schedule, ScheduleStatus } from '@/lib/api';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import {
   weekdayLabels,
-  accountColor,
   dayKey,
   formatTime,
   localTimeZoneName,
@@ -26,16 +24,21 @@ import { useFormatters } from '@/lib/useFormatters';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import EmptyState from '@/components/ui/EmptyState';
+import { fieldClasses, labelClasses } from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
+import { useToast } from '@/components/ui/Toast';
 
-const STATUS_DOT: Record<ScheduleStatus, string> = {
-  pending: 'bg-[#9a9fad]',
-  publishing: 'bg-action-blue animate-pulse',
-  published: 'bg-[#22c55e]',
-  failed: 'bg-[#f05252]',
-  unconfirmed: 'bg-[#f59e0b]',
-  paused: 'bg-[#fbbf24]',
-  cancelled: 'bg-[#656a76]',
+// A post's state is the colour of its words; no dots.
+const STATUS_TEXT: Record<ScheduleStatus, string> = {
+  pending: 'text-ink-2',
+  publishing: 'text-accent',
+  published: 'text-success',
+  failed: 'text-error',
+  unconfirmed: 'text-warning',
+  paused: 'text-warning',
+  cancelled: 'text-muted line-through',
 };
 
 const STATUS_LEGEND: ScheduleStatus[] = ['pending', 'publishing', 'published', 'failed', 'unconfirmed', 'paused', 'cancelled'];
@@ -47,6 +50,8 @@ type Selection = { kind: 'post'; id: string } | { kind: 'day'; key: string } | n
 
 export default function PublicationCalendar() {
   const t = useTranslations('publicationCalendar');
+  const tu = useTranslations('ui');
+  const { toast } = useToast();
   const locale = useLocale();
   const privacyLabel = usePrivacyLabel();
   const { formatDate } = useFormatters();
@@ -59,7 +64,7 @@ export default function PublicationCalendar() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [toCancel, setToCancel] = useState<Schedule | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropKey, setDropKey] = useState<string | null>(null);
@@ -67,7 +72,6 @@ export default function PublicationCalendar() {
 
   const days = useMemo(() => visibleDays(anchor, view), [anchor, view]);
   const range = useMemo(() => visibleRange(anchor, view), [anchor, view]);
-  const accountIds = useMemo(() => accounts.map((a) => a.id), [accounts]);
 
   const schedulesPath = useMemo(() => {
     const params = new URLSearchParams({ start: range.start.toISOString(), end: range.end.toISOString() });
@@ -127,7 +131,7 @@ export default function PublicationCalendar() {
 
   async function reschedule(s: Schedule, when: Date) {
     if (!Number.isFinite(when.getTime()) || when.getTime() <= Date.now()) {
-      setNotice({ tone: 'error', text: t('notice.futureTime') });
+      toast(t('notice.futureTime'), 'error');
       return;
     }
     const previous = s.scheduled_at;
@@ -140,29 +144,29 @@ export default function PublicationCalendar() {
         ? await apiPost<Schedule>(`/schedules/${s.id}/resume`, { scheduled_at: nextIso })
         : await apiPatch<Schedule>(`/schedules/${s.id}`, { scheduled_at: nextIso });
       setSchedules((list) => list.map((x) => (x.id === s.id ? updated : x)));
-      setNotice({ tone: 'ok', text: t('notice.moved', { title: s.video_title, date: formatDate(updated.scheduled_at) }) });
+      toast(t('notice.moved', { title: s.video_title, date: formatDate(updated.scheduled_at) }));
       loadSchedules(true); // the post may have left the visible range
     } catch (e) {
       setSchedules((list) => list.map((x) => (x.id === s.id ? { ...x, scheduled_at: previous } : x)));
-      setNotice({ tone: 'error', text: t('notice.rescheduleFailed', { error: (e as Error).message }) });
+      toast(t('notice.rescheduleFailed', { error: (e as Error).message }), 'error');
     } finally {
       setSavingId(null);
     }
   }
 
   async function cancel(s: Schedule) {
-    if (!confirm(t('notice.cancelConfirm', { title: s.video_title }))) return;
     setSavingId(s.id);
     try {
       await apiDelete(`/schedules/${s.id}`);
       setSchedules((list) => list.filter((x) => x.id !== s.id));
       setSelection(null);
-      setNotice({ tone: 'ok', text: t('notice.cancelled') });
+      toast(t('notice.cancelled'));
       void loadSchedules(true);
     } catch (e) {
-      setNotice({ tone: 'error', text: (e as Error).message });
+      toast((e as Error).message, 'error');
     } finally {
       setSavingId(null);
+      setToCancel(null);
     }
   }
 
@@ -192,24 +196,23 @@ export default function PublicationCalendar() {
         }}
         onClick={() => setSelection({ kind: 'post', id: s.id })}
         title={t(draggable ? 'chipTitleDrag' : 'chipTitle', { time: fmtTime(s.scheduled_at), account: accountLabel(s), title: s.video_title })}
+        aria-busy={savingId === s.id || undefined}
         className={cn(
-          'w-full text-left rounded-subtle border-l-2 px-1.5 py-1 text-[11px] leading-tight transition-colors',
-          'bg-[rgba(178,182,189,0.06)] hover:bg-[rgba(178,182,189,0.14)]',
-          selected && 'ring-1 ring-action-blue',
+          'w-full text-left border-l-2 px-1.5 py-1 text-xs leading-tight transition-colors duration-micro ease-out focus-visible:outline-focus',
+          'hover:bg-paper-3',
+          selected ? 'border-accent bg-paper-3' : 'border-transparent',
           draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-          draggingId === s.id && 'opacity-40',
-          savingId === s.id && 'animate-pulse',
+          (draggingId === s.id || savingId === s.id) && 'opacity-50',
         )}
-        style={{ borderLeftColor: accountColor(accountIds, s.account_id) }}
       >
-        <span className="flex items-center gap-1 min-w-0">
-          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', STATUS_DOT[s.status] ?? STATUS_DOT.pending)} />
-          <span className="text-text-helper shrink-0">{fmtTime(s.scheduled_at)}</span>
+        <span className={cn('flex items-baseline gap-1.5 min-w-0', STATUS_TEXT[s.status] ?? STATUS_TEXT.pending)}>
+          <span className="shrink-0 tabular-nums font-medium">{fmtTime(s.scheduled_at)}</span>
+          <span className="truncate">{s.video_title}</span>
         </span>
-        <span className="block text-text-secondary truncate">{s.video_title}</span>
         {detailed && (
-          <span className="block mt-0.5 text-text-helper truncate">
-            {accountLabel(s)} · {privacyLabel(s.platform === 'youtube' ? s.youtube_privacy ?? '' : s.privacy_level)}
+          <span className="flex flex-wrap gap-x-2 mt-0.5 text-muted min-w-0">
+            <span className="truncate">{accountLabel(s)}</span>
+            <span className="truncate">{privacyLabel(s.platform === 'youtube' ? s.youtube_privacy ?? '' : s.privacy_level)}</span>
           </span>
         )}
       </button>
@@ -251,13 +254,13 @@ export default function PublicationCalendar() {
           if (s && s.status === 'pending') reschedule(s, moveToDay(s.scheduled_at, day));
         }}
         className={cn(
-          'min-w-0 border-border-subtle p-1.5 flex flex-col gap-1 transition-colors',
-          view === 'month' ? 'min-h-[92px] sm:min-h-[112px]' : 'min-h-[64px] sm:min-h-[260px]',
+          'min-w-0 border-rule p-1.5 flex flex-col gap-1 transition-colors duration-micro ease-out',
+          view === 'month' ? 'min-h-24 sm:min-h-28' : 'min-h-16 sm:min-h-64',
           view === 'month' ? index % 7 !== 6 && 'border-r' : index % 7 !== 6 && 'sm:border-r',
           view === 'month' ? index >= 7 && 'border-t' : index > 0 && 'border-t sm:border-t-0',
-          (outside || isPast) && 'bg-[rgba(13,14,18,0.45)]',
-          selectedDayKey === key && 'bg-[rgba(16,96,255,0.08)]',
-          dropKey === key && 'bg-[rgba(16,96,255,0.18)] outline outline-1 outline-action-blue',
+          (outside || isPast) && 'bg-paper',
+          selectedDayKey === key && 'bg-paper-3',
+          dropKey === key && 'bg-paper-3 outline outline-1 -outline-offset-1 outline-accent',
           draggingId !== null && !droppable && 'opacity-60',
         )}
       >
@@ -266,20 +269,18 @@ export default function PublicationCalendar() {
             type="button"
             onClick={() => setSelection({ kind: 'day', key })}
             className={cn(
-              'text-xs w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-[rgba(178,182,189,0.12)]',
-              isToday ? 'bg-action-blue text-white hover:bg-action-blue' : outside ? 'text-[#404450]' : 'text-text-secondary',
+              'text-xs w-6 h-6 inline-flex items-center justify-center tabular-nums transition-colors duration-micro focus-visible:outline-focus',
+              isToday ? 'bg-accent text-accent-ink font-medium' : outside ? 'text-muted hover:bg-paper-3' : 'text-ink-2 hover:bg-paper-3',
             )}
             aria-label={t('showPostsFor', { label })}
+            aria-current={isToday ? 'date' : undefined}
           >
             {day.getDate()}
           </button>
           {view === 'week' && (
-            <span className="sm:hidden mr-auto text-xs text-text-helper">
+            <span className="sm:hidden mr-auto text-xs text-muted">
               {day.toLocaleDateString(locale, { weekday: 'long' })}
             </span>
-          )}
-          {items.length > 0 && view === 'month' && (
-            <span className="sm:hidden text-[10px] text-text-helper">{items.length}</span>
           )}
         </div>
         <div className={cn('flex flex-col gap-1', view === 'month' && 'hidden sm:flex')}>
@@ -288,7 +289,7 @@ export default function PublicationCalendar() {
             <button
               type="button"
               onClick={() => setSelection({ kind: 'day', key })}
-              className="text-[11px] text-link-blue hover:underline text-left px-1"
+              className="text-xs text-ink-2 underline decoration-rule-2 underline-offset-2 hover:text-accent hover:decoration-accent text-left px-1.5 tabular-nums"
             >
               {t('more', { count: hidden })}
             </button>
@@ -298,12 +299,10 @@ export default function PublicationCalendar() {
           <button
             type="button"
             onClick={() => setSelection({ kind: 'day', key })}
-            className="sm:hidden flex flex-wrap gap-0.5"
+            className="sm:hidden self-start text-xs text-ink-2 tabular-nums px-1 hover:bg-paper-3"
             aria-label={t('showCountPostsFor', { count: items.length, label })}
           >
-            {items.map((s) => (
-              <span key={s.id} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: accountColor(accountIds, s.account_id) }} />
-            ))}
+            {items.length}
           </button>
         )}
       </div>
@@ -311,33 +310,31 @@ export default function PublicationCalendar() {
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_280px] gap-6 items-start">
-      <Card padding="none" className="overflow-hidden">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_18rem] gap-6 items-start">
+      <Card padding="none">
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 justify-between p-4 border-b border-border-subtle">
+        <div className="flex flex-wrap items-center gap-3 justify-between p-4 border-b border-rule">
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setAnchor((a) => shiftAnchor(a, view, -1))}>
-              <span aria-hidden>‹</span>
-              <span className="sr-only">{t(`previous.${view}`)}</span>
+            <Button size="sm" variant="secondary" onClick={() => setAnchor((a) => shiftAnchor(a, view, -1))} aria-label={t(`previous.${view}`)}>
+              <Chevron dir="left" />
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setAnchor(startOfDay(new Date()))}>
               {t('today')}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => setAnchor((a) => shiftAnchor(a, view, 1))}>
-              <span aria-hidden>›</span>
-              <span className="sr-only">{t(`next.${view}`)}</span>
+            <Button size="sm" variant="secondary" onClick={() => setAnchor((a) => shiftAnchor(a, view, 1))} aria-label={t(`next.${view}`)}>
+              <Chevron dir="right" />
             </Button>
-            <h2 className="text-base font-semibold text-text-light ml-1" data-testid="calendar-title">
+            <h2 className="text-lg text-ink ml-2" data-testid="calendar-title">
               {rangeTitle(anchor, view, locale)}
             </h2>
-            {loading && <Spinner size={14} color="#656a76" />}
+            {loading && <Spinner size={14} className="text-muted" />}
           </div>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <select
               aria-label={t('filterAccount')}
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
-              className="flex-1 sm:flex-none min-w-0 text-sm bg-surface-darkest border border-border-subtle rounded-standard px-2 py-1.5 text-text-secondary"
+              className={cn(fieldClasses, 'flex-1 sm:flex-none sm:w-auto min-w-0 py-1.5 cursor-pointer')}
             >
               <option value="">{t('allAccounts')}</option>
               {accounts.map((a) => (
@@ -346,7 +343,7 @@ export default function PublicationCalendar() {
                 </option>
               ))}
             </select>
-            <div role="group" aria-label={t('viewGroup')} className="inline-flex rounded-standard border border-border-subtle overflow-hidden">
+            <div role="group" aria-label={t('viewGroup')} className="inline-flex border border-rule-2">
               {(['month', 'week'] as const).map((v) => (
                 <button
                   key={v}
@@ -354,8 +351,8 @@ export default function PublicationCalendar() {
                   aria-pressed={view === v}
                   onClick={() => setView(v)}
                   className={cn(
-                    'text-sm px-3 py-1.5 capitalize transition-colors',
-                    view === v ? 'bg-[rgba(178,182,189,0.14)] text-text-light' : 'text-text-helper hover:text-text-secondary',
+                    'text-sm h-8 px-3 transition-colors duration-micro ease-out',
+                    view === v ? 'bg-paper-3 text-ink' : 'text-muted hover:text-ink hover:bg-paper-3',
                   )}
                 >
                   {t(`view.${v}`)}
@@ -365,28 +362,22 @@ export default function PublicationCalendar() {
           </div>
         </div>
 
-        {error && <p className="text-sm text-[#f87171] px-4 pt-3">{error}</p>}
-        {notice && (
-          <div
-            role="status"
-            className={cn(
-              'mx-4 mt-3 text-sm rounded-standard px-3 py-2 flex items-start justify-between gap-3',
-              notice.tone === 'ok' ? 'bg-[rgba(34,197,94,0.1)] text-[#4ade80]' : 'bg-[rgba(240,82,82,0.1)] text-[#f87171]',
-            )}
-          >
-            <span>{notice.text}</span>
-            <button type="button" onClick={() => setNotice(null)} className="opacity-70 hover:opacity-100" aria-label={t('notice.dismiss')}>
-              ×
-            </button>
+        {error && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 px-4 pt-4">
+            <p className="text-sm text-error">{tu('loadError')}</p>
+            <p className="text-xs text-muted">{error}</p>
+            <Button size="sm" variant="secondary" onClick={() => loadSchedules()}>
+              {tu('retry')}
+            </Button>
           </div>
         )}
 
         {/* Grid */}
         <div className="p-4">
-          <div role="grid" aria-label={t('gridLabel')} className="border border-border-subtle rounded-standard overflow-hidden">
-            <div role="row" className={cn('grid-cols-7 border-b border-border-subtle bg-[rgba(13,14,18,0.45)]', view === 'week' ? 'hidden sm:grid' : 'grid')}>
+          <div role="grid" aria-label={t('gridLabel')} aria-busy={loading || undefined} className="bg-paper-2">
+            <div role="row" className={cn('grid-cols-7 border-b border-rule', view === 'week' ? 'hidden sm:grid' : 'grid')}>
               {weekdays.map((d) => (
-                <div key={d} role="columnheader" className="text-[11px] uppercase tracking-wide text-text-helper px-2 py-1.5">
+                <div key={d} role="columnheader" className="text-xs text-muted px-2 py-1.5">
                   {d}
                 </div>
               ))}
@@ -396,16 +387,15 @@ export default function PublicationCalendar() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-3 border-t border-rule pt-3">
+            <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               {STATUS_LEGEND.map((status) => (
-                <span key={status} className="inline-flex items-center gap-1.5 text-[11px] text-text-helper">
-                  <span className={cn('w-1.5 h-1.5 rounded-full', STATUS_DOT[status])} />
+                <li key={status} className={STATUS_TEXT[status]}>
                   {t(`status.${status}`)}
-                </span>
+                </li>
               ))}
-            </div>
-            <p className="text-[11px] text-text-helper">
+            </ul>
+            <p className="text-xs text-muted">
               {t('timesIn', { timeZone: localTimeZoneName(t('localTime')) })}
             </p>
           </div>
@@ -414,66 +404,89 @@ export default function PublicationCalendar() {
 
       {/* Side panel */}
       <aside className="xl:sticky xl:top-20 grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-        {accounts.length > 0 && (
-          <Card padding="md">
-            <h3 className="text-sm font-semibold text-text-light mb-3">{t('accounts')}</h3>
-            <ul className="space-y-2">
-              {accounts.map((a) => (
-                <li key={a.id} className="flex items-center gap-2 text-sm min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: accountColor(accountIds, a.id) }} />
-                  <span className="text-text-secondary truncate">{a.tiktok_nickname || a.tiktok_username}</span>
-                  <span className="text-text-helper truncate">@{a.tiktok_username}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-
         <Card padding="md">
           {selectedPost ? (
             <PostDetails
               key={selectedPost.id}
               schedule={selectedPost}
-              color={accountColor(accountIds, selectedPost.account_id)}
               saving={savingId === selectedPost.id}
               onReschedule={(when) => reschedule(selectedPost, when)}
-              onCancel={() => cancel(selectedPost)}
+              onCancel={() => setToCancel(selectedPost)}
               onClose={() => setSelection(null)}
             />
           ) : selectedDayKey ? (
             <DayList
               dayKeyValue={selectedDayKey}
               items={byDay.get(selectedDayKey) ?? []}
-              accountIds={accountIds}
               onSelect={(id) => setSelection({ kind: 'post', id })}
             />
+          ) : !loading && !error && schedules.length === 0 ? (
+            <EmptyState
+              compact
+              className="py-0"
+              title={t(view === 'month' ? 'empty.month' : 'empty.week')}
+              body={t('empty.body')}
+              action={
+                <Button size="sm" variant="secondary" href="/schedule">
+                  {t('empty.action')}
+                </Button>
+              }
+            />
           ) : (
-            <div className="text-sm text-text-helper space-y-3">
-              <p>{t('selectHint')}</p>
-              {!loading && schedules.length === 0 && (
-                <p>
-                  {t.rich(view === 'month' ? 'nothingMonth' : 'nothingWeek', {
-                    link: (chunks) => <Link href="/schedule" className="text-link-blue hover:underline">{chunks}</Link>,
-                  })}
-                </p>
-              )}
-            </div>
+            <p className="text-sm text-muted">{t('selectHint')}</p>
           )}
         </Card>
+
+        {accounts.length > 0 && (
+          <Card padding="md">
+            <h3 className="text-sm text-ink mb-3">{t('accounts')}</h3>
+            <ul className="divide-y divide-rule">
+              {accounts.map((a) => (
+                <li key={a.id} className="flex items-baseline gap-2 text-sm min-w-0 py-1.5">
+                  <span className="text-ink-2 truncate">{a.tiktok_nickname || a.tiktok_username}</span>
+                  <span className="text-xs text-muted truncate">@{a.tiktok_username}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </aside>
+
+      <ConfirmDialog
+        open={toCancel !== null}
+        tone="danger"
+        title={toCancel ? t('notice.cancelConfirm', { title: toCancel.video_title }) : ''}
+        confirmLabel={t('details.cancelPost')}
+        cancelLabel={t('notice.keep')}
+        loading={toCancel !== null && savingId === toCancel.id}
+        onConfirm={() => toCancel && cancel(toCancel)}
+        onCancel={() => setToCancel(null)}
+      />
     </div>
+  );
+}
+
+function Chevron({ dir }: { dir: 'left' | 'right' }) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path
+        d={dir === 'left' ? 'M7.5 3L4.5 6l3 3' : 'M4.5 3l3 3-3 3'}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
 function DayList({
   dayKeyValue,
   items,
-  accountIds,
   onSelect,
 }: {
   dayKeyValue: string;
   items: Schedule[];
-  accountIds: string[];
   onSelect: (id: string) => void;
 }) {
   const t = useTranslations('publicationCalendar');
@@ -482,24 +495,26 @@ function DayList({
   const title = new Date(y, m - 1, d).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
   return (
     <div>
-      <h3 className="text-sm font-semibold text-text-light mb-3">{title}</h3>
+      <h3 className="text-sm text-ink mb-3">{title}</h3>
       {items.length === 0 ? (
-        <p className="text-sm text-text-helper">{t('noPostsDay')}</p>
+        <p className="text-sm text-muted">{t('noPostsDay')}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-rule">
           {items.map((s) => (
             <li key={s.id}>
               <button
                 type="button"
                 onClick={() => onSelect(s.id)}
-                className="w-full text-left rounded-standard border-l-2 px-2 py-1.5 bg-[rgba(178,182,189,0.06)] hover:bg-[rgba(178,182,189,0.14)]"
-                style={{ borderLeftColor: accountColor(accountIds, s.account_id) }}
+                className="w-full text-left px-2 py-2 -mx-2 hover:bg-paper-3 transition-colors duration-micro"
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-text-helper">{formatTime(s.scheduled_at, locale)} · @{s.account_username}</span>
+                  <span className="flex items-baseline gap-2 min-w-0 text-xs">
+                    <span className="text-ink tabular-nums">{formatTime(s.scheduled_at, locale)}</span>
+                    <span className="text-muted truncate">@{s.account_username}</span>
+                  </span>
                   <Badge status={s.status} platform={s.platform} />
                 </span>
-                <span className="block text-sm text-text-secondary truncate mt-0.5">{s.video_title}</span>
+                <span className="block text-sm text-ink-2 truncate mt-0.5">{s.video_title}</span>
               </button>
             </li>
           ))}
@@ -511,14 +526,12 @@ function DayList({
 
 function PostDetails({
   schedule: s,
-  color,
   saving,
   onReschedule,
   onCancel,
   onClose,
 }: {
   schedule: Schedule;
-  color: string;
   saving: boolean;
   onReschedule: (when: Date) => void;
   onCancel: () => void;
@@ -534,66 +547,72 @@ function PostDetails({
   return (
     <div data-testid="calendar-post-details">
       <div className="flex items-start justify-between gap-2 mb-3">
-        <h3 className="text-sm font-semibold text-text-light break-words">{s.video_title}</h3>
-        <button type="button" onClick={onClose} className="text-text-helper hover:text-text-secondary" aria-label={t('close')}>
-          ×
+        <h3 className="text-sm text-ink break-words">{s.video_title}</h3>
+        <button
+          type="button"
+          onClick={onClose}
+          className="shrink-0 -m-1 p-1 text-muted hover:text-ink transition-colors duration-micro"
+          aria-label={t('close')}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
-      <dl className="space-y-2 text-sm">
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-text-helper">{t('status')}</dt>
+      <dl className="text-sm divide-y divide-rule">
+        <div className="flex items-center justify-between gap-2 py-1.5">
+          <dt className="text-muted">{t('status')}</dt>
           <dd><Badge status={s.status} platform={s.platform} /></dd>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-text-helper">{t('platform')}</dt>
-          <dd className="text-text-secondary">{s.platform === 'youtube' ? 'YouTube' : 'TikTok'}</dd>
+        <div className="flex items-center justify-between gap-2 py-1.5">
+          <dt className="text-muted">{t('platform')}</dt>
+          <dd className="text-ink-2">{s.platform === 'youtube' ? 'YouTube' : 'TikTok'}</dd>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-text-helper">{t('account')}</dt>
-          <dd className="flex items-center gap-1.5 text-text-secondary min-w-0">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-            <span className="truncate">@{s.account_username}</span>
-          </dd>
+        <div className="flex items-center justify-between gap-2 py-1.5">
+          <dt className="text-muted">{t('account')}</dt>
+          <dd className="text-ink-2 truncate min-w-0">@{s.account_username}</dd>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-text-helper">{t('publishTime')}</dt>
-          <dd className="text-text-secondary">{formatDate(s.scheduled_at)}</dd>
+        <div className="flex items-center justify-between gap-2 py-1.5">
+          <dt className="text-muted">{t('publishTime')}</dt>
+          <dd className="text-ink-2 tabular-nums">{formatDate(s.scheduled_at)}</dd>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-text-helper">{t('whoCanView')}</dt>
-          <dd className="text-text-secondary">{privacyLabel(s.platform === 'youtube' ? s.youtube_privacy ?? '' : s.privacy_level)}</dd>
+        <div className="flex items-center justify-between gap-2 py-1.5">
+          <dt className="text-muted">{t('whoCanView')}</dt>
+          <dd className="text-ink-2">{privacyLabel(s.platform === 'youtube' ? s.youtube_privacy ?? '' : s.privacy_level)}</dd>
         </div>
       </dl>
       {s.caption && (
-        <p className="text-xs text-text-secondary whitespace-pre-wrap break-words mt-3 p-2 rounded-standard bg-[rgba(13,14,18,0.45)] max-h-40 overflow-auto">
+        <p className="text-xs text-ink-2 whitespace-pre-wrap break-words mt-3 p-2 bg-paper max-h-40 overflow-auto">
           {s.caption}
         </p>
       )}
-      {s.status === 'publishing' && (
-        <p className="text-xs text-text-helper mt-3">
-          {t('processing')}
-        </p>
-      )}
+      {s.status === 'publishing' && <p className="text-xs text-muted mt-3">{t('processing')}</p>}
       {s.error_message && (
-        <p className={cn('text-xs mt-3 break-words', s.status === 'unconfirmed' ? 'text-[#fbbf24]' : 'text-[#f87171]')}>
+        <p className={cn('text-xs mt-3 break-words', s.status === 'unconfirmed' ? 'text-warning' : 'text-error')}>
           {s.error_message}
         </p>
       )}
 
       {editable && (
-        <div className="mt-4 pt-4 border-t border-border-subtle space-y-3">
-          <label className="block text-xs text-text-helper">
-            {t('moveTo')}
+        <div className="mt-4 pt-4 border-t border-rule space-y-3">
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClasses}>{t('moveTo')}</span>
             <input
               type="datetime-local"
               value={when}
               min={toLocalDatetimeInput()}
               onChange={(e) => setWhen(e.target.value)}
-              className="mt-1 w-full text-sm bg-surface-darkest border border-border-subtle rounded-standard px-2 py-1.5 text-text-secondary"
+              className={cn(fieldClasses, 'tabular-nums')}
             />
           </label>
-          <div className="flex items-center gap-2">
-            <Button size="sm" loading={saving} disabled={(!changed && s.status !== 'paused') || !when} onClick={() => onReschedule(new Date(when))}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={saving}
+              disabled={(!changed && s.status !== 'paused') || !when}
+              onClick={() => onReschedule(new Date(when))}
+            >
               {t(s.status === 'paused' ? 'resume' : 'reschedule')}
             </Button>
             <Button size="sm" variant="danger" disabled={saving} onClick={onCancel}>

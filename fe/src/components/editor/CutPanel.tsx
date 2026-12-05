@@ -1,7 +1,10 @@
 'use client';
 
+import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/Button';
+import { fieldClasses, labelClasses } from '@/components/ui/Input';
+import { cn } from '@/lib/utils';
 import Slider, { Select, Toggle } from './Slider';
 import type { EditSpec, ReframeMode } from '@/lib/api';
 
@@ -23,10 +26,14 @@ function NumField({
   value: number;
   onChange: (v: number) => void;
 }) {
+  const id = useId();
   return (
     <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-      <label className="text-xs font-medium text-text-secondary tracking-wide">{label}</label>
+      <label htmlFor={id} className={labelClasses}>
+        {label}
+      </label>
       <input
+        id={id}
         type="number"
         step={0.1}
         min={0}
@@ -35,7 +42,7 @@ function NumField({
           const n = parseFloat(e.target.value);
           if (!Number.isNaN(n)) onChange(n);
         }}
-        className="w-full bg-surface-darkest text-text-light text-sm border border-[rgb(97,104,117)] rounded-comfortable px-[11px] py-[9px] outline-none focus:border-action-blue focus:ring-1 focus:ring-action-blue/20"
+        className={cn(fieldClasses, 'tabular-nums')}
       />
     </div>
   );
@@ -60,23 +67,23 @@ export default function CutPanel({ spec, duration, getPlayhead, onChange }: Prop
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('trim')}</h3>
+        <h3 className="text-sm font-medium text-ink">{t('trim')}</h3>
         <div className="flex gap-3">
           <NumField label={t('startS')} value={round1(start)} onChange={(v) => setTrim(v, end)} />
           <NumField label={t('endS')} value={round1(end)} onChange={(v) => setTrim(start, v)} />
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => setTrim(round1(getPlayhead()), end)}>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setTrim(round1(getPlayhead()), end)}>
             {t('startPlayhead')}
           </Button>
-          <Button size="sm" onClick={() => setTrim(start, round1(getPlayhead()))}>
+          <Button size="sm" variant="secondary" onClick={() => setTrim(start, round1(getPlayhead()))}>
             {t('endPlayhead')}
           </Button>
         </div>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('silenceSpeed')}</h3>
+        <h3 className="text-sm font-medium text-ink">{t('silenceSpeed')}</h3>
         <Toggle
           label={t('cutSilences')}
           hint={t('cutSilencesHint')}
@@ -127,7 +134,7 @@ export default function CutPanel({ spec, duration, getPlayhead, onChange }: Prop
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-helper">{t('frame')}</h3>
+        <h3 className="text-sm font-medium text-ink">{t('frame')}</h3>
         <Select
           label={t('reframe')}
           value={spec.reframe?.mode ?? ''}

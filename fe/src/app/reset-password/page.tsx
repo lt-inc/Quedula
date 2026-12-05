@@ -9,6 +9,9 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
 
+const quietLink =
+  'text-muted underline underline-offset-4 decoration-rule-2 hover:text-ink hover:decoration-accent active:text-ink-2 transition-colors duration-micro ease-out';
+
 function ResetPasswordForm() {
   const t = useTranslations('auth.reset');
   const router = useRouter();
@@ -23,14 +26,14 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="text-center">
-        <h1 className="text-xl font-semibold text-text-light mb-2">{t('invalidTitle')}</h1>
-        <p className="text-sm text-text-helper mb-6">
-          {t('invalidBody')}
+      <div>
+        <h1 className="text-display">{t('invalidTitle')}</h1>
+        <p role="alert" className="mt-4 text-sm text-ink-2">{t('invalidBody')}</p>
+        <p className="mt-8 text-sm">
+          <Link href="/forgot-password" className={quietLink}>
+            {t('requestNew')}
+          </Link>
         </p>
-        <Link href="/forgot-password" className="text-sm text-link-blue hover:underline">
-          {t('requestNew')}
-        </Link>
       </div>
     );
   }
@@ -60,14 +63,10 @@ function ResetPasswordForm() {
 
   if (success) {
     return (
-      <div className="text-center">
-        <div className="w-12 h-12 rounded-full bg-[#22c55e]/10 border border-[#22c55e]/20 flex items-center justify-center mx-auto mb-4">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M5 13l4 4L19 7" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </div>
-        <h1 className="text-xl font-semibold text-text-light mb-2">{t('successTitle')}</h1>
-        <p className="text-sm text-text-helper">
+      <div role="status">
+        <h1 className="text-display">{t('successTitle')}</h1>
+        <p className="mt-4 flex items-center gap-2 text-sm text-muted">
+          <Spinner size={14} />
           {t('redirecting')}
         </p>
       </div>
@@ -76,17 +75,15 @@ function ResetPasswordForm() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-text-light text-center mb-1">
-        {t('title')}
-      </h1>
-      <p className="text-sm text-text-helper text-center mb-8">
-        {t('subtitle')}
-      </p>
+      <h1 className="text-display">{t('title')}</h1>
+      <p className="mt-3 text-sm text-muted">{t('subtitle')}</p>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
         <Input
           label={t('newPassword')}
           type="password"
+          name="password"
+          autoComplete="new-password"
           placeholder={t('newPasswordPlaceholder')}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -95,19 +92,17 @@ function ResetPasswordForm() {
         <Input
           label={t('confirm')}
           type="password"
+          name="confirm"
+          autoComplete="new-password"
           placeholder={t('confirmPlaceholder')}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           required
         />
 
-        {error && <p className="text-sm text-[#f05252]">{error}</p>}
+        {error && <p role="alert" className="text-sm text-error">{error}</p>}
 
-        <Button
-          type="submit"
-          loading={loading}
-          className="w-full justify-center bg-action-blue text-white border-[rgba(16,96,255,0.5)] hover:bg-[#0a50e0]"
-        >
+        <Button type="submit" loading={loading} className="w-full">
           {t('submit')}
         </Button>
       </form>
@@ -117,11 +112,11 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-6">
+    <div className="flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16">
       <div className="w-full max-w-sm">
         <Suspense fallback={
           <div className="flex justify-center py-12">
-            <Spinner size={20} color="#656a76" />
+            <Spinner size={20} className="text-muted" />
           </div>
         }>
           <ResetPasswordForm />

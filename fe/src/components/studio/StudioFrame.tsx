@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, ensureSession, uploadVideo, type Video } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import Button from '@/components/ui/Button';
+import { fieldClasses, labelClasses } from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
 import StudioChat, { type StudioBridge } from './StudioChat';
 
@@ -219,69 +221,93 @@ export default function StudioFrame() {
 
   const current = TOOLS.find((t) => t.id === tool)!;
 
+  // Tool switch: a standard tablist, arrows move between the two editors.
+  const tabRefs = useRef<Partial<Record<Tool, HTMLButtonElement | null>>>({});
+  function onTabKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    const i = TOOLS.findIndex((x) => x.id === tool);
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % TOOLS.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + TOOLS.length) % TOOLS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = TOOLS.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    setTool(TOOLS[next].id);
+    tabRefs.current[TOOLS[next].id]?.focus();
+  }
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTool(t.id)}
-            className={cn(
-              'px-3 py-1.5 rounded-standard text-sm transition-colors',
-              tool === t.id
-                ? 'text-text-light bg-[rgba(178,182,189,0.1)]'
-                : 'text-text-helper hover:text-text-secondary hover:bg-[rgba(178,182,189,0.06)]',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-        <span className="text-xs text-text-helper">{current.hint}</span>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div role="tablist" aria-label="Editors" onKeyDown={onTabKey} className="flex border-b border-rule">
+          {TOOLS.map((t) => {
+            const active = tool === t.id;
+            return (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[t.id] = el;
+                }}
+                id={`studio-tab-${t.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls="studio-tabpanel"
+                tabIndex={active ? 0 : -1}
+                onClick={() => setTool(t.id)}
+                className={cn(
+                  'h-10 px-3 -mb-px text-sm whitespace-nowrap border-b-2 transition-colors duration-micro',
+                  'focus-visible:outline-focus focus-visible:-outline-offset-2 active:bg-paper-3',
+                  active ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink hover:bg-paper-2',
+                )}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-xs text-muted">{current.hint}</span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-comfortable border border-border-subtle bg-surface-dark p-3">
-        <label className="text-xs text-text-helper" htmlFor="studio-video">
-          Library video
-        </label>
-        <select
-          id="studio-video"
-          value={videoId}
-          onChange={(e) => setVideoId(e.target.value)}
-          className="min-w-0 max-w-xs flex-1 rounded-standard border border-border-subtle bg-surface-darkest px-2 py-1.5 text-sm text-text-light"
-        >
-          {videos.length === 0 && <option value="">No videos yet</option>}
-          {videos.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.title}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={!ready || busy || !videoId}
+      <div className="flex flex-wrap items-end gap-3 bg-paper-2 p-3">
+        <div className="flex min-w-0 max-w-xs flex-1 flex-col gap-1.5">
+          <label className={labelClasses} htmlFor="studio-video">
+            Library video
+          </label>
+          <select
+            id="studio-video"
+            value={videoId}
+            onChange={(e) => setVideoId(e.target.value)}
+            className={cn(fieldClasses, 'h-10 cursor-pointer')}
+          >
+            {videos.length === 0 && <option value="">No videos yet</option>}
+            {videos.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button
+          variant="secondary"
+          loading={busy}
+          disabled={!ready || !videoId}
           onClick={() => void openInEditor()}
-          className="inline-flex items-center gap-2 rounded-comfortable border border-border-subtle bg-surface-dark px-3 py-1.5 text-sm font-medium text-text-secondary hover:border-[rgba(178,182,189,0.65)] hover:text-text-light disabled:opacity-50"
         >
-          {busy && <Spinner size={12} />}
           Open in editor
-        </button>
+        </Button>
 
         {tool === 'effectcraft' && (
           <>
-            <button
-              type="button"
-              disabled={!ready || busy}
-              onClick={() => void listRenders()}
-              className="rounded-comfortable border border-border-subtle px-3 py-1.5 text-sm text-text-secondary hover:border-[rgba(178,182,189,0.65)] disabled:opacity-50"
-            >
+            <Button variant="secondary" disabled={!ready || busy} onClick={() => void listRenders()}>
               Save a render to the library
-            </button>
+            </Button>
             {renders && renders.length > 0 && (
               <select
                 defaultValue=""
+                aria-label="Rendered file"
                 onChange={(e) => e.target.value && void saveRender(e.target.value)}
-                className="rounded-standard border border-border-subtle bg-surface-darkest px-2 py-1.5 text-sm text-text-light"
+                className={cn(fieldClasses, 'h-10 cursor-pointer tabular-nums')}
               >
                 <option value="">Choose a file…</option>
                 {renders.map((r) => (
@@ -294,33 +320,41 @@ export default function StudioFrame() {
           </>
         )}
         {!ready && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-text-helper">
-            <Spinner size={11} color="#656a76" /> starting the editor…
+          <span className="inline-flex h-10 items-center gap-2 text-xs text-muted" role="status">
+            <Spinner size={12} className="text-muted" /> starting the editor…
           </span>
         )}
       </div>
 
       {note && (
-        <p className={cn('text-xs', note.kind === 'ok' ? 'text-[#4ade80]' : 'text-[#f87171]')} role="status">
+        <p className={cn('text-sm', note.kind === 'ok' ? 'text-success' : 'text-error')} role="status">
           {note.text}
         </p>
       )}
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <iframe
-          key={tool}
-          ref={frameRef}
-          src={current.src}
-          title={current.label}
-          allow="fullscreen; clipboard-read; clipboard-write; autoplay"
-          allowFullScreen
-          className="w-full rounded-card border border-border-subtle bg-black"
-          style={{ height: 'calc(100vh - 17rem)', minHeight: 560 }}
-        />
+      <div
+        id="studio-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`studio-tab-${tool}`}
+        className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]"
+      >
+        <div className="relative bg-paper">
+          <iframe
+            key={tool}
+            ref={frameRef}
+            src={current.src}
+            title={current.label}
+            allow="fullscreen; clipboard-read; clipboard-write; autoplay"
+            allowFullScreen
+            className="block w-full border-0 bg-paper"
+            style={{ height: 'calc(100vh - 17rem)', minHeight: 560 }}
+          />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-rule" />
+        </div>
         <StudioChat tool={tool} ready={ready} videos={videos} getBridge={getBridge} />
       </div>
 
-      <p className="text-xs text-text-helper">
+      <p className="text-xs text-muted max-w-prose">
         Experimental: both editors are alpha open-source projects. They need a browser with WebGPU (Chrome or
         Edge; WebGL2 is a slower fallback) and work on your computer: the video is not uploaded anywhere until
         you save it to the library.
