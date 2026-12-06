@@ -3,21 +3,22 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { locales, LOCALE_COOKIE, type Locale } from '@/i18n/config';
-import { publishingDocsUrl } from '@/lib/site';
+import { publishingDocsPath } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
 export default function LanguageSwitcher() {
   const locale = useLocale();
   const pathname = usePathname();
-  const guideLocale = locales.find((language) => pathname === publishingDocsUrl(language));
-  const current = guideLocale ?? locale;
+  const basePath = pathname.replace(/\/ru$/, '');
+  const isGuide = basePath === publishingDocsPath || basePath.startsWith('/guides/');
+  const current = isGuide ? pathname.endsWith('/ru') ? 'ru' : 'en' : locale;
   const t = useTranslations('language');
   const router = useRouter();
 
   function choose(next: Locale) {
     if (next === current) return;
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    if (guideLocale) router.push(publishingDocsUrl(next));
+    if (isGuide) router.push(next === 'ru' ? basePath + '/ru' : basePath);
     else router.refresh();
   }
 

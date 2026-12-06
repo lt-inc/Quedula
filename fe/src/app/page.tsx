@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import { schedulerGuides, schedulerGuideUrl, schedulerTopics } from '@/lib/scheduler-guides';
+import { publishingDocsUrl } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('landing');
@@ -21,6 +24,7 @@ const sampleRows = [
 
 export default async function Landing() {
   const t = await getTranslations('landing');
+  const locale = await getLocale() === 'ru' ? 'ru' : 'en';
 
   return (
     <div>
@@ -96,6 +100,24 @@ export default async function Landing() {
             ))}
           </ol>
         </div>
+      </section>
+
+      <section className="mx-auto max-w-container px-6 pt-14 lg:px-16">
+        <h2>{locale === 'ru' ? 'Гайды по публикациям' : 'Publishing guides'}</h2>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-3">
+          {schedulerTopics.map((topic) => (
+            <li key={topic} className="border-t border-rule py-4">
+              <Link href={schedulerGuideUrl(topic, locale)} className="font-medium underline underline-offset-4">
+                {schedulerGuides[topic][locale].title}
+              </Link>
+            </li>
+          ))}
+          <li className="border-t border-rule py-4">
+            <Link href={publishingDocsUrl(locale)} className="font-medium underline underline-offset-4">
+              {locale === 'ru' ? 'API публикаций' : 'Publishing API'}
+            </Link>
+          </li>
+        </ul>
       </section>
 
       {/* Close: one line and the action, once */}
