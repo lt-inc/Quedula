@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-type Block = { p: string } | { ul: string[] };
+type Block = { p: string } | { ul: string[] } | { link: { label: string; url: string } };
 type SectionData = { title: string; blocks: Block[] };
 
 const EMAIL = 'legal@legendary-trio.me';
@@ -50,12 +50,14 @@ export default async function TermsPage() {
             {s.blocks.map((b, i) =>
               'p' in b ? (
                 <p key={i}><Inline text={b.p} /></p>
-              ) : (
+              ) : 'ul' in b ? (
                 <ul key={i}>
                   {b.ul.map((li, j) => (
                     <li key={j}><Inline text={li} /></li>
                   ))}
                 </ul>
+              ) : (
+                <p key={i}><a href={b.link.url}>{b.link.label}</a></p>
               ),
             )}
           </Section>

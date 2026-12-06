@@ -2,7 +2,7 @@
   "legal": {
     "common": {
       "legal": "Legal",
-      "lastUpdated": "Last updated: April 2026"
+      "lastUpdated": "Last updated December 6, 2026"
     },
     "privacy": {
       "title": "Privacy Policy",
@@ -11,7 +11,21 @@
           "title": "Overview",
           "blocks": [
             {
-              "p": "Quedula (“we”, “us”, “our”) is a SaaS platform for scheduling TikTok publications. This Privacy Policy describes what personal data we collect, why we collect it, how we store it, and what rights you have over it."
+              "p": "Quedula schedules and publishes videos to TikTok and YouTube. This policy explains what data we collect when you create an account, connect a channel, upload a video or schedule a publication."
+            }
+          ]
+        },
+        {
+          "title": "Your Quedula account and ltID",
+          "blocks": [
+            {
+              "p": "Quedula uses your account email to identify your profile. If you sign in with ltID, Quedula receives your ltID account ID, email address and verification status to find or create your profile. If you choose Google on ltID, Google handles sign-in with ltID. Quedula does not receive your Google account ID or Google sign-in tokens from ltID."
+            },
+            {
+              "link": {
+                "label": "Legendary Trio policy for ltID and Google Sign-In",
+                "url": "https://www.legendary-trio.me/en/privacy"
+              }
             }
           ]
         },
@@ -29,7 +43,24 @@
               ]
             },
             {
-              "p": "When you upload a video, we store the video file in encrypted object storage, along with the title, description, and hashtags you provide."
+              "p": "When you upload a video, we store the file in object storage and keep the metadata and publishing settings you enter to schedule and track publication."
+            }
+          ]
+        },
+        {
+          "title": "Connecting a YouTube channel",
+          "blocks": [
+            {
+              "p": "When you connect YouTube, Quedula requests a separate permission from Google (youtube.force-ssl). We read and store the channel ID and title and cache its thumbnail to display the connection. Google provides access and refresh tokens, which we encrypt before saving them. We use them to upload the videos you schedule with the metadata and visibility you choose, then read the resulting video ID and upload status."
+            },
+            {
+              "p": "We only use Google user data for the account and publishing features described here. We do not sell this data, use it for advertising or send it to AI model providers. Quedula’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including Limited Use requirements."
+            },
+            {
+              "link": {
+                "label": "Google API Services User Data Policy",
+                "url": "https://developers.google.com/terms/api-services-user-data-policy"
+              }
             }
           ]
         },
@@ -41,7 +72,7 @@
             },
             {
               "ul": [
-                "Publishing scheduled videos to TikTok on your behalf at the time you specify",
+                "Publishing scheduled videos to TikTok or YouTube on your behalf at the time you specify",
                 "Displaying your account information in our interface",
                 "Sending you status notifications about scheduled publications"
               ]
@@ -55,7 +86,7 @@
           "title": "How we store it",
           "blocks": [
             {
-              "p": "All data is stored in PostgreSQL databases hosted on our infrastructure. OAuth tokens are encrypted using AES-256 before being written to the database. Video files are stored in S3-compatible object storage with server-side encryption."
+              "p": "We store account, channel and publication records in PostgreSQL. We encrypt access and refresh tokens before writing them to the database. We store uploaded videos and cached thumbnails in S3-compatible object storage."
             },
             {
               "p": "Access to the database is restricted to internal services only and is not accessible from the public internet."
@@ -66,13 +97,19 @@
           "title": "Data retention and deletion",
           "blocks": [
             {
-              "p": "When you disconnect a TikTok account from Quedula, all associated data is deleted immediately: tokens, username, avatar, and any pending scheduled posts for that account."
+              "p": "Remove a connected account in Quedula to delete its authorization credentials and stop its pending publications. You can revoke Quedula’s YouTube access separately in your Google Account permissions. Manage any video already published directly on the destination platform."
             },
             {
               "p": "Uploaded video files are deleted from storage when you remove them from your library or close your account."
             },
             {
-              "p": "To request full account deletion, contact us at the email below. All data will be permanently purged within 7 days."
+              "p": "You can delete your Quedula account in settings or request access, correction or deletion by contacting us. To remove your separate ltID account or linked Google identity, use the contact in the Legendary Trio privacy policy."
+            },
+            {
+              "link": {
+                "label": "Manage or revoke Google Account permissions",
+                "url": "https://security.google.com/settings/security/permissions"
+              }
             }
           ]
         },
@@ -80,15 +117,19 @@
           "title": "Third-party sharing",
           "blocks": [
             {
-              "p": "We do not sell, rent, or share your personal data with any third parties, except as strictly required to operate the service:"
+              "p": "We send video files and publishing metadata to TikTok or YouTube when you authorize a publication. Infrastructure and email providers process data as needed to run Quedula. We do not sell or rent your personal data."
             },
             {
-              "ul": [
-                "**TikTok** — we transmit your video, title, description, and hashtags to TikTok’s API when publishing a scheduled post. This is the core function of the service."
-              ]
+              "link": {
+                "label": "Google Privacy Policy",
+                "url": "https://policies.google.com/privacy"
+              }
             },
             {
-              "p": "No other third parties receive your data."
+              "link": {
+                "label": "YouTube Terms of Service",
+                "url": "https://www.youtube.com/t/terms"
+              }
             }
           ]
         },
@@ -111,7 +152,7 @@
                 "Access the data we hold about you",
                 "Correct inaccurate data",
                 "Request deletion of your data",
-                "Disconnect any TikTok account at any time"
+                "Disconnect a TikTok account or YouTube channel"
               ]
             }
           ]
@@ -141,7 +182,13 @@
           "title": "Description of Service",
           "blocks": [
             {
-              "p": "Quedula is a web-based platform that allows users to schedule video publications to TikTok. The Service acts as an intermediary and publishes content on your behalf using TikTok’s official API."
+              "p": "Quedula lets you schedule video publications to TikTok and YouTube using their official APIs. When you connect a YouTube channel and use the integration, you also agree to the YouTube Terms of Service."
+            },
+            {
+              "link": {
+                "label": "YouTube Terms of Service",
+                "url": "https://www.youtube.com/t/terms"
+              }
             }
           ]
         },
@@ -149,7 +196,7 @@
           "title": "Eligibility",
           "blocks": [
             {
-              "p": "You must be at least 18 years old and have a valid TikTok account to use this Service. By connecting your TikTok account, you represent that you have the authority to grant us access to publish on that account."
+              "p": "You must be at least 18 years old and have a valid account on the platform where you publish. By connecting an account or channel, you represent that you have authority to let Quedula publish on its behalf."
             }
           ]
         },
@@ -161,9 +208,10 @@
             },
             {
               "ul": [
-                "Publish content that violates TikTok’s Community Guidelines or Terms of Service",
+                "Publish content that violates the terms or community guidelines of TikTok or YouTube",
                 "Publish content that is illegal, defamatory, or infringes third-party intellectual property",
-                "Attempt to circumvent TikTok’s rate limits or automate actions beyond scheduling",
+                "Upload, schedule or distribute non-consensual intimate imagery, including content created or edited with AI",
+                "Circumvent a connected platform’s rate limits or automate actions beyond the Service’s publishing features",
                 "Resell or sublicense access to the Service without prior written agreement",
                 "Probe, scan, or test the vulnerability of our systems"
               ]
@@ -182,7 +230,7 @@
           "title": "Service Availability",
           "blocks": [
             {
-              "p": "We strive for high availability but do not guarantee uninterrupted access. Scheduled posts may fail due to TikTok API outages, account token expiration, or content policy rejections by TikTok. We are not liable for missed publication windows."
+              "p": "We strive for high availability but do not guarantee uninterrupted access. Scheduled posts may fail due to platform API outages, expired permissions or a platform’s content policy. We are not liable for missed publication windows."
             },
             {
               "p": "We reserve the right to modify, suspend, or discontinue the Service at any time with reasonable notice."
@@ -193,7 +241,7 @@
           "title": "Account Security",
           "blocks": [
             {
-              "p": "You are responsible for maintaining the security of your account. If you suspect unauthorized access, disconnect your TikTok accounts immediately and contact us. We are not liable for losses resulting from unauthorized use of your account."
+              "p": "You are responsible for keeping your account secure. If you suspect unauthorized access, disconnect your linked channels and contact us. We are not liable for losses resulting from unauthorized use of your account."
             }
           ]
         },
