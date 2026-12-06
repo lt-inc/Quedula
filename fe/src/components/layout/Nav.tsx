@@ -70,6 +70,11 @@ function AccountFoot() {
       <p className="text-xs text-muted truncate" title={user.email}>
         {t('signedInAs', { email: user.email })}
       </p>
+      {user.ltid_linked && (
+        <a href="/api/auth/ltid?prompt=select_account" className={buttonClasses('secondary', 'sm', 'self-start')}>
+          {t('switchAccount')}
+        </a>
+      )}
       <ThemeSwitcher />
       <div className="flex items-center justify-between gap-2">
         <LanguageSwitcher />
