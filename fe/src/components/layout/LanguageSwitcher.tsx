@@ -1,19 +1,24 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { locales, LOCALE_COOKIE, type Locale } from '@/i18n/config';
+import { publishingDocsUrl } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
 export default function LanguageSwitcher() {
-  const current = useLocale();
+  const locale = useLocale();
+  const pathname = usePathname();
+  const guideLocale = locales.find((language) => pathname === publishingDocsUrl(language));
+  const current = guideLocale ?? locale;
   const t = useTranslations('language');
   const router = useRouter();
 
   function choose(next: Locale) {
     if (next === current) return;
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
+    if (guideLocale) router.push(publishingDocsUrl(next));
+    else router.refresh();
   }
 
   return (

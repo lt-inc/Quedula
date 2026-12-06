@@ -2,6 +2,7 @@
   "settings": {
     "publishingApi": {
       "title": "Publishing API",
+      "guide": "Publishing API guide",
       "inactive": "Ask an administrator to activate your Quedula API tariff.",
       "limits": "{posts} publications per period, {accounts} active channels",
       "channels": "Channels active for the API",

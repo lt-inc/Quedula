@@ -6,6 +6,7 @@
   },
   "footer": {
     "rights": "© {year} Quedula. All rights reserved.",
+    "publishingApi": "Publishing API",
     "privacy": "Privacy Policy",
     "terms": "Terms of Service"
   },

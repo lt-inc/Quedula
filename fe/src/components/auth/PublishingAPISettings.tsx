@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
 import { apiDelete, apiGet, apiPatch, apiPost, type Account } from '@/lib/api';
+import { publishingDocsUrl } from '@/lib/site';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Skeleton from '@/components/ui/Skeleton';
@@ -19,6 +21,7 @@ type Settings = {
 export default function PublishingAPISettings() {
   const t = useTranslations('settings.publishingApi');
   const tu = useTranslations('ui');
+  const locale = useLocale();
   const { toast } = useToast();
   const nameId = useId();
   const newKeyId = useId();
@@ -85,6 +88,9 @@ export default function PublishingAPISettings() {
     <section aria-labelledby="settings-publishing" className="grid gap-6 md:grid-cols-[16rem_1fr] py-8 border-t border-rule">
       <div className="min-w-0">
         <h2 id="settings-publishing" className="text-lg text-ink">{t('title')}</h2>
+        <Link href={publishingDocsUrl(locale)} className="mt-2 inline-block text-sm text-ink-2 underline hover:text-ink">
+          {t('guide')}
+        </Link>
         {data && active && (
           <p className="text-sm text-muted mt-2 num">
             {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}

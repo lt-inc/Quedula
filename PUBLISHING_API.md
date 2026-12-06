@@ -1,5 +1,7 @@
 # Quedula Publishing API
 
+See the [public integration guide](https://www.quedula.me/developers/api) and [agent instructions](https://www.quedula.me/quedula-api-agent.md) for user-facing setup and examples.
+
 ## Enablement
 
 Deploy ltID product access before enabling the API. Register the Quedula OAuth client in ltID with `"product":"quedula"` and the callback `https://www.quedula.me/api/auth/ltid/callback`. Use the actual Quedula frontend URL on other deployments. The client does not need AI wallet access.

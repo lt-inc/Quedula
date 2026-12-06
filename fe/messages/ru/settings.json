@@ -2,6 +2,7 @@
   "settings": {
     "publishingApi": {
       "title": "API публикаций",
+      "guide": "Руководство по API",
       "inactive": "Попросите администратора активировать тариф Quedula.",
       "limits": "{posts} публикаций за период, {accounts} активных каналов",
       "channels": "Активные каналы для API",
