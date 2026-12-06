@@ -247,9 +247,6 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 	if err != nil {
 		return err
 	}
-	if _, public := publicPublishingRequest(r); !public && (video.Status == model.StatusPublishing || video.Status == model.StatusPublished) {
-		return httpErr(http.StatusConflict, "Video is already in status '"+video.Status+"'")
-	}
 	account, err := s.ownedAccount(ctx, sc.AccountID, u)
 	if err != nil {
 		return err
