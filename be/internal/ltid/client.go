@@ -50,7 +50,7 @@ func (c *Client) stateKey() []byte {
 }
 
 // Start returns the authorize URL and the signed state cookie.
-func (c *Client) Start(link bool) (authURL, stateToken string, err error) {
+func (c *Client) Start(link, selectAccount bool) (authURL, stateToken string, err error) {
 	vb, sb := make([]byte, 32), make([]byte, 16)
 	_, _ = rand.Read(vb)
 	_, _ = rand.Read(sb)
@@ -65,6 +65,9 @@ func (c *Client) Start(link bool) (authURL, stateToken string, err error) {
 	q := url.Values{
 		"client_id": {c.cfg.LtidClientID}, "redirect_uri": {c.redirectURI()}, "state": {state},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"},
+	}
+	if selectAccount {
+		q.Set("prompt", "select_account")
 	}
 	return c.cfg.LtidPublicURL + "/authorize?" + q.Encode(), stateToken, nil
 }
