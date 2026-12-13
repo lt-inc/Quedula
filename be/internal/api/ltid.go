@@ -51,7 +51,8 @@ func (s *Server) startLtID(w http.ResponseWriter, r *http.Request) error {
 	if !s.ltid.Enabled() {
 		return httpErr(http.StatusNotFound, "ltID sign-in is disabled")
 	}
-	dest, state, err := s.ltid.Start(r.URL.Query().Get("link") == "1")
+	query := r.URL.Query()
+	dest, state, err := s.ltid.Start(query.Get("link") == "1", query.Get("prompt") == "select_account")
 	if err != nil {
 		return err
 	}
