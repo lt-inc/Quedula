@@ -166,6 +166,11 @@ func validatePublishingReservation(ctx context.Context, tx pgx.Tx, sc *model.Sch
 	if !allowed {
 		return ErrAPIAccount
 	}
+	if access.Free {
+		if err := checkFreeWindow(ctx, tx, sc); err != nil {
+			return err
+		}
+	}
 	// Moving an existing reservation inside the same period does not consume an extra slot.
 	var used int
 	err = tx.QueryRow(ctx, `SELECT count(*) FROM publishing_api_usage
@@ -200,8 +205,8 @@ func (s *Store) CreateAPISchedule(ctx context.Context, sc *model.Schedule, acces
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO publishing_api_usage
-            (schedule_id,user_id,period_id,request_key,request_hash,state) VALUES ($1,$2,$3,$4,$5,'reserved')`,
-			sc.ID, sc.UserID, *access.PeriodID, key, hash)
+            (schedule_id,user_id,period_id,request_key,request_hash,state,free_tier) VALUES ($1,$2,$3,$4,$5,'reserved',$6)`,
+			sc.ID, sc.UserID, *access.PeriodID, key, hash, access.Free)
 		return err
 	})
 	return replay, err
@@ -218,8 +223,8 @@ func (s *Store) UpdateAPISchedule(ctx context.Context, sc *model.Schedule, acces
 		if err := updateSchedule(ctx, tx, sc, resume); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE publishing_api_usage SET period_id=$2,state='reserved'
-            WHERE schedule_id=$1 AND state='reserved'`, sc.ID, *access.PeriodID)
+		tag, err := tx.Exec(ctx, `UPDATE publishing_api_usage SET period_id=$2,state='reserved',free_tier=$3
+            WHERE schedule_id=$1 AND state='reserved'`, sc.ID, *access.PeriodID, access.Free)
 		if err == nil && tag.RowsAffected() != 1 {
 			return ErrNotFound
 		}

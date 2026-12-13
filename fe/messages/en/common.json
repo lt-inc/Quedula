@@ -31,7 +31,7 @@
   },
   "seo": {
     "title": "Quedula — TikTok and YouTube auto-posting API",
-    "description": "Free auto-posting API for TikTok and YouTube. Make vertical clips, connect one channel and schedule up to 5 API posts per month.",
+    "description": "Free API for automatic TikTok and YouTube posting. Schedule up to 120 posts per month across three channels, create clips and track your calendar.",
     "keywords": [
       "schedule TikTok posts",
       "TikTok scheduler",
@@ -43,7 +43,7 @@
       "Quedula"
     ],
     "ogLocale": "en_US",
-    "appDescription": "Free auto-posting API for TikTok and YouTube. Make vertical clips, connect one channel and schedule up to 5 API posts per month."
+    "appDescription": "Free API for automatic TikTok and YouTube posting. Schedule up to 120 posts per month across three channels, create clips and track your calendar."
   },
   "ui": {
     "cancel": "Cancel",

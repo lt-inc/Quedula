@@ -51,7 +51,7 @@
   },
   "landing": {
     "metaTitle": "TikTok and YouTube auto-posting API",
-    "tag": "Free publishing API · 5 posts per month",
+    "tag": "Up to 120 free API posts per month",
     "heroLine1": "From clip",
     "heroLine2": "to calendar",
     "heroBody": "Find highlights, create vertical clips and schedule videos for TikTok and YouTube. Manage posts in your calendar or from your own app.",
@@ -103,7 +103,7 @@
       "row4": "Answering your questions"
     },
     "apiTitle": "Free auto-posting API",
-    "apiText": "One active channel and five posts per calendar month (UTC). Generate a key, upload a video and schedule it. Track each post in your calendar.",
+    "apiText": "Schedule up to 120 posts per month across three channels. Up to five TikTok posts per channel in 24 hours and two YouTube uploads per user per day, subject to shared platform quotas.",
     "apiGuide": "Request examples",
     "apiStart": "Get an API key",
     "clips": "Make clips"

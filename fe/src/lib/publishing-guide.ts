@@ -11,7 +11,8 @@ export const guide = {
     quickstart: 'Get an API key',
     steps: [
       'Sign in to Quedula through ltID. If you already have a Quedula profile, link it on your first sign-in.',
-      'Free access starts automatically with one active channel and five posts per UTC calendar month. Schedule within this month. An administrator can activate a paid plan for higher limits. Automatic activation after payment is planned.',
+      'Free access starts automatically with up to three active channels and 120 posts in the current UTC calendar month. An administrator can activate a paid plan for higher limits. Automatic activation after payment is planned.',
+      'Free API limits are 5 TikTok posts per channel per rolling 24 hours and 2 YouTube uploads per user per Pacific day. Other Quedula posts and retries can use daily capacity. A shared limit can pause a post. Review the reason and resume from the calendar when capacity returns.',
       'Connect YouTube or TikTok in Accounts. In API access, select and save the channels you want to use, then name and create a key.',
     ],
     secret: 'The full key appears once. Save it in your server’s secret store as QUEDULA_API_KEY. Revoke keys you no longer use from the same settings page.',
@@ -19,7 +20,7 @@ export const guide = {
     firstBody: 'This read-only request returns the channels enabled for the API. Use the returned id as account_id and check platform and can_post before scheduling.',
     flow: 'Upload and schedule a video',
     upload: 'Upload a file',
-    uploadBody: 'The upload returns a video id. Keep it if you want to schedule the same video for several channels or on several dates.',
+    uploadBody: 'Include both file and title. Free uploads must fit within 2 GiB across all videos in your library. The upload returns a video id. Keep it if you want to schedule the same video for several channels or on several dates.',
     schedule: 'Schedule a YouTube post',
     scheduleBody: 'Replace the example IDs and date. Set a future time with a time zone offset within the active plan. YouTube supports public, unlisted, and private visibility.',
     tiktok: 'Schedule a TikTok post',
@@ -32,7 +33,7 @@ export const guide = {
     purpose: 'What it does',
     endpoints: [
       'List API-enabled channels and their publishing options.',
-      'Upload multipart file with optional title, description, and hashtags.',
+      'Upload multipart file and title with optional description and hashtags.',
       'Create a calendar post. Provide Idempotency-Key (1–128 bytes).',
       'List API posts. Filters include start, end, and account_id.',
       'Read the status, platform result, and any error_message.',
@@ -47,8 +48,9 @@ export const guide = {
       'Check whether your plan is active and covers the scheduled date.',
       'Check that the destination channel is enabled for this plan.',
       'Check whether the same idempotency key was used with a different body, or the post is already being dispatched.',
+      'Check file size and free space in your library. Reuse an existing video ID when possible.',
       'Correct the field or platform setting named in the error.',
-      'The publication limit is exhausted. Check reservations and the plan.',
+      'Check the platform time window, monthly limit and current reservations.',
     ],
     agent: 'Connect an AI agent',
     agentBody: 'Give your agent the Markdown file or its public URL. It lists the requests, required inputs, and retry rules. Inject the key as QUEDULA_API_KEY in the agent’s execution environment and start with the read-only channel check.',
@@ -57,7 +59,7 @@ export const guide = {
   },
   ru: {
     title: 'Бесплатный API для автопостинга в TikTok и YouTube',
-    description: 'Автопостинг по API из вашего сервиса. Получите ключ Quedula и запланируйте до пяти бесплатных публикаций в месяц. Примеры для TikTok и YouTube.',
+    description: 'Автопостинг по API из вашего сервиса. Получите ключ Quedula и запланируйте до 120 бесплатных публикаций в месяц. Примеры для TikTok и YouTube.',
     lead: 'Загрузите видео из своего сервиса, выберите канал и приватность и запланируйте публикацию в общем календаре Quedula.',
     language: 'English',
     getKey: 'Открыть настройки API',
@@ -65,7 +67,8 @@ export const guide = {
     quickstart: 'Как получить API-ключ',
     steps: [
       'Войдите в Quedula через ltID. Если у вас уже есть профиль Quedula, привяжите его при первом входе.',
-      'Бесплатный доступ включён сразу. Выберите один канал и запланируйте до пяти публикаций в пределах текущего календарного месяца по UTC. Для увеличения лимитов попросите администратора подключить платный тариф. В будущем тариф будет активироваться автоматически после оплаты.',
+      'Бесплатный доступ включён сразу. Выберите до трёх каналов и запланируйте до 120 публикаций в пределах текущего календарного месяца по UTC. Для увеличения лимитов попросите администратора подключить платный тариф. В будущем тариф будет активироваться автоматически после оплаты.',
+      'Для бесплатного API доступны до 5 постов TikTok на канал за скользящие 24 часа и до 2 загрузок YouTube на пользователя за сутки по времени Лос-Анджелеса. Другие отправки через Quedula и повторные попытки учитываются в суточных лимитах. Если общая квота закончилась, проверьте причину паузы и возобновите запись в календаре после обновления квоты.',
       'Подключите YouTube или TikTok в разделе «Аккаунты». В разделе «Доступ к API» выберите и сохраните каналы, затем задайте название ключа и нажмите «Выпустить ключ».',
     ],
     secret: 'Полный ключ показывается один раз. Сохраните его в хранилище секретов на сервере под именем QUEDULA_API_KEY. Неиспользуемые ключи можно отозвать в тех же настройках.',
@@ -73,7 +76,7 @@ export const guide = {
     firstBody: 'Запрос возвращает каналы, включённые для API, без изменения данных. Подставьте полученный id в account_id и проверьте platform и can_post перед планированием.',
     flow: 'Загрузка и планирование видео',
     upload: 'Загрузите файл',
-    uploadBody: 'В ответе будет id видео. Сохраните его, чтобы назначить несколько публикаций на разные даты или каналы.',
+    uploadBody: 'Передайте file и title. При бесплатной загрузке через API общий размер видео в библиотеке ограничен 2 ГиБ. В ответе будет id видео. Сохраните его, чтобы назначить несколько публикаций на разные даты или каналы.',
     schedule: 'Запланируйте пост в YouTube',
     scheduleBody: 'Замените идентификаторы и дату в примере. Укажите будущее время с часовым поясом в пределах срока тарифа. Для YouTube доступны public, unlisted и private.',
     tiktok: 'Запланируйте пост в TikTok',
@@ -86,7 +89,7 @@ export const guide = {
     purpose: 'Что делает',
     endpoints: [
       'Получить каналы, разрешённые для API, и их настройки публикации.',
-      'Загрузить файл в multipart-поле file. Дополнительно доступны title, description и hashtags.',
+      'Передать файл и название в multipart-полях file и title. Дополнительно доступны description и hashtags.',
       'Создать запись в календаре. Нужен заголовок Idempotency-Key от 1 до 128 байт.',
       'Получить список API-публикаций. Фильтры start, end и account_id.',
       'Узнать статус, результат платформы и текст ошибки в error_message.',
@@ -101,8 +104,9 @@ export const guide = {
       'Проверьте, активен ли тариф и входит ли дата публикации в его срок.',
       'Убедитесь, что канал выбран и сохранён в настройках API.',
       'Проверьте, использовался ли тот же ключ идемпотентности с другим телом или началась ли отправка поста.',
+      'Проверьте размер файла и свободное место в библиотеке. Для повторного поста используйте прежний video_id.',
       'Исправьте поле или настройку платформы, указанную в ошибке.',
-      'Достигнут лимит публикаций. Проверьте тариф и текущие резервы.',
+      'Проверьте суточное окно платформы, месячный лимит и текущие резервы.',
     ],
     agent: 'Как подключить ИИ-агента',
     agentBody: 'Передайте агенту Markdown-файл или его публичную ссылку. В файле есть методы, обязательные поля и правила повторов. Передайте ключ среде выполнения агента через QUEDULA_API_KEY и начните с запроса списка каналов.',
@@ -121,7 +125,7 @@ export const endpoints = [
   ['DELETE', '/schedules/{id}'],
 ] as const;
 
-export const errorCodes = [401, 402, 403, 409, 422, 429] as const;
+export const errorCodes = [401, 402, 403, 409, 413, 422, 429] as const;
 
 const base = 'https://www.quedula.me/api/v1';
 const auth = '  -H "Authorization: Bearer $QUEDULA_API_KEY"';

@@ -12,7 +12,7 @@ func TestFreePublishingPeriod(t *testing.T) {
 	id := uuid.New()
 	base := ProductAccess{CredentialVersion: 7}
 	free := base.WithFreeTier(id, now)
-	if !free.Free || !free.Allows(7) || free.Allows(6) || !free.Covers(now) || free.Covers(now.Add(time.Second)) || free.PublicationLimit != 5 || free.AccountLimit != 1 {
+	if !free.Free || !free.Allows(7) || free.Allows(6) || !free.Covers(now) || free.Covers(now.Add(time.Second)) || free.PublicationLimit != 120 || free.AccountLimit != 3 {
 		t.Fatal(free)
 	}
 	if *free.PeriodID != *base.WithFreeTier(id, now.Add(-time.Hour)).PeriodID ||

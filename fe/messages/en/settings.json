@@ -21,7 +21,9 @@
       "revokeBody": "Anything that uses this key can no longer publish. This cannot be undone.",
       "free": "Free access · resets on the first of each month (UTC)",
       "paid": "Paid plan",
-      "used": "Published {spent} · Reserved {reserved}"
+      "used": "Published {spent} · Reserved {reserved}",
+      "platforms": "TikTok allows up to 5 per channel per 24 hours on this plan. YouTube uploads are limited to 2 per user per Pacific day. Shared capacity limits can pause a post.",
+      "space": "Library · {used} of {limit} MiB for API uploads"
     },
     "title": "Settings",
     "subtitle": "Manage your account settings and preferences",

@@ -33,7 +33,7 @@ func (a ProductAccess) WithFreeTier(subject uuid.UUID, now time.Time) ProductAcc
 	period := uuid.NewSHA1(subject, []byte("quedula/free/"+start.Format("2006-01")))
 	a.PaidPlan = false
 	a.Free, a.PeriodID, a.StartsAt, a.EndsAt = true, &period, &start, &end
-	a.PublicationLimit, a.AccountLimit = 5, 1
+	a.PublicationLimit, a.AccountLimit = 120, 3
 	return a
 }
 

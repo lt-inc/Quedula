@@ -20,6 +20,7 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/media"
 	"github.com/lt-inc/naebalus/be/internal/model"
 	"github.com/lt-inc/naebalus/be/internal/storage"
+	"github.com/lt-inc/naebalus/be/internal/store"
 )
 
 const (
@@ -77,7 +78,20 @@ func tooLong(field string, max int) *apiError {
 // uploadVideo accepts a multipart form (file, title, description, hashtags). The file is
 // streamed to disk, never held in memory.
 func (s *Server) uploadVideo(w http.ResponseWriter, r *http.Request, u *model.User) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+(1<<20))
+	limit := int64(maxUploadBytes)
+	insert := s.store.InsertVideo
+	if req, ok := publicPublishingRequest(r); ok && req.access.Free {
+		used, err := s.store.LibraryBytes(r.Context(), u.ID)
+		if err != nil {
+			return err
+		}
+		limit = store.FreeLibraryBytes - used
+		if limit <= 0 {
+			return httpErr(http.StatusRequestEntityTooLarge, store.ErrLibraryFull.Error())
+		}
+		insert = s.store.InsertFreeAPIVideo
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit+(1<<20))
 	if err := r.ParseMultipartForm(multipartMemory); err != nil {
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
@@ -113,6 +127,9 @@ func (s *Server) uploadVideo(w http.ResponseWriter, r *http.Request, u *model.Us
 		return unprocessable("file is required")
 	}
 	defer file.Close()
+	if header.Size > limit {
+		return httpErr(http.StatusRequestEntityTooLarge, "File exceeds available upload space")
+	}
 	partType := header.Header.Get("Content-Type")
 	ctype, _, _ := mime.ParseMediaType(partType)
 	if !allowedContentTypes[ctype] {
@@ -151,9 +168,12 @@ func (s *Server) uploadVideo(w http.ResponseWriter, r *http.Request, u *model.Us
 		ID: videoID, UserID: u.ID, Title: title, Description: description, Hashtags: hashtags,
 		Filename: filename, MinioObjectKey: key, FileSize: size,
 	}
-	if err := s.store.InsertVideo(ctx, v); err != nil {
+	if err := insert(ctx, v); err != nil {
 		if derr := s.storage.Delete(context.WithoutCancel(ctx), key); derr != nil {
 			slog.Warn("could not clean up object after failed insert", "key", key, "err", derr)
+		}
+		if errors.Is(err, store.ErrLibraryFull) {
+			return httpErr(http.StatusRequestEntityTooLarge, err.Error())
 		}
 		return err
 	}

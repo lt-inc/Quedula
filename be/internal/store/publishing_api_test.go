@@ -108,6 +108,93 @@ func TestPublishingReservationLifecycle(t *testing.T) {
 	if reloadedVideo.Status != "uploaded" {
 		t.Fatalf("posting changed media readiness: %s", reloadedVideo.Status)
 	}
+	// Enforce rolling windows even when a client fills a gap out of order.
+	free := access
+	free.Free = true
+	free.PublicationLimit = 120
+	later := now.Add(8 * 24 * time.Hour)
+	free.EndsAt = &later
+	var tt, yt *model.TikTokAccount
+	for _, a := range accts {
+		if a.Platform == model.PlatformTikTok {
+			tt = a
+		} else {
+			yt = a
+		}
+	}
+	for i, h := range []int{25, 26, 28, 29, 30, 27, 49} {
+		sc := makeSchedule(tt)
+		sc.ScheduledAt = now.Add(time.Duration(h) * time.Hour)
+		_, err := st.CreateAPISchedule(ctx, sc, free, uuid.NewString(), "test")
+		if i == 5 {
+			if !errors.Is(err, store.ErrTikTokWindow) {
+				t.Fatalf("sixth TikTok post: %v", err)
+			}
+			continue
+		}
+		must(err)
+	}
+	for i := 0; i < 3; i++ {
+		sc := makeSchedule(yt)
+		sc.ScheduledAt = now.Add(72 * time.Hour)
+		_, err := st.CreateAPISchedule(ctx, sc, free, uuid.NewString(), "test")
+		if i == 2 {
+			if !errors.Is(err, store.ErrYouTubeWindow) {
+				t.Fatalf("third YouTube upload: %v", err)
+			}
+			break
+		}
+		must(err)
+	}
+	ids, err = st.ClaimDue(ctx, now.Add(80*time.Hour), 20, time.Hour)
+	must(err)
+	var ttCalls, ytCalls int
+	for _, id := range ids {
+		sc, err := st.ScheduleByID(ctx, id)
+		must(err)
+		if sc.Platform == model.PlatformTikTok {
+			ttCalls++
+			if ttCalls == 1 {
+				_, err = pool.Exec(ctx, `INSERT INTO publishing_attempts(platform,channel_hash,user_id) VALUES('tiktok','other',$1)`, user.ID)
+				must(err)
+				if err := st.RecordPublishingAttempt(ctx, sc, tt, 1); !errors.Is(err, store.ErrCreatorCap) {
+					t.Fatalf("creator cap: %v", err)
+				}
+			}
+			err = st.RecordPublishingAttempt(ctx, sc, tt, 5)
+			if ttCalls == 6 {
+				if !errors.Is(err, store.ErrTikTokWindow) {
+					t.Fatalf("late dispatch: %v", err)
+				}
+				continue
+			}
+		} else {
+			ytCalls++
+			if ytCalls == 1 {
+				_, err = pool.Exec(ctx, `INSERT INTO publishing_attempts(platform,channel_hash,user_id)
+ SELECT 'youtube',$1,gen_random_uuid() FROM generate_series(1,60)`, []byte(user.ID.String()))
+				must(err)
+				if err := st.RecordPublishingAttempt(ctx, sc, yt, 5); !errors.Is(err, store.ErrProjectQuota) {
+					t.Fatalf("project cap: %v", err)
+				}
+				_, err = pool.Exec(ctx, `DELETE FROM publishing_attempts WHERE platform='youtube' AND channel_hash=$1`, []byte(user.ID.String()))
+				must(err)
+			}
+			err = st.RecordPublishingAttempt(ctx, sc, yt, 5)
+		}
+		must(err)
+	}
+	if ttCalls != 6 || ytCalls != 2 {
+		t.Fatalf("unexpected claims %d %d", ttCalls, ytCalls)
+	}
+	oversized := *video
+	oversized.ID = uuid.New()
+	oversized.FileSize = store.FreeLibraryBytes + 1
+	if !errors.Is(st.InsertFreeAPIVideo(ctx, &oversized), store.ErrLibraryFull) {
+		t.Fatal("oversized upload accepted")
+	}
+	_, err = pool.Exec(ctx, "DELETE FROM publishing_attempts WHERE user_id=$1", user.ID)
+	must(err)
 	must(st.DeleteUser(ctx, user.ID))
 	_, err = pool.Exec(ctx, "DELETE FROM publishing_api_usage WHERE user_id=$1", user.ID)
 	must(err)

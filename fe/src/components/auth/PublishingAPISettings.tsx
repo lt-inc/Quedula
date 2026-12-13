@@ -15,6 +15,8 @@ type PublishingKey = { id: string; prefix: string; name: string };
 type Settings = {
   keys: PublishingKey[];
   account_ids: string[];
+  library_bytes: number;
+  free_library_limit: number;
   spent: number;
   reserved: number;
   tariff: { free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
@@ -93,11 +95,22 @@ export default function PublishingAPISettings() {
           <div className="mt-6 space-y-3 text-sm text-muted">
             {(data.tariff.free || data.tariff.paid_plan) && <p className="text-ink">{t(data.tariff.free ? 'free' : 'paid')}</p>}
             <p className="num">
-            {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
+              {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
             </p>
             <progress className="w-full accent-accent" max={data.tariff.publication_limit}
               value={data.spent + data.reserved} aria-label={t('used', { spent: data.spent, reserved: data.reserved })} />
             <p>{t('used', { spent: data.spent, reserved: data.reserved })}</p>
+            {data.tariff.free && (
+              <>
+                <p>{t('platforms')}</p>
+                <Link href="/library" className="block underline underline-offset-4">
+                  {t('space', {
+                    used: Math.ceil(data.library_bytes / 1048576),
+                    limit: data.free_library_limit / 1048576,
+                  })}
+                </Link>
+              </>
+            )}
           </div>
         )}
       </div>

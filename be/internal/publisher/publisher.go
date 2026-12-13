@@ -45,12 +45,13 @@ const (
 )
 
 type Config struct {
-	TokenRefreshBuffer time.Duration
-	MediaPublicBaseURL string
-	MediaURLTTL        time.Duration
-	StatusTimeout      time.Duration
-	ClaimLease         time.Duration
-	BatchSize          int
+	TokenRefreshBuffer   time.Duration
+	MediaPublicBaseURL   string
+	MediaURLTTL          time.Duration
+	StatusTimeout        time.Duration
+	ClaimLease           time.Duration
+	BatchSize            int
+	TikTokActiveCreators int
 }
 
 type Publisher struct {
@@ -264,6 +265,12 @@ func (p *Publisher) StartPublish(ctx context.Context, id uuid.UUID) error {
 	sc.MediaTokenExpiresAt = &expires
 
 	if allowed, err := p.checkDispatch(ctx, sc); !allowed || err != nil {
+		return err
+	}
+	if err := p.store.RecordPublishingAttempt(ctx, sc, account, p.cfg.TikTokActiveCreators); err != nil {
+		if errors.Is(err, store.ErrTikTokWindow) || errors.Is(err, store.ErrCreatorCap) {
+			return p.store.PauseSchedule(ctx, sc.ID, err.Error())
+		}
 		return err
 	}
 	// 4. Record that init is about to be sent (see RecoveryAction), then send it.
