@@ -185,8 +185,8 @@ func (w *Worker) process(ctx context.Context, cancel context.CancelFunc, workerI
 	if err != nil {
 		return err
 	}
-	if probe.Duration > MaxDurationSec {
-		return ValidationError(fmt.Sprintf("Видео длиннее %d минут", MaxDurationSec/60))
+	if probe.Duration > float64(spec.SourceLimit()) {
+		return ValidationError(fmt.Sprintf("Видео длиннее %d минут", spec.SourceLimit()/60))
 	}
 
 	outDir := filepath.Join(dir, "out")

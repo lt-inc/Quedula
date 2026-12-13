@@ -73,6 +73,7 @@
             {
               "ul": [
                 "Publishing scheduled videos to TikTok or YouTube on your behalf at the time you specify",
+                "Local highlight detection and clip creation. If you choose AI analysis, we send the subtitle text you supply through OpenRouter to Google Gemini to select highlights and suggest titles. The video stays in Quedula",
                 "Displaying your account information in our interface",
                 "Sending you status notifications about scheduled publications"
               ]

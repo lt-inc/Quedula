@@ -41,6 +41,7 @@ type Server struct {
 	// AI video editor
 	luts       *editor.LUTStore
 	planner    *editor.Planner
+	clipSem    chan struct{}
 	previewSem chan struct{}
 	gpuSeen    atomic.Int64 // unix nano of the last GPU worker contact
 	gpuCapsMu  sync.RWMutex
@@ -68,7 +69,7 @@ func New(d Deps) *Server {
 		ltid: ltid.New(*d.Config),
 		cfg:  d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
 		pub: d.Pub, tiktok: d.TikTok, yt: d.YouTube, metrics: d.Metrics, bg: d.Background,
-		luts: d.LUTs, planner: d.Planner, previewSem: make(chan struct{}, 4),
+		luts: d.LUTs, planner: d.Planner, clipSem: make(chan struct{}, 1), previewSem: make(chan struct{}, 4),
 	}
 }
 
@@ -143,6 +144,7 @@ func (s *Server) Handler() http.Handler {
 	// AI video editor
 	mux.HandleFunc("GET /editor/capabilities", s.authed(s.editorCapabilities))
 	mux.HandleFunc("POST /editor/preview", s.authed(s.editorPreview))
+	mux.HandleFunc("POST /editor/clips", s.authed(s.findClips))
 	mux.HandleFunc("POST /editor/plan", s.authed(s.editorPlan))
 	mux.HandleFunc("POST /studio/agent/step", s.authed(s.studioAgentStep))
 	mux.HandleFunc("GET /editor/looks", s.authed(s.listLooks))

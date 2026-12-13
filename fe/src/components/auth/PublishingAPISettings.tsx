@@ -15,7 +15,9 @@ type PublishingKey = { id: string; prefix: string; name: string };
 type Settings = {
   keys: PublishingKey[];
   account_ids: string[];
-  tariff: { starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
+  spent: number;
+  reserved: number;
+  tariff: { free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
 };
 
 export default function PublishingAPISettings() {
@@ -25,7 +27,6 @@ export default function PublishingAPISettings() {
   const { toast } = useToast();
   const nameId = useId();
   const newKeyId = useId();
-  const [enabled, setEnabled] = useState(false);
   const [data, setData] = useState<Settings | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -40,9 +41,6 @@ export default function PublishingAPISettings() {
   useEffect(() => {
     let mounted = true;
     async function load() {
-      const methods = await apiGet<{ ltid: boolean }>('/auth/methods');
-      if (!mounted || !methods.ltid) return;
-      setEnabled(true);
       const [settings, channels] = await Promise.all([
         apiGet<Settings>('/auth/publishing'),
         apiGet<Account[]>('/accounts'),
@@ -57,7 +55,7 @@ export default function PublishingAPISettings() {
     return () => { mounted = false; };
   }, [attempt]);
 
-  if (!enabled) return null;
+
   const end = data?.tariff.ends_at;
   const start = data?.tariff.starts_at;
   const active = Boolean(start && end && Date.parse(start) <= Date.now() && Date.parse(end) > Date.now());
@@ -92,9 +90,15 @@ export default function PublishingAPISettings() {
           {t('guide')}
         </Link>
         {data && active && (
-          <p className="text-sm text-muted mt-2 num">
+          <div className="mt-6 space-y-3 text-sm text-muted">
+            {(data.tariff.free || data.tariff.paid_plan) && <p className="text-ink">{t(data.tariff.free ? 'free' : 'paid')}</p>}
+            <p className="num">
             {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
-          </p>
+            </p>
+            <progress className="w-full accent-accent" max={data.tariff.publication_limit}
+              value={data.spent + data.reserved} aria-label={t('used', { spent: data.spent, reserved: data.reserved })} />
+            <p>{t('used', { spent: data.spent, reserved: data.reserved })}</p>
+          </div>
         )}
       </div>
 
@@ -126,7 +130,7 @@ export default function PublishingAPISettings() {
             <fieldset>
               <legend className={labelClasses}>{t('channels')}</legend>
               {accounts.length === 0 ? (
-                <p className="text-sm text-muted mt-3">{t('noChannels')}</p>
+                <Link href="/accounts" className="block text-sm mt-3 underline">{t('noChannels')}</Link>
               ) : (
                 <div className="mt-2 divide-y divide-rule border-y border-rule">
                   {accounts.map((account) => {

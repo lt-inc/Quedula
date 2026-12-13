@@ -15,6 +15,8 @@ export default function robots(): MetadataRoute.Robots {
           '/upload',
           '/library',
           '/editor',
+          '/clips',
+          '/api-access',
           '/studio',
           '/schedule',
           '/calendar',

@@ -262,7 +262,9 @@ function EditorWorkspace() {
 
   async function retryJob(job: EditJob) {
     try {
-      await createEditJob(job.video_id, job.spec, job.title);
+      // History excludes rasterized clip backgrounds.
+      const original = await apiGet<EditJob>('/editor/jobs/' + job.id);
+      await createEditJob(original.video_id, original.spec, original.title);
       toast(tj('retried'));
       await refreshJobs();
     } catch (e) {

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import { apiPatch, apiPost } from '@/lib/api';
-import PublishingAPISettings from '@/components/auth/PublishingAPISettings';
 import AuthGuard from '@/components/auth/AuthGuard';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
@@ -156,7 +155,6 @@ export default function SettingsPage() {
       <div className="max-w-container mx-auto px-6 py-10">
         <PageHeader title={t('title')} description={t('subtitle')} />
 
-        <PublishingAPISettings />
 
         <Section id="settings-profile" title={t('profile.title')}>
           <form onSubmit={handleProfile} className="flex flex-col gap-5">

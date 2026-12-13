@@ -99,7 +99,12 @@ func (s *Server) publishingSettings(w http.ResponseWriter, r *http.Request, u *m
 	if accounts == nil {
 		accounts = []uuid.UUID{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"keys": keys, "account_ids": accounts, "tariff": access})
+	spent, reserved, err := s.store.PublicationCounts(r.Context(), u.ID, access.PeriodID)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"spent": spent, "reserved": reserved, "keys": keys, "account_ids": accounts, "tariff": access})
 	return nil
 }
 

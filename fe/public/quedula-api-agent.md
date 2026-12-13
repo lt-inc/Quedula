@@ -5,7 +5,7 @@ API base URL: https://www.quedula.me/api/v1
 
 ## Credentials and first request
 
-Read QUEDULA_API_KEY from the execution environment. Send it only to the API base URL in the Authorization: Bearer header. Keep it out of chat, source files, logs, and tool output. The account owner issues the key in Quedula Settings → Publishing API after their plan is activated and their channels are connected and selected for API use.
+Read QUEDULA_API_KEY from the execution environment. Send it only to the API base URL in the Authorization: Bearer header. Keep it out of chat, source files, logs, and tool output. The account owner issues the key in Quedula → API access after connecting and selecting channels. Free access includes one active channel and five publications within the current UTC calendar month.
 
 Start with a read-only channel check:
 

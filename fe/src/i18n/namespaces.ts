@@ -7,6 +7,7 @@ export const messageFiles = [
   'accounts',
   'videos',
   'editor',
+  'clips',
   'schedule',
   'calendar',
   'settings',

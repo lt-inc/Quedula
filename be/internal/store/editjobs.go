@@ -8,7 +8,9 @@ import (
 	"github.com/lt-inc/naebalus/be/internal/model"
 )
 
-const editJobCols = `id, user_id, video_id, output_video_id, title, spec, stage, status, progress, message,
+const editJobCols = editJobPrefix + "spec" + editJobSuffix
+const editJobPrefix = "id, user_id, video_id, output_video_id, title, "
+const editJobSuffix = `, stage, status, progress, message,
 	error, work_key, worker_id, attempts, lease_expires_at, created_at, finished_at`
 
 func scanEditJob(row interface{ Scan(...any) error }) (*model.EditJob, error) {
@@ -43,7 +45,8 @@ func (s *Store) EditJobByID(ctx context.Context, id uuid.UUID) (*model.EditJob, 
 
 func (s *Store) EditJobsByUser(ctx context.Context, userID uuid.UUID, limit int) ([]*model.EditJob, error) {
 	rows, err := s.Pool.Query(ctx,
-		`SELECT `+editJobCols+` FROM edit_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`, userID, limit)
+		// Do not transfer every full-size clip background on each history poll.
+		`SELECT `+editJobPrefix+`spec - 'clip_frame'`+editJobSuffix+` FROM edit_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`, userID, limit)
 	if err != nil {
 		return nil, err
 	}

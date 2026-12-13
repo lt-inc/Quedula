@@ -71,7 +71,7 @@ export default async function PublishingGuide({ params }: Props) {
             <h1 className="mt-4 text-3xl sm:text-4xl lg:text-5xl">{t.title}</h1>
             <p className="lead mt-5 text-ink-2">{t.lead}</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Button href="/settings#settings-publishing" variant="primary">{t.getKey}</Button>
+              <Button href="/api-access" variant="primary">{t.getKey}</Button>
               <Button href="#agent" variant="secondary">{t.agent}</Button>
             </div>
           </div>

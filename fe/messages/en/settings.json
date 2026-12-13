@@ -3,7 +3,7 @@
     "publishingApi": {
       "title": "Publishing API",
       "guide": "Publishing API guide",
-      "inactive": "Ask an administrator to activate your Quedula API tariff.",
+      "inactive": "This period ended. Refresh the page.",
       "limits": "{posts} publications per period, {accounts} active channels",
       "channels": "Channels active for the API",
       "save": "Save channels",
@@ -18,7 +18,10 @@
       "copied": "Key copied",
       "copyFailed": "Could not copy. Select the key and copy it by hand.",
       "revokeTitle": "Revoke the key {name}?",
-      "revokeBody": "Anything that uses this key can no longer publish. This cannot be undone."
+      "revokeBody": "Anything that uses this key can no longer publish. This cannot be undone.",
+      "free": "Free access · resets on the first of each month (UTC)",
+      "paid": "Paid plan",
+      "used": "Published {spent} · Reserved {reserved}"
     },
     "title": "Settings",
     "subtitle": "Manage your account settings and preferences",

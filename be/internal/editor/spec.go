@@ -154,6 +154,7 @@ type AI struct {
 
 // Spec is the EditSpec from EDITOR.md.
 type Spec struct {
+	ClipFrame  []byte      `json:"clip_frame,omitempty"`
 	Trim       *Trim       `json:"trim,omitempty"`
 	CutSilence *CutSilence `json:"cut_silence,omitempty"`
 	Speed      *float64    `json:"speed,omitempty"`
@@ -189,6 +190,9 @@ var (
 // Normalize clamps numeric fields into their ranges, fills defaults, drops no-op blocks and
 // rejects invalid modes. isLUT reports whether a LUT id is known.
 func (s *Spec) Normalize(isLUT func(string) bool) error {
+	if len(s.ClipFrame) > 0 {
+		return s.validateClip()
+	}
 	if t := s.Trim; t != nil {
 		t.Start = math.Max(0, t.Start)
 		if math.IsNaN(t.End) || t.End <= t.Start {

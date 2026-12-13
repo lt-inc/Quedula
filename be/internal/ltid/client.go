@@ -207,5 +207,5 @@ func (c *Client) Access(ctx context.Context, subject uuid.UUID, register bool) (
 	if payload.UserID != subject || payload.Product != "quedula" {
 		return access, errors.New("invalid ltID access response")
 	}
-	return payload.ProductAccess, nil
+	return payload.ProductAccess.WithFreeTier(subject, time.Now()), nil
 }

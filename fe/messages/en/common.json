@@ -25,11 +25,13 @@
     "signUp": "Sign Up",
     "menu": "Menu",
     "mainNav": "Main",
-    "signedInAs": "Signed in as {email}"
+    "signedInAs": "Signed in as {email}",
+    "clips": "Clip maker",
+    "apiAccess": "API access"
   },
   "seo": {
-    "title": "Quedula — Schedule TikTok and YouTube videos automatically",
-    "description": "Quedula lets you schedule and auto-publish videos to TikTok and YouTube. Connect your accounts, upload videos, edit them and publish on your timeline via the official APIs.",
+    "title": "Quedula — TikTok and YouTube auto-posting API",
+    "description": "Free auto-posting API for TikTok and YouTube. Make vertical clips, connect one channel and schedule up to 5 API posts per month.",
     "keywords": [
       "schedule TikTok posts",
       "TikTok scheduler",
@@ -41,7 +43,7 @@
       "Quedula"
     ],
     "ogLocale": "en_US",
-    "appDescription": "Video scheduling and auto-publishing to TikTok and YouTube through the official APIs."
+    "appDescription": "Free auto-posting API for TikTok and YouTube. Make vertical clips, connect one channel and schedule up to 5 API posts per month."
   },
   "ui": {
     "cancel": "Cancel",

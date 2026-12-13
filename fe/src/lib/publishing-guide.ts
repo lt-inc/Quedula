@@ -2,7 +2,7 @@ export const publishingAgentPath = '/quedula-api-agent.md';
 
 export const guide = {
   en: {
-    title: 'TikTok and YouTube Publishing API',
+    title: 'Free TikTok and YouTube auto-posting API',
     description: 'Connect a channel, generate a Quedula API key, upload videos, and schedule TikTok and YouTube posts from your own service.',
     lead: 'Upload a video from your service, choose a channel and visibility, and schedule the post in the same calendar you use in Quedula.',
     language: 'Русский',
@@ -11,8 +11,8 @@ export const guide = {
     quickstart: 'Get an API key',
     steps: [
       'Sign in to Quedula through ltID. If you already have a Quedula profile, link it on your first sign-in.',
-      'Ask your administrator to activate a Quedula API plan. The plan sets its end date and the limits for publications and active channels. Automatic activation after payment is planned.',
-      'Connect YouTube or TikTok in Accounts. In Settings → Publishing API, select and save the channels you want to use, then name and create a key.',
+      'Free access starts automatically with one active channel and five posts per UTC calendar month. Schedule within this month. An administrator can activate a paid plan for higher limits. Automatic activation after payment is planned.',
+      'Connect YouTube or TikTok in Accounts. In API access, select and save the channels you want to use, then name and create a key.',
     ],
     secret: 'The full key appears once. Save it in your server’s secret store as QUEDULA_API_KEY. Revoke keys you no longer use from the same settings page.',
     first: 'Make your first request',
@@ -56,8 +56,8 @@ export const guide = {
     openAgent: 'Open Markdown',
   },
   ru: {
-    title: 'API публикаций в TikTok и YouTube',
-    description: 'Как выпустить API-ключ Quedula, загрузить видео и запланировать публикации в TikTok и YouTube из своего сервиса.',
+    title: 'Бесплатный API для автопостинга в TikTok и YouTube',
+    description: 'Автопостинг по API из вашего сервиса. Получите ключ Quedula и запланируйте до пяти бесплатных публикаций в месяц. Примеры для TikTok и YouTube.',
     lead: 'Загрузите видео из своего сервиса, выберите канал и приватность и запланируйте публикацию в общем календаре Quedula.',
     language: 'English',
     getKey: 'Открыть настройки API',
@@ -65,8 +65,8 @@ export const guide = {
     quickstart: 'Как получить API-ключ',
     steps: [
       'Войдите в Quedula через ltID. Если у вас уже есть профиль Quedula, привяжите его при первом входе.',
-      'Попросите администратора назначить API-тариф Quedula. У тарифа есть срок действия и лимиты публикаций и активных каналов. В будущем тариф будет активироваться автоматически после оплаты.',
-      'Подключите YouTube или TikTok в разделе «Аккаунты». В разделе «Настройки → API публикаций» выберите и сохраните каналы, затем задайте название ключа и нажмите «Выпустить ключ».',
+      'Бесплатный доступ включён сразу. Выберите один канал и запланируйте до пяти публикаций в пределах текущего календарного месяца по UTC. Для увеличения лимитов попросите администратора подключить платный тариф. В будущем тариф будет активироваться автоматически после оплаты.',
+      'Подключите YouTube или TikTok в разделе «Аккаунты». В разделе «Доступ к API» выберите и сохраните каналы, затем задайте название ключа и нажмите «Выпустить ключ».',
     ],
     secret: 'Полный ключ показывается один раз. Сохраните его в хранилище секретов на сервере под именем QUEDULA_API_KEY. Неиспользуемые ключи можно отозвать в тех же настройках.',
     first: 'Первый запрос',

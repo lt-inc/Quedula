@@ -39,6 +39,12 @@ func (s *Store) PublishingKeyByHash(ctx context.Context, hash string) (Publishin
         FROM publishing_api_keys WHERE token_hash=$1 AND revoked_at IS NULL`, hash))
 }
 
+func (s *Store) PublicationCounts(ctx context.Context, user uuid.UUID, period *uuid.UUID) (spent, reserved int, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE state='spent'), count(*) FILTER (WHERE state='reserved')
+ FROM publishing_api_usage WHERE user_id=$1 AND period_id=$2`, user, period).Scan(&spent, &reserved)
+	return
+}
+
 func (s *Store) PublishingKeys(ctx context.Context, user uuid.UUID, version uint64) ([]PublishingKey, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT `+publishingKeyCols+` FROM publishing_api_keys
         WHERE user_id=$1 AND product_version=$2 AND revoked_at IS NULL ORDER BY created_at DESC`, user, version)

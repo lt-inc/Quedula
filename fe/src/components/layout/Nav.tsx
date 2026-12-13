@@ -16,9 +16,11 @@ export const navLinks = [
   { href: '/accounts', key: 'accounts' },
   { href: '/upload', key: 'upload' },
   { href: '/library', key: 'library' },
+  { href: '/clips', key: 'clips' },
   { href: '/editor', key: 'editor' },
   { href: '/schedule', key: 'schedule' },
   { href: '/calendar', key: 'calendar' },
+  { href: '/api-access', key: 'apiAccess' },
   { href: '/settings', key: 'settings' },
 ] as const;
 
