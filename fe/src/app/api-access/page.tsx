@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import AutomationSettings from '@/components/auth/AutomationSettings';
 import AuthGuard from '@/components/auth/AuthGuard';
 import PublishingAPISettings from '@/components/auth/PublishingAPISettings';
 import PageHeader from '@/components/ui/PageHeader';
@@ -12,6 +13,7 @@ export default async function ApiAccess() {
       <div className="max-w-container mx-auto px-6 py-8">
         <PageHeader title={t('apiAccess')} />
         <PublishingAPISettings />
+        <AutomationSettings />
       </div>
     </AuthGuard>
   );

@@ -85,6 +85,8 @@ func ColorFilters(c *Color, lutPath string) []string {
 		out = append(out, "vibrance=intensity="+f(c.Vibrance*1.5))
 	}
 	if c.LUT != "" && lutPath != "" {
+		// Escape Windows drive letters through both FFmpeg filter parsers.
+		lutPath = strings.ReplaceAll(filepath.ToSlash(lutPath), ":", `\\:`)
 		out = append(out, "lut3d=file="+lutPath)
 	}
 	if c.Vignette > 0 {

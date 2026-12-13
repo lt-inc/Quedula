@@ -125,7 +125,7 @@ export default async function Landing() {
 
       <section className="mx-auto max-w-container px-6 pt-14 lg:px-16">
         <h2>{locale === 'ru' ? 'Гайды по публикациям' : 'Publishing guides'}</h2>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-3">
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {schedulerTopics.map((topic) => (
             <li key={topic} className="border-t border-rule py-4">
               <Link href={schedulerGuideUrl(topic, locale)} className="font-medium underline underline-offset-4">

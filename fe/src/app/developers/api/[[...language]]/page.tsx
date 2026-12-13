@@ -159,6 +159,9 @@ export default async function PublishingGuide({ params }: Props) {
             <h2>{t.agent}</h2>
             <p className="text-ink-2">{t.agentBody}</p>
             <div className="flex flex-wrap items-center gap-4">
+              {['mcp', 'n8n', 'webhooks'].map(topic => (
+                <Link key={topic} className="underline" href={'/guides/' + topic + (language === 'ru' ? '/ru' : '')}>{topic === 'mcp' ? 'MCP' : topic}</Link>
+              ))}
               <a href={publishingAgentPath} download className="text-sm font-medium underline underline-offset-4">{t.download}</a>
               <a href={publishingAgentPath} className="text-sm text-muted underline underline-offset-4 hover:text-ink">{t.openAgent}</a>
             </div>

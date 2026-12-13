@@ -1,0 +1,236 @@
+{
+  "name": "Quedula • TikTok and YouTube scheduler",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Check connection",
+      "id": "27be3d3d-002a-40c3-85b7-c93405e12500",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -300
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "List channels",
+      "id": "27be3d3d-002a-40c3-85b7-c93405e12501",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        -300
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "url": "https://www.quedula.me/api/v1/accounts"
+      }
+    },
+    {
+      "name": "Submit video",
+      "id": "27be3d3d-002a-40c3-85b7-c93405e12502",
+      "type": "n8n-nodes-base.formTrigger",
+      "webhookId": "903dac23-f7e7-4eae-a70c-e8b2163bf504",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Schedule a video with Quedula",
+        "formDescription": "Use a private test form. Submit only the video and final visibility settings you authorize.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "video",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".mp4,.mov,.webm",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "title",
+              "requiredField": true,
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "account_id",
+              "requiredField": true,
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "scheduled_at",
+              "requiredField": true,
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "request_id",
+              "requiredField": true,
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "platform_json",
+              "requiredField": true,
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {},
+        "authentication": "basicAuth"
+      }
+    },
+    {
+      "name": "Upload video",
+      "id": "27be3d3d-002a-40c3-85b7-c93405e12503",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "method": "POST",
+        "url": "https://www.quedula.me/api/v1/videos/upload",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "video"
+            },
+            {
+              "name": "title",
+              "value": "={{ $json.title }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Schedule",
+      "id": "27be3d3d-002a-40c3-85b7-c93405e12504",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "method": "POST",
+        "url": "https://www.quedula.me/api/v1/schedules",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $('Submit video').first().json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ...JSON.parse($('Submit video').first().json.platform_json), video_id: $json.id, account_id: $('Submit video').first().json.account_id, scheduled_at: $('Submit video').first().json.scheduled_at }) }}"
+      }
+    },
+    {
+      "name": "Read status",
+      "id": "27be3d3d-002a-40c3-85b7-c93405e12505",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "url": "=https://www.quedula.me/api/v1/schedules/{{ $json.id }}/status"
+      }
+    }
+  ],
+  "connections": {
+    "Check connection": {
+      "main": [
+        [
+          {
+            "node": "List channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit video": {
+      "main": [
+        [
+          {
+            "node": "Upload video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload video": {
+      "main": [
+        [
+          {
+            "node": "Schedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Read status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

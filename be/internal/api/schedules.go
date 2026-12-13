@@ -315,7 +315,7 @@ func (s *Server) scheduleWithVideo(ctx context.Context, id uuid.UUID, u *model.U
 	if sc.UserID != u.ID {
 		return nil, nil, httpErr(http.StatusForbidden, "Forbidden")
 	}
-	video, err := s.store.VideoByID(ctx, sc.VideoID)
+	video, err := s.store.ScheduleVideo(ctx, sc.VideoID)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && video.UserID != u.ID) {
 		return nil, nil, httpErr(http.StatusForbidden, "Forbidden")
 	}

@@ -161,6 +161,11 @@ func run() error {
 		edWorker.Run(ctx)
 	}()
 
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		srv.RunAutomation(ctx)
+	}()
 	serveErr := make(chan error, 2)
 	if internalSrv != nil {
 		go func() {

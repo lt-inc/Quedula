@@ -19,7 +19,7 @@ type Settings = {
   free_library_limit: number;
   spent: number;
   reserved: number;
-  tariff: { free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
+  tariff: { telegram_bonus: number; free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
 };
 
 export default function PublishingAPISettings() {
@@ -30,6 +30,7 @@ export default function PublishingAPISettings() {
   const nameId = useId();
   const newKeyId = useId();
   const [data, setData] = useState<Settings | null>(null);
+  const ta = useTranslations('settings.automation');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState('');
@@ -140,6 +141,20 @@ export default function PublishingAPISettings() {
 
         {data && active && (
           <>
+            <div className="space-y-3 bg-paper-2 p-5 text-sm">
+              <h3 className="font-medium">{ta('bonus', { n: data.tariff.telegram_bonus ?? 0 })}</h3>
+              <p className="text-muted">{ta('telegram')}</p>
+              <div className="flex flex-wrap gap-3 items-center">
+                <a className="underline" href="https://auth.legendary-trio.me/dashboard" target="_blank" rel="noopener noreferrer">{ta('open')}</a>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(async () => {
+                  const result = await apiPost<{ linked: boolean; bonus: number }>('/auth/publishing/telegram', {});
+                  setNotice(result.linked ? ta('bonus', { n: result.bonus }) : ta('link'));
+                  const fresh = await apiGet<Settings>('/auth/publishing');
+                  setData(fresh);
+                })}>{ta('check')}</Button>
+              </div>
+              {selected.length > data.tariff.account_limit && <p className="text-error">{ta('excess')}</p>}
+            </div>
             <fieldset>
               <legend className={labelClasses}>{t('channels')}</legend>
               {accounts.length === 0 ? (

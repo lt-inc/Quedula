@@ -39,3 +39,11 @@ For TikTok send caption and privacy_level (one of the values returned for the se
 - 401 means check the API key. 402 means check the active plan and publication date. 403 means check the selected API channel. 409 can mean a conflicting idempotency key or a post that is already being dispatched. 422 means correct the named field or platform constraint. 429 means check the daily posting window, plan usage and reserved slots.
 - A scheduled post reserves a slot. A confirmed publication spends it. Cancellation before dispatch or a definitive failure releases it.
 - Summarize the schedule id, channel, scheduled time and time zone, privacy, and current status for the user.
+
+## Integrations
+
+- Local MCP stdio server and setup: https://www.quedula.me/guides/mcp
+- Importable n8n publishing workflow: https://www.quedula.me/guides/n8n
+- Signed webhook events: https://www.quedula.me/guides/webhooks
+- Each verified ltID FREE+ channel subscription adds one active API account while subscribed.
+- Optional cleanup removes published media after 7, 14 or 30 days. Reuse an ID only while the file remains available.

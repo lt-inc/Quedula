@@ -120,6 +120,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /videos/{id}", s.authed(s.deleteVideo))
 
 	// Publishing API settings are managed by the signed-in Quedula user.
+	mux.HandleFunc("GET /auth/automation", s.authed(s.automationSettings))
+	mux.HandleFunc("PATCH /auth/automation", s.authed(s.automationSettings))
+	mux.HandleFunc("POST /auth/publishing/telegram", s.authed(s.telegramBonus))
 	mux.HandleFunc("GET /auth/publishing", s.authed(s.publishingSettings))
 	mux.HandleFunc("POST /auth/publishing/keys", s.authed(s.createPublishingKey))
 	mux.HandleFunc("DELETE /auth/publishing/keys/{id}", s.authed(s.revokePublishingKey))

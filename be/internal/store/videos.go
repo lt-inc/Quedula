@@ -32,7 +32,7 @@ var ErrLibraryFull = errors.New("Free API uploads require space in the 2 GiB vid
 
 func libraryBytes(ctx context.Context, db querier, user uuid.UUID) (int64, error) {
 	var used int64
-	err := db.QueryRow(ctx, `SELECT COALESCE(sum(file_size),0) FROM videos WHERE user_id=$1`, user).Scan(&used)
+	err := db.QueryRow(ctx, `SELECT COALESCE(sum(file_size),0) FROM videos WHERE user_id=$1 AND archived_at IS NULL`, user).Scan(&used)
 	return used, err
 }
 
@@ -66,12 +66,16 @@ func insertVideo(ctx context.Context, db querier, v *model.Video) error {
 }
 
 func (s *Store) VideoByID(ctx context.Context, id uuid.UUID) (*model.Video, error) {
+	return scanVideo(s.Pool.QueryRow(ctx, `SELECT `+videoCols+` FROM videos WHERE id = $1 AND archived_at IS NULL`, id))
+}
+
+func (s *Store) ScheduleVideo(ctx context.Context, id uuid.UUID) (*model.Video, error) {
 	return scanVideo(s.Pool.QueryRow(ctx, `SELECT `+videoCols+` FROM videos WHERE id = $1`, id))
 }
 
 func (s *Store) VideosByUser(ctx context.Context, userID uuid.UUID) ([]*model.Video, error) {
 	rows, err := s.Pool.Query(ctx,
-		`SELECT `+videoCols+` FROM videos WHERE user_id = $1 ORDER BY created_at DESC`, userID)
+		`SELECT `+videoCols+` FROM videos WHERE user_id = $1 AND archived_at IS NULL ORDER BY created_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}

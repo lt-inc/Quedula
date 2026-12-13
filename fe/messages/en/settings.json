@@ -60,6 +60,32 @@
       "passwordRequired": "Password is required",
       "confirmDelete": "Delete permanently",
       "cancel": "Cancel"
+    },
+    "automation": {
+      "title": "Integrations and automation",
+      "mcp": "MCP for AI agents",
+      "n8n": "n8n workflow",
+      "webhooks": "Verify webhooks",
+      "free-posting-api": "Free API limits",
+      "events": "Receive API publishing events. Replacing the URL rotates the secret and cancels pending deliveries.",
+      "saved": "Settings saved",
+      "waiting": "Awaiting an event",
+      "replace": "Replace URL",
+      "connect": "Connect",
+      "remove": "Disconnect",
+      "once": "Save this signing secret. It appears once.",
+      "cleanup": "Library auto-cleanup",
+      "off": "Keep videos",
+      "days": "After {n} days",
+      "save": "Save",
+      "warning": "Files and thumbnails expire after the last confirmed publication once all other posts are published or cancelled. The timer starts at publication or activation, whichever comes later. Calendar history is kept.",
+      "confirm": "Permanently remove eligible files across your library after {n} days?",
+      "telegram": "Link Telegram in ltID and open Subscriptions. Each verified FREE+ channel subscription adds one active API account. Leaving a channel removes its bonus.",
+      "bonus": "Telegram bonus · +{n} active channels",
+      "open": "Channels in ltID",
+      "check": "Check subscriptions",
+      "link": "Link Telegram in ltID first.",
+      "excess": "Save a selection within your limit, then resume paused posts in the calendar."
     }
   }
 }

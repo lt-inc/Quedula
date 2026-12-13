@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import type { Locale } from '@/i18n/config';
 import { schedulerGuides, schedulerGuideUrl, schedulerTopics, type SchedulerTopic } from '@/lib/scheduler-guides';
-import { publishingDocsUrl } from '@/lib/site';
+import { examples } from '@/lib/integration-examples';
+import { SITE_URL, publishingDocsUrl } from '@/lib/site';
 
 type Props = { params: Promise<{ topic: string; language?: string[] }> };
 
@@ -32,9 +33,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SchedulerGuide({ params }: Props) {
   const { slug, locale, copy } = await readParams(params);
   const ru = locale === 'ru';
-  const other = schedulerTopics.find((topic) => topic !== slug)!;
+  const download = slug === 'mcp' ? '/quedula-mcp.mjs' : slug === 'n8n' ? '/quedula-n8n.json' : null;
+  const article = {
+    '@context': 'https://schema.org', '@type': 'TechArticle', headline: copy.title,
+    description: copy.description, inLanguage: locale, url: SITE_URL + schedulerGuideUrl(slug, locale),
+    author: { '@type': 'Organization', name: 'Quedula', url: SITE_URL },
+    mainEntityOfPage: SITE_URL + schedulerGuideUrl(slug, locale),
+  };
   return (
     <article lang={locale}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, '\\u003c') }} />
       <header className="border-b border-rule bg-paper-2">
         <div className="mx-auto max-w-container px-6 py-14 lg:px-16 lg:py-20">
           <Link href={schedulerGuideUrl(slug, ru ? 'en' : 'ru')} hrefLang={ru ? 'en' : 'ru'} className="text-sm text-muted underline">
@@ -43,17 +51,23 @@ export default async function SchedulerGuide({ params }: Props) {
           <h1 className="mt-4 text-3xl sm:text-4xl lg:text-5xl">{copy.title}</h1>
           <p className="lead mt-5 text-ink-2">{copy.lead}</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Button href="/accounts">{ru ? 'Подключить аккаунт' : 'Connect an account'}</Button>
-            <Button href="/calendar" variant="secondary">{ru ? 'Открыть календарь' : 'Open the calendar'}</Button>
+            {download && <a className="bg-accent text-accent-ink px-5 py-3 text-sm" href={download} download>
+              {ru ? 'Скачать' : 'Download'} {download.slice(1)}
+            </a>}
+            <Button href={examples[slug] ? '/api-access' : '/accounts'} variant={download ? 'secondary' : 'primary'}>
+              {examples[slug] ? (ru ? 'Доступ к API' : 'API access') : (ru ? 'Подключить аккаунт' : 'Connect an account')}
+            </Button>
+            <Link href={schedulerGuideUrl(slug, ru ? 'en' : 'ru')} className="self-center text-sm underline">{ru ? 'English' : 'Русский'}</Link>
           </div>
         </div>
       </header>
       <div className="mx-auto grid max-w-container gap-12 px-6 py-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:px-16">
-        <section>
-          <h2 className="mb-6">{ru ? 'Как запланировать видео' : 'How to schedule a video'}</h2>
+        <section className="min-w-0">
+          <h2 className="mb-6">{ru ? 'Как начать' : 'Getting started'}</h2>
           <ol className="list-decimal space-y-4 border-t border-rule pl-5 pt-5 text-ink-2">
             {copy.steps.map((step) => <li key={step} className="pl-1">{step}</li>)}
           </ol>
+          {examples[slug] && <pre className="mt-6 overflow-auto bg-paper-2 p-5 text-sm whitespace-pre-wrap break-words"><code>{examples[slug]}</code></pre>}
         </section>
         <section>
           <h2 className="mb-6">{ru ? 'Частые вопросы' : 'Questions about scheduling'}</h2>
@@ -68,7 +82,9 @@ export default async function SchedulerGuide({ params }: Props) {
         </section>
       </div>
       <nav aria-label={ru ? 'Похожие руководства' : 'Related guides'} className="mx-auto flex max-w-container flex-wrap gap-x-6 gap-y-3 px-6 text-sm lg:px-16">
-        <Link href={schedulerGuideUrl(other, locale)} className="underline">{schedulerGuides[other][locale].title}</Link>
+        {schedulerTopics.filter(topic => topic !== slug).map(topic => (
+          <Link key={topic} href={schedulerGuideUrl(topic, locale)} className="underline">{schedulerGuides[topic][locale].title}</Link>
+        ))}
         <Link href={publishingDocsUrl(locale)} className="underline">{ru ? 'Гайд по API публикаций' : 'Publishing API guide'}</Link>
       </nav>
     </article>
