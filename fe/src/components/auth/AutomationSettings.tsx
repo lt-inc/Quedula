@@ -47,7 +47,7 @@ export default function AutomationSettings() {
   }
 
   return (
-    <section className="border-t border-rule py-8 text-sm space-y-5">
+    <section className="lt-card p-4 sm:p-7 text-sm space-y-5">
       <h2 className="text-xl">{t('title')}</h2>
       <div className="grid gap-4 md:grid-cols-2">
         {['mcp', 'n8n', 'webhooks', 'free-posting-api'].map(topic => (

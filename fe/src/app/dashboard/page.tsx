@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { Account, Schedule, Video } from '@/lib/api';
 import { apiGet, apiPost } from '@/lib/api';
@@ -15,15 +16,13 @@ import AuthGuard from '@/components/auth/AuthGuard';
 import { useAuth } from '@/lib/auth';
 import AccountCard from '@/components/accounts/AccountCard';
 import ConnectButton from '@/components/accounts/ConnectButton';
-import VideoList from '@/components/videos/VideoList';
+import RecentReels from '@/components/library/RecentReels';
 import ScheduleList from '@/components/schedule/ScheduleList';
 
 interface Stats {
   accounts: number;
   videos: number;
   schedules: number;
-  pending: number;
-  published: number;
 }
 
 type StepState = 'done' | 'current' | 'todo';
@@ -31,12 +30,24 @@ type StepState = 'done' | 'current' | 'todo';
 export default function DashboardPage() {
   const t = useTranslations('dashboard');
   const tu = useTranslations('ui');
+  const cinema = useTranslations('cinema');
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [queue, setQueue] = useState<Schedule[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { user, refreshUser } = useAuth();
+  const router = useRouter();
+  useEffect(() => {
+    if (!user || window.location.search) return;
+    try {
+      const path = sessionStorage.getItem('q.return');
+      sessionStorage.removeItem('q.return');
+      if (path && ['/api-access', '/clips', '/library'].includes(path)) router.replace(path);
+    } catch { /* Storage is optional. */ }
+  }, [router, user]);
   const [resending, setResending] = useState(false);
   const tb = useTranslations('dashboardBanner');
   const [banner, setBanner] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -67,16 +78,15 @@ export default function DashboardPage() {
     ])
       .then(([accs, vids, scheds]) => {
         setAccounts(accs.slice(0, 3));
+        setVideos(vids);
+        setQueue(scheds);
         setStats({
           accounts: accs.length,
           videos: vids.length,
           schedules: scheds.length,
-          pending: scheds.filter((s) => s.status === 'pending').length,
-          published: scheds.filter((s) => s.status === 'published').length,
         });
       })
       .catch(() => {
-        // The lists below load on their own; only the figures and accounts depend on this.
         setLoadFailed(true);
       })
       .finally(() => setLoading(false));
@@ -86,8 +96,8 @@ export default function DashboardPage() {
     ? [
         { label: t('stats.accounts'), value: stats.accounts },
         { label: t('stats.videos'), value: stats.videos },
-        { label: t('stats.pending'), value: stats.pending },
-        { label: t('stats.published'), value: stats.published },
+        { label: t('stats.pending'), value: queue.filter(s => s.status === 'pending').length },
+        { label: t('stats.published'), value: queue.filter(s => s.status === 'published').length },
       ]
     : [];
 
@@ -103,11 +113,10 @@ export default function DashboardPage() {
       <div className="max-w-container mx-auto px-6 py-10">
         <PageHeader
           title={t('title')}
-          description={t('subtitle')}
           actions={
             <>
               <Button variant="secondary" href="/upload">{t('uploadVideo')}</Button>
-              <Button variant="primary" href="/schedule">{t('schedulePost')}</Button>
+              <Button variant="primary" href="/schedule">＋ {cinema('create')}</Button>
             </>
           }
         />
@@ -159,7 +168,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Figures: one hairline-parted row */}
         {loading ? (
           <div className="grid grid-cols-2 md:grid-cols-4 border-y border-rule mb-8" aria-busy="true">
             {[0, 1, 2, 3].map((i) => (
@@ -176,20 +184,11 @@ export default function DashboardPage() {
               {tu('retry')}
             </Button>
           </div>
-        ) : stats ? (
-          <dl className="grid grid-cols-2 md:grid-cols-4 border-y border-rule mb-8">
-            {figures.map((f, i) => (
-              <div key={f.label} className={cn('py-5 px-4 flex flex-col-reverse gap-2', figureEdge(i))}>
-                <dt className="text-sm text-muted md:whitespace-nowrap">{f.label}</dt>
-                <dd className="fig text-figure text-ink">{f.value}</dd>
-              </div>
-            ))}
-          </dl>
         ) : null}
 
         {/* Onboarding checklist, until the first post is scheduled */}
         {showOnboarding && (
-          <section aria-labelledby="onboarding-title" className="mb-8 bg-paper-2 p-5">
+          <section aria-labelledby="onboarding-title" className="mb-8 lt-card p-5">
             <h2 id="onboarding-title" className="text-lg text-ink">{t('onboarding.title')}</h2>
             <ol className="mt-4 divide-y divide-rule">
               {(['connect', 'upload', 'schedule'] as const).map((key, i) => {
@@ -241,6 +240,8 @@ export default function DashboardPage() {
           </section>
         )}
 
+        {videos.length > 0 && <RecentReels videos={videos} schedules={queue} />}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* The publication queue leads: what goes out next, and when */}
           <Card as="section" padding="md" className="lg:col-span-2">
@@ -250,7 +251,7 @@ export default function DashboardPage() {
                 <Button variant="ghost" size="sm" href="/schedule">{t('schedules.schedule')}</Button>
               }
             />
-            <ScheduleList limit={5} upcoming />
+            <ScheduleList limit={5} upcoming onChange={setQueue} />
           </Card>
 
           <div className="flex flex-col gap-6">
@@ -303,17 +304,18 @@ export default function DashboardPage() {
                 </>
               )}
             </Card>
-
-            {/* Recent videos */}
-            <Card as="section" padding="md">
-              <CardHeader
-                title={t('videos.title')}
-                action={<Button variant="ghost" size="sm" href="/upload">{t('videos.upload')}</Button>}
-              />
-              <VideoList limit={5} />
-            </Card>
           </div>
         </div>
+        {stats && (
+          <dl className="grid grid-cols-2 md:grid-cols-4 border-y border-rule mt-8">
+            {figures.map((f, i) => (
+              <div key={f.label} className={cn('py-5 px-4 flex flex-col-reverse gap-2', figureEdge(i))}>
+                <dt className="text-sm text-muted break-words">{f.label}</dt>
+                <dd className="fig text-figure text-ink">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </AuthGuard>
   );

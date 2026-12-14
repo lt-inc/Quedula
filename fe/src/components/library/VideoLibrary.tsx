@@ -14,6 +14,7 @@ import Skeleton from '@/components/ui/Skeleton';
 import { fieldClasses, labelClasses } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import VideoModal from './VideoModal';
+import { Chip } from '../../../lt-ui/index';
 
 const SORTS = ['newest', 'oldest', 'name'] as const;
 const FILTERS = ['all', 'unscheduled', 'scheduled', 'published'] as const;
@@ -29,7 +30,7 @@ type PubState =
 const UPCOMING: ScheduleStatus[] = ['pending', 'publishing', 'paused'];
 const DONE: ScheduleStatus[] = ['published', 'unconfirmed'];
 
-function pubStates(schedules: Schedule[]): Map<string, PubState> {
+export function pubStates(schedules: Schedule[]): Map<string, PubState> {
   const out = new Map<string, PubState>();
   for (const s of schedules) {
     const cur = out.get(s.video_id);
@@ -59,10 +60,10 @@ export function VideoLibrarySkeleton({ tiles = 10 }: { tiles?: number }) {
         <Skeleton className="h-10 w-40" />
         <Skeleton className="h-10 w-40" />
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-6">
+      <ul className="q-gallery">
         {Array.from({ length: tiles }, (_, i) => (
           <li key={i} className="p-2">
-            <Skeleton className="aspect-[9/16] w-full" />
+            <Skeleton className="aspect-[4/5] w-full" />
             <Skeleton className="h-3 w-3/4 mt-3" />
             <Skeleton className="h-3 w-1/2 mt-2" />
           </li>
@@ -245,21 +246,12 @@ export default function VideoLibrary() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1.5 w-44">
-          <span className={labelClasses}>{t('filterLabel')}</span>
-          <select
-            value={states ? filter : 'all'}
-            disabled={!states}
-            onChange={(e) => setParam('show', e.target.value, 'all')}
-            className={fieldClasses}
-          >
-            {FILTERS.map((f) => (
-              <option key={f} value={f}>
-                {t(`filter.${f}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-wrap gap-2 pb-1" role="group" aria-label={t('filterLabel')}>
+          {FILTERS.map(f => (
+            <Chip key={f} disabled={!states} pressed={(states ? filter : 'all') === f}
+              onClick={() => setParam('show', f, 'all')}>{t(`filter.${f}`)}</Chip>
+          ))}
+        </div>
         <p className="text-sm text-muted tabular-nums h-10 flex items-center">{t('count', { count: shown.length })}</p>
 
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -304,7 +296,7 @@ export default function VideoLibrary() {
           }
         />
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-6">
+        <ul className="q-gallery">
           {shown.map((v, i) => (
             <LibraryTile
               eager={i < 6}
@@ -375,9 +367,9 @@ function LibraryTile({
         type="button"
         data-video-card={v.id}
         onClick={onOpen}
-        className="group w-full p-2 text-left hover:bg-paper-2 active:bg-paper-3 transition-colors duration-micro ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+        className="group w-full text-left rounded-card transition-colors duration-micro ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
       >
-        <span className="relative block aspect-[9/16] bg-paper-3 overflow-hidden">
+        <span className={cn('q-library-cover', selected && 'selected')}>
           {v.thumbnail_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -392,20 +384,13 @@ function LibraryTile({
             />
           )}
           {v.duration_sec != null && (
-            <span className="absolute bottom-0 right-0 bg-paper px-1.5 py-0.5 text-xs text-ink tabular-nums">
+            <span className="lt-poster-time">
               {formatDuration(v.duration_sec)}
             </span>
           )}
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute inset-0 pointer-events-none outline -outline-offset-1',
-              selected ? 'outline-2 outline-accent' : 'outline-1 outline-rule-2',
-            )}
-          />
+          <span className="lt-poster-title">{v.title}</span>
         </span>
         <span className="block pt-3">
-          <span className="block text-sm font-medium text-ink truncate">{v.title}</span>
           <span className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 text-xs text-muted tabular-nums">
             <span>{formatDate(v.created_at)}</span>
             {v.size_bytes != null && <span>{formatBytes(v.size_bytes)}</span>}
@@ -421,7 +406,7 @@ function LibraryTile({
           )}
         </span>
       </button>
-      <label className="absolute top-2 left-2 flex items-center justify-center w-9 h-9 bg-paper cursor-pointer">
+      <label className="q-check">
         <input
           type="checkbox"
           checked={selected}

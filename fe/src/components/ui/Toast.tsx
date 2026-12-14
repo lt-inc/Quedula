@@ -56,7 +56,7 @@ function ToastView({ item, onClose, closeLabel }: { item: ToastItem; onClose: ()
     <div
       role={item.tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'settle bg-paper-3 shadow-card px-4 py-3 flex items-start gap-3 text-sm',
+        'settle bg-paper-3 rounded-card shadow-card px-4 py-3 flex items-start gap-3 text-sm',
         item.tone === 'error' ? 'text-error' : item.tone === 'ok' ? 'text-success' : 'text-ink',
       )}
     >

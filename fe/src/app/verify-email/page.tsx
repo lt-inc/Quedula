@@ -48,7 +48,7 @@ function VerifyEmailContent() {
 export default function VerifyEmailPage() {
   return (
     <div className="flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16">
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-md">
         <Suspense fallback={
           <div className="flex justify-center py-12">
             <Spinner size={20} className="text-muted" />

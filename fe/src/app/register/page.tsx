@@ -56,7 +56,7 @@ export default function RegisterPage() {
   if (registered) {
     return (
       <div className={column}>
-        <div className="w-full max-w-sm" role="status">
+        <div className="w-full max-w-md" role="status">
           <h1 className="text-display">{t('checkEmailTitle')}</h1>
           <p className="mt-4 text-sm text-ink-2">
             {t.rich('checkEmailBody', {
@@ -76,11 +76,11 @@ export default function RegisterPage() {
 
   return (
     <div className={column}>
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-md">
         <h1 className="text-display">{t('title')}</h1>
         <p className="mt-3 text-sm text-muted">{t('subtitle')}</p>
 
-        <form onSubmit={handleSubmit} className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="mt-8 lt-card p-6 flex flex-col gap-4">
           <Input
             label={t('name')}
             type="text"

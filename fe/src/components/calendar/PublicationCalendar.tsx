@@ -343,7 +343,7 @@ export default function PublicationCalendar() {
                 </option>
               ))}
             </select>
-            <div role="group" aria-label={t('viewGroup')} className="inline-flex border border-rule-2">
+            <div role="group" aria-label={t('viewGroup')} className="inline-flex rounded-pill overflow-hidden border border-rule-2">
               {(['month', 'week'] as const).map((v) => (
                 <button
                   key={v}

@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { defaultTheme, isTheme, THEME_COOKIE } from '@/lib/theme';
 import ClientLayout from '@/components/layout/ClientLayout';
 import { SITE_URL } from '@/lib/site';
+import '@fontsource-variable/manrope';
 import '@/styles/globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -50,17 +51,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   };
   return (
-    <html lang={locale} data-theme={theme} suppressHydrationWarning className="overflow-x-clip">
+    <html lang={locale} data-theme={theme} data-lt-theme={theme === "light" || theme === "system" ? "light" : "cinema"} suppressHydrationWarning className="overflow-x-clip">
       <head>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@300;400&display=swap"
-          rel="stylesheet"
         />
       </head>
       <body className="overflow-x-clip">

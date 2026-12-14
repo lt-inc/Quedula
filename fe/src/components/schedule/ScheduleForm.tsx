@@ -88,7 +88,7 @@ function Section({ step, title, children }: { step: number; title: string; child
   return (
     <section className="border-t border-rule pt-5 space-y-3" aria-label={title}>
       <h3 className="flex items-baseline gap-2 text-base text-ink">
-        <span className="text-sm text-muted tabular-nums">{step}</span>
+        <span className="text-sm font-bold inline-grid place-items-center rounded-full w-7 h-7 bg-paper-3 text-accent tabular-nums">{step}</span>
         {title}
       </h3>
       {children}

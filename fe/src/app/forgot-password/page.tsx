@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16">
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-md">
         {sent ? (
           <div role="status">
             <h1 className="text-display">{t('sentTitle')}</h1>
@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
             <h1 className="text-display">{t('title')}</h1>
             <p className="mt-3 text-sm text-muted">{t('subtitle')}</p>
 
-            <form onSubmit={handleSubmit} className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
+            <form onSubmit={handleSubmit} className="mt-8 lt-card p-6 flex flex-col gap-4">
               <Input
                 label={t('email')}
                 type="email"

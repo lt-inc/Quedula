@@ -47,21 +47,21 @@ export default function LoginPage() {
 
   return (
     <div className="flex items-center justify-center min-h-[calc(100dvh-var(--shell-bar))] px-6 py-16">
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-md">
         <h1 className="text-display">{t('title')}</h1>
         <p className="mt-3 text-sm text-muted">
           {t(mode === 'link' ? 'linkPrompt' : 'subtitle')}
         </p>
 
         {mode === 'ltid' && (
-          <div className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
+          <div className="mt-8 lt-card p-6 flex flex-col gap-4">
             <a className={buttonClasses('primary', 'md', 'w-full')} href="/api/auth/ltid">{t('ltid')}</a>
             <a className={buttonClasses('secondary', 'md', 'w-full')} href="/api/auth/ltid?prompt=select_account">{t('switchAccount')}</a>
             {error && <p role="alert" className="text-sm text-error">{error}</p>}
           </div>
         )}
         {(mode === 'legacy' || mode === 'link') && (
-        <form onSubmit={handleSubmit} className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="mt-8 lt-card p-6 flex flex-col gap-4">
           <Input
             label={t('email')}
             type="email"

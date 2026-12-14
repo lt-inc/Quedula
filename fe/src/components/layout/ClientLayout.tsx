@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { AuthProvider, useAuth } from '@/lib/auth';
+import { AuthProvider } from '@/lib/auth';
 import { ToastProvider } from '@/components/ui/Toast';
 import { publishingDocsUrl } from '@/lib/site';
-import { cn } from '@/lib/utils';
 import Nav from './Nav';
 
 function Footer() {
@@ -32,12 +31,10 @@ function Footer() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  const withSidebar = !loading && !!user;
   return (
     <>
       <Nav />
-      <div className={cn('flex flex-col min-h-dvh', withSidebar && 'min-[960px]:pl-sidebar')}>
+      <div className="flex flex-col min-h-[calc(100dvh-var(--shell-bar))]">
         <main className="flex-1">{children}</main>
         <Footer />
       </div>

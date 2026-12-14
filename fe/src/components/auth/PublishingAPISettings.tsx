@@ -86,7 +86,7 @@ export default function PublishingAPISettings() {
   }
 
   return (
-    <section aria-labelledby="settings-publishing" className="grid gap-6 md:grid-cols-[16rem_1fr] py-8 border-t border-rule">
+    <section aria-labelledby="settings-publishing" className="grid gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] p-4 sm:p-7 lt-card mb-6">
       <div className="min-w-0">
         <h2 id="settings-publishing" className="text-lg text-ink">{t('title')}</h2>
         <Link href={publishingDocsUrl(locale)} className="mt-2 inline-block text-sm text-ink-2 underline hover:text-ink">

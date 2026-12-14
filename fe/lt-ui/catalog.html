@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru" data-lt-theme="cinema" class="lt-root">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LT-Inc · Cinema UI</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./dist/fonts.css">
+<style>
+body{max-width:1120px;padding:24px;margin:auto}
+header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--lt-line);padding:10px 0 24px}
+h1{font:var(--lt-display);letter-spacing:-.05em;margin:40px 0 12px}
+h2{font:var(--lt-title);letter-spacing:-.03em;margin:0 0 22px}
+p{margin:0;color:var(--lt-muted);max-width:56ch}
+small,.lt-badge{font:var(--lt-caption)}
+small{color:var(--lt-muted)}
+strong{letter-spacing:-.04em;font-size:1.4rem}
+strong span,.accent{color:var(--lt-accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin:24px 0}
+.lt-card{min-width:0;padding:24px}
+#colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:32px 0}
+#colors button{font:var(--lt-caption);color:inherit;background:transparent;cursor:pointer;text-align:left;border:none;padding:0}
+.swatch{display:block;height:84px;border-radius:var(--lt-radius-sm);border:1px solid var(--lt-line);margin-bottom:8px}
+label{display:grid;gap:8px;font:var(--lt-label);margin-bottom:18px}
+code{overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px}
+.example{display:grid;grid-template-columns:1fr 1.25fr;gap:22px;align-items:center}
+.example .lt-poster{background:radial-gradient(ellipse at 75% 30%,#e0ff7d 0%,#85a364 10%,#345a4f 24%,#172927 42%,#556c5b 61%,#28322d)}
+.example .lt-poster-title{font-size:clamp(15px,2vw,22px)}
+@media(max-width:500px){body{padding:14px}.lt-card{padding:16px}.example{grid-template-columns:1fr}.example .lt-poster{aspect-ratio:2}}
+</style>
+<header><strong><span>LT</span>-Inc &nbsp; / &nbsp; UI</strong><button class="lt-btn lt-btn--secondary" id="theme">Светлая тема</button></header>
+<main>
+<h1>Cinema <span class="accent">UI</span></h1>
+<p>Общие стили и компоненты LT-Inc · v1.0.0</p>
+<div id="colors"></div>
+<p id="status" role="status">Нажмите на цвет, чтобы скопировать CSS-переменную.</p>
+<div class="grid">
+<section class="lt-card">
+<h2>Кнопки и фильтры</h2>
+<div class="row"><button class="lt-btn">Создать</button><button class="lt-btn lt-btn--secondary">Изменить</button><button class="lt-btn lt-btn--ghost">Отмена</button><button class="lt-btn lt-btn--danger">Удалить</button><button class="lt-btn" disabled>Сохранено</button></div>
+<div class="row" style="margin-top:24px" id="filters"><button class="lt-chip" aria-pressed="true">Все</button><button class="lt-chip" aria-pressed="false">Черновики</button><button class="lt-chip" aria-pressed="false">В плане</button></div>
+</section>
+<section class="lt-card">
+<h2>Поля и состояния</h2>
+<label>Название проекта<input class="lt-field" value="Моя студия"></label>
+<div class="row"><span class="lt-badge" data-tone="success">Готово</span><span class="lt-badge" data-tone="accent">В очереди</span><span class="lt-badge" data-tone="warning">На проверке</span><span class="lt-badge" data-tone="error">Ошибка</span></div>
+</section>
+<section class="lt-card">
+<h2>Типографика</h2>
+<div style="font:var(--lt-display);letter-spacing:-.05em">Видеотека</div>
+<p style="font:var(--lt-title);margin:14px 0">Ближайшие публикации</p>
+<p>Для текста и заголовков используем Manrope с поддержкой кириллицы.</p>
+<small>Подпись · 13 px · 550</small>
+</section>
+<section class="lt-card example">
+<button class="lt-poster"><span class="lt-poster-time">0:32</span><span class="lt-poster-title">Полярная ночь</span></button>
+<div><h2>Карточка медиа</h2><p>Обложка, хронометраж и заголовок. Для перехода к ролику доступна вся карточка.</p></div>
+</section>
+</div>
+<section class="lt-card">
+<h2>Подключение в React</h2>
+<code>import '@lt-inc/ui/styles.css'
+import { Button, Card } from '@lt-inc/ui'
+
+&lt;Card className="project"&gt;
+  &lt;Button onClick={createProject}&gt;Создать&lt;/Button&gt;
+&lt;/Card&gt;</code>
+</section>
+</main>
+<script>
+const root=document.documentElement, statusLine=document.getElementById('status')
+function palette(){
+ const box=document.getElementById('colors')
+ box.replaceChildren()
+ for(const key of ['bg','panel','raised','ink','muted','accent','success','warning','error']){
+  const name='--lt-'+key, value=getComputedStyle(root).getPropertyValue(name).trim()
+  const b=document.createElement('button')
+  b.innerHTML='<span class="swatch" style="background:'+value+'"></span>'+key+'<br><small>'+value+'</small>'
+  b.onclick=async()=>{const token='var('+name+')';try{await navigator.clipboard.writeText(token);statusLine.textContent='Скопировано · '+token}catch{statusLine.textContent=token}}
+  box.append(b)
+ }
+}
+document.getElementById('theme').onclick=e=>{
+ const dark=root.dataset.ltTheme==='cinema'
+ root.dataset.ltTheme=dark?'light':'cinema'
+ e.target.textContent=dark?'Тёмная тема':'Светлая тема'
+ palette()
+}
+document.getElementById('filters').onclick=e=>{
+ if(!e.target.matches('button'))return
+ for(const item of e.currentTarget.children)item.setAttribute('aria-pressed',String(item===e.target))
+}
+palette()
+</script>
+</html>

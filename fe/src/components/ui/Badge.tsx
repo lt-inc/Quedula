@@ -15,13 +15,13 @@ interface BadgeProps {
 
 // The state is the word and its colour; no decorative dot.
 const tone: Record<Status, string> = {
-  pending: 'text-ink-2 bg-paper-3',
-  publishing: 'text-accent bg-paper-3',
-  published: 'text-success bg-paper-3',
-  failed: 'text-error bg-paper-3',
-  paused: 'text-warning bg-paper-3',
-  cancelled: 'text-muted bg-paper-3',
-  unconfirmed: 'text-warning bg-paper-3',
+  pending: 'text-accent',
+  publishing: 'text-accent',
+  published: 'text-success',
+  failed: 'text-error',
+  paused: 'text-warning',
+  cancelled: 'text-muted',
+  unconfirmed: 'text-warning',
 };
 
 export default function Badge({ status, label, platform = 'tiktok', className }: BadgeProps) {
@@ -29,7 +29,7 @@ export default function Badge({ status, label, platform = 'tiktok', className }:
   const key: Status = status in tone ? status : 'pending';
   const text = key === 'unconfirmed' ? t(platform === 'youtube' ? 'unconfirmedYoutube' : 'unconfirmed') : t(key);
   return (
-    <span className={cn('inline-flex items-center text-xs font-medium px-2 py-0.5 whitespace-nowrap', tone[key], className)}>
+    <span className={cn('lt-badge', tone[key], className)}>
       {label ?? text}
     </span>
   );

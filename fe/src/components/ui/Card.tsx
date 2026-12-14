@@ -10,10 +10,6 @@ interface CardProps {
   as?: 'div' | 'section' | 'article';
 }
 
-/**
- * A surface is a step of lightness, cut square. No outline around it.
- * Never put a Card inside a Card: inside a surface, part rows with a hairline (border-rule).
- */
 export default function Card({ children, className, padding = 'md', raised = false, as: Tag = 'div' }: CardProps) {
   const paddings = {
     none: '',
@@ -23,7 +19,7 @@ export default function Card({ children, className, padding = 'md', raised = fal
   };
 
   return (
-    <Tag className={cn(raised ? 'bg-paper-3 shadow-card' : 'bg-paper-2', 'rounded-card', paddings[padding], className)}>
+    <Tag className={cn(raised ? 'bg-paper-3 shadow-card' : 'bg-paper-2', 'lt-card', paddings[padding], className)}>
       {children}
     </Tag>
   );
@@ -37,7 +33,7 @@ interface CardHeaderProps {
 
 export function CardHeader({ title, description, action }: CardHeaderProps) {
   return (
-    <div className="flex items-start justify-between gap-4 mb-5">
+    <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
       <div className="min-w-0">
         <h2 className="text-lg text-ink">{title}</h2>
         {description && <p className="text-sm text-muted mt-1">{description}</p>}

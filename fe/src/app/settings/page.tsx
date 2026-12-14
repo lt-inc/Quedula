@@ -24,7 +24,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="grid gap-6 md:grid-cols-[16rem_1fr] py-8 border-t border-rule">
+    <section aria-labelledby={id} className="grid gap-6 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] p-4 sm:p-7 lt-card mb-6">
       <div className="min-w-0">
         <h2 id={id} className="text-lg text-ink">{title}</h2>
         {description && <p className="text-sm text-muted mt-2">{description}</p>}

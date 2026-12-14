@@ -3,12 +3,7 @@
 import React, { useId } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Shared field look: square, on the paper, a 1px muted edge, azure on focus. Use for selects too. */
-export const fieldClasses =
-  'w-full bg-paper text-ink text-sm border border-rule-2 rounded-card px-3 py-2.5 outline-none ' +
-  'placeholder:text-muted hover:border-muted focus-visible:border-accent focus-visible:outline-none ' +
-  'transition-colors duration-micro ease-out ' +
-  'disabled:opacity-50 disabled:cursor-not-allowed aria-[invalid=true]:border-error';
+export const fieldClasses = 'lt-field';
 
 export const labelClasses = 'text-sm font-medium text-ink-2';
 

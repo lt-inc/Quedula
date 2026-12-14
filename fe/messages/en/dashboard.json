@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "Dashboard",
+    "title": "Video library",
     "subtitle": "Overview of your accounts, videos, and scheduled posts",
     "uploadVideo": "Upload video",
     "schedulePost": "Schedule post",
@@ -52,10 +52,10 @@
   "landing": {
     "metaTitle": "TikTok and YouTube auto-posting API",
     "tag": "Up to 120 free API posts per month",
-    "heroLine1": "From clip",
-    "heroLine2": "to calendar",
-    "heroBody": "Find highlights, create vertical clips and schedule videos for TikTok and YouTube. Manage posts in your calendar or from your own app.",
-    "getStarted": "Get Started Free",
+    "heroLine1": "From footage",
+    "heroLine2": "to feed.",
+    "heroBody": "Turn long videos into clips, add captions and choose a time. Quedula publishes each video on schedule.",
+    "getStarted": "Start for free",
     "viewDashboard": "View Dashboard",
     "everything": "Everything you need",
     "features": {
@@ -95,17 +95,32 @@
       "title": "Ready to automate?",
       "body": "Connect a channel and schedule your first post in the calendar or via the API."
     },
-    "sample": {
-      "label": "Sample queue",
-      "row1": "Morning stretch routine",
-      "row2": "Behind the scenes at the studio",
-      "row3": "Three-minute pasta recipe",
-      "row4": "Answering your questions"
-    },
     "apiTitle": "Free auto-posting API",
     "apiText": "Schedule up to 120 posts per month across three channels. Up to five TikTok posts per channel in 24 hours and two YouTube uploads per user per day, subject to shared platform quotas.",
     "apiGuide": "Request examples",
     "apiStart": "Get an API key",
-    "clips": "Make clips"
+    "clips": "Make a clip"
+  },
+  "cinema": {
+    "trail": "Above the clouds",
+    "cabin": "By the fjord",
+    "aurora": "Northern lights",
+    "try": "Plan a day",
+    "choose": "Choose a clip",
+    "channel": "Platform",
+    "when": "Posting time",
+    "add": "+ Schedule",
+    "reset": "Start over",
+    "hint": "Pick a cover and a time. This demo never posts to your channels.",
+    "added": "Demo queue · {name} · {channel} · {time}",
+    "cleared": "Demo queue cleared",
+    "removed": "Slot available · {time}",
+    "remove": "Remove {name}, {channel}, {time}",
+    "recent": "Recent",
+    "ready": "Unscheduled",
+    "planned": "Scheduled",
+    "create": "Create",
+    "more": "Full library",
+    "open": "Open video"
   }
 }

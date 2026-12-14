@@ -1,0 +1,22 @@
+{
+  "name": "@lt-inc/ui",
+  "version": "1.0.0",
+  "description": "LT-Inc Cinema • design tokens, CSS primitives and accessible React components",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./styles.css": "./styles.css",
+    "./fonts.css": "./dist/fonts.css",
+    "./tokens.css": "./tokens.css"
+  },
+  "sideEffects": ["*.css"],
+  "files": ["dist", "tokens.css", "styles.css", "catalog.html"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node fonts.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": { "react": ">=18" },
+  "devDependencies": { "@fontsource-variable/manrope": "5.3.2", "typescript": "^5.6.3", "@types/react": "^19.0.0" },
+  "publishConfig": { "access": "restricted" }
+}

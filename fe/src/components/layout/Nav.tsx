@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { useTranslations } from 'next-intl';
@@ -27,12 +27,8 @@ export const navLinks = [
 
 function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2 shrink-0 -mx-1 px-1 py-1">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="" width={22} height={22} className="shrink-0 logo-on-light" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo-light.png" alt="" width={22} height={22} className="shrink-0 logo-on-dark" />
-      <span className="display text-base text-ink">Quedula</span>
+    <Link href="/" className="q-brand">
+      <span className="q-mark" aria-hidden="true" /> Quedula
     </Link>
   );
 }
@@ -41,7 +37,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   return (
-    <ul className="flex flex-col gap-px">
+    <ul className="grid grid-cols-2 gap-1">
       {navLinks.map((link) => {
         const active = pathname === link.href || pathname.startsWith(link.href + '/');
         return (
@@ -51,7 +47,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex items-center h-10 px-3 text-sm transition-colors duration-micro ease-out',
+                'flex items-center min-h-11 rounded-[12px] px-3 text-sm transition-colors duration-micro ease-out',
                 active ? 'bg-paper-3 text-ink' : 'text-muted hover:text-ink hover:bg-paper-3',
               )}
             >
@@ -89,69 +85,78 @@ function AccountFoot() {
   );
 }
 
-/** Signed in: a sidebar at 60rem and up, a bar with a menu below it. Signed out: a top bar. */
+const primary = navLinks.filter(link => ['/dashboard', '/library', '/calendar', '/flows', '/api-access'].includes(link.href));
+
 export default function Nav() {
   const t = useTranslations('nav');
   const { user, loading } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const container = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setMenuOpen(false), [pathname]);
-
-  if (!loading && user) {
-    return (
-      <>
-        <aside className="hidden min-[960px]:flex fixed inset-y-0 left-0 z-sticky-nav w-sidebar flex-col gap-8 bg-paper-2 px-4 py-5">
-          <Wordmark />
-          <nav aria-label={t('mainNav')} className="flex-1 overflow-y-auto -mx-1 px-1">
-            <NavList />
-          </nav>
-          <AccountFoot />
-        </aside>
-
-        <header className="min-[960px]:hidden sticky top-0 z-sticky-nav bg-paper-2">
-          <div className="h-shell-bar px-4 flex items-center justify-between gap-4">
-            <Wordmark />
-            <button
-              type="button"
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav"
-              onClick={() => setMenuOpen((o) => !o)}
-              className={buttonClasses('secondary', 'sm')}
-            >
-              {t('menu')}
-            </button>
-          </div>
-          {menuOpen && (
-            <div id="mobile-nav" className="border-t border-rule px-4 py-4 flex flex-col gap-6 max-h-[calc(100dvh-var(--shell-bar))] overflow-y-auto">
-              <nav aria-label={t('mainNav')}>
-                <NavList onNavigate={() => setMenuOpen(false)} />
-              </nav>
-              <AccountFoot />
-            </div>
-          )}
-        </header>
-      </>
-    );
-  }
+  useEffect(() => setOpen(false), [pathname, user]);
+  useEffect(() => {
+    if (!open) return;
+    function close(e: Event) {
+      if (!container.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('focusin', close);
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('focusin', close);
+    };
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-sticky-nav bar-translucent">
-      <div className="max-w-container mx-auto px-4 sm:px-6 h-shell-bar flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-sticky-nav border-b border-rule bg-paper">
+      <div className="max-w-container mx-auto px-4 sm:px-6 h-shell-bar flex items-center justify-between gap-2">
         <Wordmark />
-        <div className="flex items-center gap-2">
-          <ThemeSwitcher className="hidden sm:flex" />
-          <LanguageSwitcher />
-          {!loading && (
-            <>
-              <Link href="/login" className={buttonClasses('ghost', 'sm')}>
-                {t('login')}
+        {user && (
+          <nav aria-label={t('mainNav')} className="hidden lg:flex items-center gap-6 text-sm font-semibold">
+            {primary.map(({key,href}) => (
+              <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
+                className="text-muted hover:text-ink aria-[current=page]:text-accent">
+                {t(key)}
               </Link>
-              <Link href="/register" className={buttonClasses('primary', 'sm')}>
-                {t('signUp')}
-              </Link>
-            </>
-          )}
+            ))}
+          </nav>
+        )}
+        <div className="flex items-center gap-2 sm:gap-4">
+          {!user && <>
+            <div className="hidden sm:flex items-center gap-4"><ThemeSwitcher /><LanguageSwitcher /></div>
+            {!loading && <>
+              <Link href="/login" className={buttonClasses('ghost', 'sm','q-auth-link')}>{t('login')}</Link>
+              <Link href="/register" className={buttonClasses('primary', 'sm','q-register')}>{t('signUp')}</Link>
+            </>}
+          </>}
+          <div className={cn('relative', !user && 'sm:hidden')} ref={container}>
+            <button type="button" ref={trigger} aria-expanded={open} aria-controls={open ? 'q-menu' : undefined}
+              onClick={() => setOpen(v => !v)} className="q-menu-trigger" aria-label={t('menu')}>
+              {user && <span className="q-avatar">{(user.name || user.email).slice(0,1).toUpperCase()}</span>}
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                <path d={open ? 'M4 4l12 12M4 16L16 4' : 'M2 5h16M2 10h16M2 15h16'} />
+              </svg>
+            </button>
+            {open && <div id="q-menu" className="q-menu lt-card">
+              {user ? <>
+                <nav aria-label={t('menu')}><NavList onNavigate={() => setOpen(false)} /></nav>
+                <AccountFoot />
+              </> : <>
+                <ThemeSwitcher /><LanguageSwitcher />
+                <Link href="/register" className={buttonClasses()}>{t('signUp')}</Link>
+              </>}
+            </div>}
+          </div>
         </div>
       </div>
     </header>

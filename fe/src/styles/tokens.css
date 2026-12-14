@@ -2,72 +2,70 @@
 :root {
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
   --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
-  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --text-display-s: 1.44rem; --text-display: clamp(2rem,4vw,3rem); --text-section: 1.45rem; --text-title: 1rem; --text-lead: 1rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
   --text-hero: clamp(1.75rem, calc(5.2vw + 0.5rem), 5rem); --text-figure: 2.074rem;
-  --shell-bar: 56px; --sidebar: 232px;
-  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --shell-bar: 72px; --sidebar: 232px;
+  --container: 1320px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif; --font-body: "Onest", ui-sans-serif, system-ui, sans-serif; --font-outlier: var(--font-display);
-  --radius-card: 0; --radius-pill: 0; --rule-hair: 1px;
-  --tracking-display: -0.02em; --display-weight: 300; --display-stretch: 100%;
+  --font-display: var(--lt-font); --font-body: var(--lt-font); --font-outlier: var(--font-display);
+  --radius-card: var(--lt-radius); --radius-pill: var(--lt-pill); --rule-hair: 1px;
+  --tracking-display: -0.045em; --display-weight: 800; --display-stretch: 100%;
 }
 
-/*
- * Themes. <html data-theme="light|dusk|midnight|system">, chosen in the shell and kept in the
- * `theme` cookie. Light is the default; "system" follows prefers-color-scheme (light or dusk).
- * Each theme sets every colour role, the card shadow, color-scheme and which logo shows.
- */
-
-/* Light (default): cool paper, navy ink, one azure signal. */
-:root,
-[data-theme="light"],
-[data-theme="system"] {
-  color-scheme: light;
-  --color-paper: oklch(98.5% 0.005 250); --color-paper-2: oklch(95.8% 0.01 250); --color-paper-3: oklch(92.6% 0.015 252);
-  --color-ink: oklch(23% 0.04 262); --color-ink-2: oklch(35% 0.045 260); --color-muted: oklch(49% 0.035 257);
-  --color-rule: oklch(89.5% 0.014 255); --color-rule-2: oklch(79% 0.022 255);
-  --color-accent: oklch(55% 0.15 245); --color-accent-2: oklch(47% 0.14 248); --color-accent-ink: oklch(99% 0.004 250); --color-focus: oklch(58% 0.17 245);
-  --color-error: oklch(53% 0.19 27); --color-success: oklch(50% 0.12 152); --color-warning: oklch(55% 0.13 65);
-  --shadow-card: 0 16px 36px -18px oklch(30% 0.05 260 / 0.28);
-  --logo-on-light: block; --logo-on-dark: none;
+/* Light and system without a dark preference use a high-contrast olive accent. */
+[data-theme="light"], [data-theme="system"] {
+  color-scheme:light;
+  --shadow-card:0 12px 38px #191c1814;
 }
 
 /* Dusk: a dark slate blue, two steps lighter than Midnight, for evening work. */
 [data-theme="dusk"] {
   color-scheme: dark;
-  --color-paper: oklch(25.5% 0.03 262); --color-paper-2: oklch(29.5% 0.034 262); --color-paper-3: oklch(34% 0.037 261);
-  --color-ink: oklch(96.5% 0.008 250); --color-ink-2: oklch(89% 0.03 245); --color-muted: oklch(79% 0.03 255);
-  --color-rule: oklch(39% 0.035 261); --color-rule-2: oklch(50% 0.04 259);
-  --color-accent: oklch(80% 0.11 230); --color-accent-2: oklch(68% 0.11 236); --color-accent-ink: oklch(20% 0.04 262); --color-focus: oklch(86% 0.12 228);
-  --color-error: oklch(76% 0.14 27); --color-success: oklch(80% 0.13 150); --color-warning: oklch(85% 0.13 80);
+  --lt-bg: oklch(25.5% 0.03 262); --lt-panel: oklch(29.5% 0.034 262); --lt-raised: oklch(34% 0.037 261);
+  --lt-ink: oklch(96.5% 0.008 250); --lt-secondary: oklch(89% 0.03 245); --lt-muted: oklch(79% 0.03 255);
+  --lt-line: oklch(39% 0.035 261); --lt-edge: oklch(50% 0.04 259);
+  --lt-accent: oklch(80% 0.11 230); --lt-hover: oklch(68% 0.11 236); --lt-on-accent: oklch(20% 0.04 262);
+  --lt-error: oklch(76% 0.14 27); --lt-success: oklch(80% 0.13 150); --lt-warning: oklch(85% 0.13 80);
   --shadow-card: 0 20px 40px -22px oklch(10% 0.03 262 / 0.6);
   --logo-on-light: none; --logo-on-dark: block;
 }
 
-/* Midnight: the deep midnight blue the redesign started from. */
 [data-theme="midnight"] {
-  color-scheme: dark;
-  --color-paper: oklch(14% 0.048 264); --color-paper-2: oklch(18.5% 0.052 264); --color-paper-3: oklch(23% 0.055 264);
-  --color-ink: oklch(95% 0.016 250); --color-ink-2: oklch(88% 0.05 245); --color-muted: oklch(76% 0.04 256);
-  --color-rule: oklch(29% 0.058 264); --color-rule-2: oklch(40% 0.06 262);
-  --color-accent: oklch(80% 0.11 230); --color-accent-2: oklch(58% 0.1 236); --color-accent-ink: oklch(16% 0.05 264); --color-focus: oklch(84% 0.12 228);
-  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150); --color-warning: oklch(82% 0.13 80);
-  --shadow-card: 0 24px 48px -24px oklch(6% 0.04 264 / 0.7);
-  --logo-on-light: none; --logo-on-dark: block;
+  color-scheme:dark;
+  --shadow-card:0 18px 52px #0005;
 }
 
 /* System: light by day, dusk when the OS asks for dark. */
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
     color-scheme: dark;
-    --color-paper: oklch(25.5% 0.03 262); --color-paper-2: oklch(29.5% 0.034 262); --color-paper-3: oklch(34% 0.037 261);
-    --color-ink: oklch(96.5% 0.008 250); --color-ink-2: oklch(89% 0.03 245); --color-muted: oklch(79% 0.03 255);
-    --color-rule: oklch(39% 0.035 261); --color-rule-2: oklch(50% 0.04 259);
-    --color-accent: oklch(80% 0.11 230); --color-accent-2: oklch(68% 0.11 236); --color-accent-ink: oklch(20% 0.04 262); --color-focus: oklch(86% 0.12 228);
-    --color-error: oklch(76% 0.14 27); --color-success: oklch(80% 0.13 150); --color-warning: oklch(85% 0.13 80);
+    --lt-bg: oklch(25.5% 0.03 262); --lt-panel: oklch(29.5% 0.034 262); --lt-raised: oklch(34% 0.037 261);
+    --lt-ink: oklch(96.5% 0.008 250); --lt-secondary: oklch(89% 0.03 245); --lt-muted: oklch(79% 0.03 255);
+    --lt-line: oklch(39% 0.035 261); --lt-edge: oklch(50% 0.04 259);
+    --lt-accent: oklch(80% 0.11 230); --lt-hover: oklch(68% 0.11 236); --lt-on-accent: oklch(20% 0.04 262);
+    --lt-error: oklch(76% 0.14 27); --lt-success: oklch(80% 0.13 150); --lt-warning: oklch(85% 0.13 80);
     --shadow-card: 0 20px 40px -22px oklch(10% 0.03 262 / 0.6);
     --logo-on-light: none; --logo-on-dark: block;
   }
+}
+
+:root {
+  --lt-font: "Manrope Variable", system-ui, sans-serif;
+  --color-paper: var(--lt-bg);
+  --color-paper-2: var(--lt-panel);
+  --color-paper-3: var(--lt-raised);
+  --color-ink: var(--lt-ink);
+  --color-ink-2: var(--lt-secondary);
+  --color-muted: var(--lt-muted);
+  --color-rule: var(--lt-line);
+  --color-rule-2: var(--lt-edge);
+  --color-accent: var(--lt-accent);
+  --color-accent-2: var(--lt-hover);
+  --color-accent-ink: var(--lt-on-accent);
+  --color-focus: var(--lt-accent);
+  --color-error: var(--lt-error);
+  --color-success: var(--lt-success);
+  --color-warning: var(--lt-warning);
 }

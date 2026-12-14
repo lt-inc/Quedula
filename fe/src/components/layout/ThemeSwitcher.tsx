@@ -26,7 +26,7 @@ export default function ThemeSwitcher({ className }: { className?: string }) {
           setTheme(next);
           applyTheme(next);
         }}
-        className="h-8 min-w-0 flex-1 bg-paper text-ink text-xs border border-rule-2 px-2 hover:border-muted focus-visible:border-accent transition-colors duration-micro ease-out"
+        className="rounded-pill h-9 min-w-0 flex-1 bg-paper text-ink text-xs border border-rule px-2 hover:border-muted focus-visible:border-accent transition-colors duration-micro ease-out"
       >
         {themes.map((th) => (
           <option key={th} value={th}>

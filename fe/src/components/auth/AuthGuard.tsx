@@ -11,6 +11,12 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) {
+      // ltID finishes on /dashboard. Preserve only known destinations in this tab.
+      try {
+        const path = window.location.pathname;
+        if (['/api-access', '/clips', '/library'].includes(path)) sessionStorage.setItem('q.return', path);
+        else sessionStorage.removeItem('q.return');
+      } catch { /* Storage is optional. */ }
       router.replace('/login');
     }
   }, [loading, user, router]);

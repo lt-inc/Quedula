@@ -20,6 +20,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 
 interface ScheduleListProps {
+  onChange?: (items: Schedule[]) => void;
   /** Show at most this many posts (applied after `upcoming` filtering and sorting). */
   limit?: number;
   /** Bump to reload. */
@@ -52,7 +53,7 @@ function selectVisible(data: Schedule[], upcoming: boolean, limit?: number): Sch
   return limit ? list.slice(0, limit) : list;
 }
 
-export default function ScheduleList({ limit, refreshKey, upcoming = false }: ScheduleListProps) {
+export default function ScheduleList({ onChange, limit, refreshKey, upcoming = false }: ScheduleListProps) {
   const t = useTranslations('scheduleList');
   const tq = useTranslations('scheduleQueue');
   const tu = useTranslations('ui');
@@ -65,6 +66,10 @@ export default function ScheduleList({ limit, refreshKey, upcoming = false }: Sc
   const [error, setError] = useState('');
   const [toCancel, setToCancel] = useState<Schedule | null>(null);
   const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    if (!loading && !error) onChange?.(all);
+  }, [all, loading, error, onChange]);
 
   const schedules = useMemo(() => selectVisible(all, upcoming, limit), [all, upcoming, limit]);
 
