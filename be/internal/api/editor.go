@@ -66,10 +66,12 @@ func (s *Server) gpuOnline() bool {
 }
 
 func (s *Server) editorCapabilities(w http.ResponseWriter, r *http.Request, u *model.User) error {
+	paid := s.requirePaidAI(r.Context(), u) == nil
 	writeJSON(w, http.StatusOK, map[string]any{
+		"clip_ai":         paid && s.planner.ClipsEnabled(),
 		"gpu_online":      s.gpuOnline(),
 		"gpu_caps":        s.supportedAI(),
-		"planner_enabled": s.planner.Enabled(r.Context()),
+		"planner_enabled": paid && s.planner.Enabled(r.Context()),
 		"luts":            editor.ListLUTs(),
 		"presets":         editor.Presets(),
 		"limits":          map[string]int{"max_duration_sec": editor.MaxDurationSec},
@@ -135,6 +137,9 @@ func (s *Server) editorPreview(w http.ResponseWriter, r *http.Request, u *model.
 }
 
 func (s *Server) editorPlan(w http.ResponseWriter, r *http.Request, u *model.User) error {
+	if err := s.requirePaidAI(r.Context(), u); err != nil {
+		return err
+	}
 	if !s.planner.Enabled(r.Context()) {
 		return httpErr(http.StatusServiceUnavailable, "The AI planner is not configured")
 	}
@@ -220,12 +225,12 @@ func (s *Server) createEditJob(w http.ResponseWriter, r *http.Request, u *model.
 	if err != nil {
 		return err
 	}
-	if src.DurationSec != nil && *src.DurationSec > editor.MaxDurationSec {
-		return unprocessable("The video is longer than the editor limit")
-	}
 	spec, err := editor.Parse(body.Spec, editor.IsLUT)
 	if err != nil {
 		return asHTTP(err)
+	}
+	if src.DurationSec != nil && *src.DurationSec > spec.SourceLimit() {
+		return unprocessable("Video exceeds source duration limit")
 	}
 	if spec.Custom != nil {
 		tctx, tcancel := context.WithTimeout(ctx, 25*time.Second)

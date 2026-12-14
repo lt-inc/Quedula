@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/lt-inc/naebalus/be/internal/model"
 )
 
@@ -21,21 +23,59 @@ func scanVideo(row interface{ Scan(...any) error }) (*model.Video, error) {
 }
 
 func (s *Store) InsertVideo(ctx context.Context, v *model.Video) error {
-	return mapErr(s.Pool.QueryRow(ctx,
-		`INSERT INTO videos (id, user_id, title, description, hashtags, filename, minio_object_key, file_size, status)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'uploaded') RETURNING `+videoCols,
-		v.ID, v.UserID, v.Title, v.Description, v.Hashtags, v.Filename, v.MinioObjectKey, v.FileSize).
+	return insertVideo(ctx, s.Pool, v)
+}
+
+const FreeLibraryBytes = 2 << 30
+
+var ErrLibraryFull = errors.New("Free API uploads require space in the 2 GiB video library. Remove unused videos or reuse an uploaded video ID")
+
+func libraryBytes(ctx context.Context, db querier, user uuid.UUID) (int64, error) {
+	var used int64
+	err := db.QueryRow(ctx, `SELECT COALESCE(sum(file_size),0) FROM videos WHERE user_id=$1 AND archived_at IS NULL`, user).Scan(&used)
+	return used, err
+}
+
+func (s *Store) LibraryBytes(ctx context.Context, user uuid.UUID) (int64, error) {
+	return libraryBytes(ctx, s.Pool, user)
+}
+
+func (s *Store) InsertFreeAPIVideo(ctx context.Context, v *model.Video) error {
+	return s.InTx(ctx, func(tx pgx.Tx) error {
+		if err := lockPublishingUser(ctx, tx, v.UserID); err != nil {
+			return err
+		}
+		used, err := libraryBytes(ctx, tx, v.UserID)
+		if err != nil {
+			return err
+		}
+		if used+v.FileSize > FreeLibraryBytes {
+			return ErrLibraryFull
+		}
+		return insertVideo(ctx, tx, v)
+	})
+}
+
+func insertVideo(ctx context.Context, db querier, v *model.Video) error {
+	return mapErr(db.QueryRow(ctx,
+		`INSERT INTO videos (id, user_id, title, description, hashtags, filename, minio_object_key, file_size, status,flow_source,flow_channel)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'uploaded',$9,$10) RETURNING `+videoCols,
+		v.ID, v.UserID, v.Title, v.Description, v.Hashtags, v.Filename, v.MinioObjectKey, v.FileSize, v.FlowSource, v.FlowChannel).
 		Scan(&v.ID, &v.UserID, &v.Title, &v.Description, &v.Hashtags, &v.Filename, &v.MinioObjectKey,
 			&v.FileSize, &v.DurationSec, &v.ThumbnailKey, &v.Status, &v.CreatedAt))
 }
 
 func (s *Store) VideoByID(ctx context.Context, id uuid.UUID) (*model.Video, error) {
+	return scanVideo(s.Pool.QueryRow(ctx, `SELECT `+videoCols+` FROM videos WHERE id = $1 AND archived_at IS NULL`, id))
+}
+
+func (s *Store) ScheduleVideo(ctx context.Context, id uuid.UUID) (*model.Video, error) {
 	return scanVideo(s.Pool.QueryRow(ctx, `SELECT `+videoCols+` FROM videos WHERE id = $1`, id))
 }
 
 func (s *Store) VideosByUser(ctx context.Context, userID uuid.UUID) ([]*model.Video, error) {
 	rows, err := s.Pool.Query(ctx,
-		`SELECT `+videoCols+` FROM videos WHERE user_id = $1 ORDER BY created_at DESC`, userID)
+		`SELECT `+videoCols+` FROM videos WHERE user_id = $1 AND archived_at IS NULL ORDER BY created_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}

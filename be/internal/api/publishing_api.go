@@ -41,6 +41,8 @@ func publishingError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrPublishingInFlight):
 		return httpErr(http.StatusConflict, "Wait for the current publication to finish")
+	case errors.Is(err, store.ErrTikTokWindow), errors.Is(err, store.ErrYouTubeWindow):
+		return httpErr(http.StatusTooManyRequests, err.Error())
 	case errors.Is(err, store.ErrPublishingLimit):
 		return httpErr(http.StatusTooManyRequests, "Publication limit reached")
 	case errors.Is(err, store.ErrAPIPeriod):
@@ -99,7 +101,20 @@ func (s *Server) publishingSettings(w http.ResponseWriter, r *http.Request, u *m
 	if accounts == nil {
 		accounts = []uuid.UUID{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"keys": keys, "account_ids": accounts, "tariff": access})
+	spent, reserved, err := s.store.PublicationCounts(r.Context(), u.ID, access.PeriodID)
+	if err != nil {
+		return err
+	}
+	used, err := s.store.LibraryBytes(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"library_bytes": used, "free_library_limit": store.FreeLibraryBytes,
+		"spent": spent, "reserved": reserved,
+		"keys": keys, "account_ids": accounts, "tariff": access,
+	})
 	return nil
 }
 
@@ -208,7 +223,7 @@ func (s *Server) publishingAccounts(w http.ResponseWriter, r *http.Request, u *m
 func (s *Server) createPublishingSchedule(w http.ResponseWriter, r *http.Request, u *model.User) error {
 	request, _ := publicPublishingRequest(r)
 	request.key = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
-	if request.key == "" || len(request.key) > 128 {
+	if strings.HasPrefix(request.key, "flow:") || request.key == "" || len(request.key) > 128 {
 		return unprocessable("Idempotency-Key is required and must be at most 128 bytes")
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))

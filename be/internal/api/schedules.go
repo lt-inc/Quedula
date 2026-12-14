@@ -247,9 +247,6 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 	if err != nil {
 		return err
 	}
-	if _, public := publicPublishingRequest(r); !public && (video.Status == model.StatusPublishing || video.Status == model.StatusPublished) {
-		return httpErr(http.StatusConflict, "Video is already in status '"+video.Status+"'")
-	}
 	account, err := s.ownedAccount(ctx, sc.AccountID, u)
 	if err != nil {
 		return err
@@ -318,7 +315,7 @@ func (s *Server) scheduleWithVideo(ctx context.Context, id uuid.UUID, u *model.U
 	if sc.UserID != u.ID {
 		return nil, nil, httpErr(http.StatusForbidden, "Forbidden")
 	}
-	video, err := s.store.VideoByID(ctx, sc.VideoID)
+	video, err := s.store.ScheduleVideo(ctx, sc.VideoID)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && video.UserID != u.ID) {
 		return nil, nil, httpErr(http.StatusForbidden, "Forbidden")
 	}

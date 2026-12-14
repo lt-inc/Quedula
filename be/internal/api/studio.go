@@ -21,6 +21,9 @@ const (
 // studioAgentStep runs one LLM step of the Studio chat agent. The page keeps the conversation and
 // executes the tool calls in the editor iframe; see editor/agent.go.
 func (s *Server) studioAgentStep(w http.ResponseWriter, r *http.Request, u *model.User) error {
+	if err := s.requirePaidAI(r.Context(), u); err != nil {
+		return err
+	}
 	if !s.planner.Enabled(r.Context()) {
 		return httpErr(http.StatusServiceUnavailable, "The AI assistant is not configured")
 	}

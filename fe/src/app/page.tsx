@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import { getLocale, getTranslations } from 'next-intl/server';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import { schedulerGuides, schedulerGuideUrl, schedulerTopics } from '@/lib/scheduler-guides';
+import { publishingDocsUrl } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('landing');
@@ -21,6 +24,7 @@ const sampleRows = [
 
 export default async function Landing() {
   const t = await getTranslations('landing');
+  const locale = await getLocale() === 'ru' ? 'ru' : 'en';
 
   return (
     <div>
@@ -36,8 +40,8 @@ export default async function Landing() {
               <Button href="/register" variant="primary">
                 {t('getStarted')}
               </Button>
-              <Button href="/dashboard" variant="secondary">
-                {t('viewDashboard')}
+              <Button href="/clips" variant="secondary">
+                {t('clips')}
               </Button>
             </div>
             <p className="mt-6 text-sm text-muted">{t('tag')}</p>
@@ -54,13 +58,34 @@ export default async function Landing() {
                   <span className="fig text-xl text-ink">{row.hour}</span>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-ink truncate">{t(`sample.${row.key}`)}</span>
-                    <span className="block text-xs text-muted">TikTok</span>
+                    <span className="block text-xs text-muted">{row.key === 'row2' || row.key === 'row4' ? 'YouTube' : 'TikTok'}</span>
                   </span>
                   <Badge status={row.status} />
                 </li>
               ))}
             </ol>
           </figure>
+        </div>
+      </section>
+
+      <section className="bg-paper-2 border-b border-rule">
+        <div className="max-w-container mx-auto px-6 lg:px-16 py-14 grid lg:grid-cols-2 gap-10 items-center">
+          <div>
+            <h2 className="text-3xl">{t('apiTitle')}</h2>
+            <p className="mt-4 text-ink-2 max-w-[52ch]">{t('apiText')}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button href="/api-access">{t('apiStart')}</Button>
+              <Button href={publishingDocsUrl(locale)} variant="secondary">{t('apiGuide')}</Button>
+            </div>
+          </div>
+          <div className="min-w-0 bg-paper border border-rule px-6 py-3 font-mono text-sm">
+            {['GET /api/v1/accounts', 'POST /api/v1/videos/upload', 'POST /api/v1/schedules', 'GET /api/v1/schedules/{id}/status'].map((request) => (
+              <div key={request} className="flex gap-3 py-4 border-b last:border-0 border-rule">
+                <span className="w-12 shrink-0 text-accent">{request.split(' ')[0]}</span>
+                <code className="break-all">{request.split(' ')[1]}</code>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -96,6 +121,24 @@ export default async function Landing() {
             ))}
           </ol>
         </div>
+      </section>
+
+      <section className="mx-auto max-w-container px-6 pt-14 lg:px-16">
+        <h2>{locale === 'ru' ? 'Гайды по публикациям' : 'Publishing guides'}</h2>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {schedulerTopics.map((topic) => (
+            <li key={topic} className="border-t border-rule py-4">
+              <Link href={schedulerGuideUrl(topic, locale)} className="font-medium underline underline-offset-4">
+                {schedulerGuides[topic][locale].title}
+              </Link>
+            </li>
+          ))}
+          <li className="border-t border-rule py-4">
+            <Link href={publishingDocsUrl(locale)} className="font-medium underline underline-offset-4">
+              {locale === 'ru' ? 'API публикаций' : 'Publishing API'}
+            </Link>
+          </li>
+        </ul>
       </section>
 
       {/* Close: one line and the action, once */}

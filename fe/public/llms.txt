@@ -1,0 +1,20 @@
+# Quedula
+
+> Quedula schedules TikTok and YouTube videos through a REST API, calendar, local MCP server and n8n workflow. Free API access includes up to 120 confirmed posts in the current UTC month across three active channels. Shared platform quotas apply.
+
+## Integration references
+
+- [Publishing API](https://www.quedula.me/developers/api): key setup, channel selection, file upload, schedule creation and status.
+- [Agent instructions](https://www.quedula.me/quedula-api-agent.md): request fields, consent, idempotency and error handling.
+- [Free API limits](https://www.quedula.me/guides/free-posting-api): daily limits, storage and Telegram bonuses.
+- [MCP](https://www.quedula.me/guides/mcp): local stdio server with seven tools.
+- [n8n](https://www.quedula.me/guides/n8n): downloadable workflow.
+- [Webhooks](https://www.quedula.me/guides/webhooks): event delivery and HMAC verification.
+
+## Русский
+
+- [Автопостинг по API](https://www.quedula.me/developers/api/ru)
+- [Бесплатный API для TikTok и YouTube](https://www.quedula.me/guides/free-posting-api/ru)
+- [MCP для ИИ-агентов](https://www.quedula.me/guides/mcp/ru)
+- [Автопостинг через n8n](https://www.quedula.me/guides/n8n/ru)
+- [Вебхуки статусов публикаций](https://www.quedula.me/guides/webhooks/ru)

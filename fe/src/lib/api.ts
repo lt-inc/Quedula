@@ -257,6 +257,7 @@ export interface ColorSpec {
 }
 
 export interface EditSpec {
+  clip_frame?: string;
   trim?: { start: number; end: number };
   cut_silence?: { threshold_db: number; min_silence: number };
   speed?: number;
@@ -281,6 +282,7 @@ export interface EditSpec {
 }
 
 export interface EditorCapabilities {
+  clip_ai: boolean;
   gpu_online: boolean;
   gpu_caps: string[]; // AI ops the worker can run: remove_bg | glow | relight | captions
   planner_enabled: boolean;

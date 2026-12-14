@@ -57,7 +57,6 @@ export default function LoginPage() {
           <div className="mt-8 bg-paper-2 p-6 flex flex-col gap-4">
             <a className={buttonClasses('primary', 'md', 'w-full')} href="/api/auth/ltid">{t('ltid')}</a>
             <a className={buttonClasses('secondary', 'md', 'w-full')} href="/api/auth/ltid?prompt=select_account">{t('switchAccount')}</a>
-            <a className={`text-sm text-center ${quietLink}`} href="/api/auth/ltid?link=1">{t('linkExisting')}</a>
             {error && <p role="alert" className="text-sm text-error">{error}</p>}
           </div>
         )}

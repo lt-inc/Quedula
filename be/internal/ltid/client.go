@@ -207,5 +207,34 @@ func (c *Client) Access(ctx context.Context, subject uuid.UUID, register bool) (
 	if payload.UserID != subject || payload.Product != "quedula" {
 		return access, errors.New("invalid ltID access response")
 	}
-	return payload.ProductAccess, nil
+	effective := payload.ProductAccess.WithFreeTier(subject, time.Now())
+	if !effective.Blocked && effective.TelegramBonus > 0 {
+		effective.AccountLimit += effective.TelegramBonus
+	}
+	return effective, nil
+}
+
+func (c *Client) CheckTelegram(ctx context.Context, id uuid.UUID) (bool, int, int) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.LtidInternalURL+"/api/internal/products/quedula/users/"+id.String()+"/telegram", nil)
+	if err != nil {
+		return false, 0, 502
+	}
+	req.Header.Set("X-Client-Id", c.cfg.LtidClientID)
+	req.Header.Set("Authorization", "Bearer "+c.cfg.LtidClientSecret)
+	res, err := c.http.Do(req)
+	if err != nil {
+		return false, 0, 502
+	}
+	defer res.Body.Close()
+	var reply struct {
+		Linked bool
+		Bonus  int
+	}
+	if res.StatusCode == 429 {
+		return false, 0, 429
+	}
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&reply) != nil {
+		return false, 0, 502
+	}
+	return reply.Linked, reply.Bonus, 200
 }

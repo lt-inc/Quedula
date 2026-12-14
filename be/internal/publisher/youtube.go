@@ -107,7 +107,7 @@ func (r *ytRun) call(ctx context.Context, f func(token string) error) error {
 }
 
 func isTransientYT(err error) bool {
-	if err == nil {
+	if err == nil || errors.Is(err, store.ErrYouTubeWindow) || errors.Is(err, store.ErrProjectQuota) {
 		return false
 	}
 	if api, ok := youtube.AsAPIError(err); ok {
@@ -202,6 +202,8 @@ func (p *Publisher) startYouTube(ctx context.Context, sc *model.Schedule) error 
 	// fail handles an error from a request whose outcome is known (not the final chunk).
 	fail := func(err error) error {
 		switch {
+		case errors.Is(err, store.ErrYouTubeWindow), errors.Is(err, store.ErrProjectQuota):
+			return p.store.PauseSchedule(ctx, sc.ID, err.Error())
 		case errors.Is(err, youtube.ErrInvalidGrant):
 			p.finish(sc, video, model.StatusFailed, youTubeReconnect)
 		case isTransientYT(err):
@@ -255,6 +257,9 @@ func (p *Publisher) startYouTube(ctx context.Context, sc *model.Schedule) error 
 	if res == nil {
 		var uri string
 		if err := r.idempotent(ctx, func(t string) (e error) {
+			if e = p.store.RecordPublishingAttempt(ctx, sc, account, p.cfg.TikTokActiveCreators); e != nil {
+				return e
+			}
 			uri, e = p.yt.StartSession(ctx, t, meta, size, ctype)
 			return e
 		}); err != nil {

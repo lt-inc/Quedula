@@ -39,6 +39,12 @@ func (s *Store) PublishingKeyByHash(ctx context.Context, hash string) (Publishin
         FROM publishing_api_keys WHERE token_hash=$1 AND revoked_at IS NULL`, hash))
 }
 
+func (s *Store) PublicationCounts(ctx context.Context, user uuid.UUID, period *uuid.UUID) (spent, reserved int, err error) {
+	err = s.Pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE state='spent'), count(*) FILTER (WHERE state='reserved')
+ FROM publishing_api_usage WHERE user_id=$1 AND period_id=$2`, user, period).Scan(&spent, &reserved)
+	return
+}
+
 func (s *Store) PublishingKeys(ctx context.Context, user uuid.UUID, version uint64) ([]PublishingKey, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT `+publishingKeyCols+` FROM publishing_api_keys
         WHERE user_id=$1 AND product_version=$2 AND revoked_at IS NULL ORDER BY created_at DESC`, user, version)
@@ -160,6 +166,11 @@ func validatePublishingReservation(ctx context.Context, tx pgx.Tx, sc *model.Sch
 	if !allowed {
 		return ErrAPIAccount
 	}
+	if access.Free {
+		if err := checkFreeWindow(ctx, tx, sc); err != nil {
+			return err
+		}
+	}
 	// Moving an existing reservation inside the same period does not consume an extra slot.
 	var used int
 	err = tx.QueryRow(ctx, `SELECT count(*) FROM publishing_api_usage
@@ -174,6 +185,20 @@ func validatePublishingReservation(ctx context.Context, tx pgx.Tx, sc *model.Sch
 }
 
 func (s *Store) CreateAPISchedule(ctx context.Context, sc *model.Schedule, access model.ProductAccess, key, hash string) (bool, error) {
+	return s.reserveSchedule(ctx, sc, access, key, hash, nil)
+}
+
+type FlowClaim struct {
+	ID, Lease uuid.UUID
+	Slots     []time.Time
+}
+
+func (s *Store) ScheduleFlow(ctx context.Context, sc *model.Schedule, access model.ProductAccess, claim FlowClaim) error {
+	_, err := s.reserveSchedule(ctx, sc, access, "flow:"+claim.ID.String(), claim.ID.String(), &claim)
+	return err
+}
+
+func (s *Store) reserveSchedule(ctx context.Context, sc *model.Schedule, access model.ProductAccess, key, hash string, claim *FlowClaim) (bool, error) {
 	replay := false
 	err := s.InTx(ctx, func(tx pgx.Tx) error {
 		if err := lockPublishingUser(ctx, tx, sc.UserID); err != nil {
@@ -187,15 +212,56 @@ func (s *Store) CreateAPISchedule(ctx context.Context, sc *model.Schedule, acces
 		if !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		if err := validatePublishingReservation(ctx, tx, sc, access); err != nil {
+		if claim != nil {
+			// Fence expired workers and serialize pause/removal with the calendar reservation.
+			var valid bool
+			if err := tx.QueryRow(ctx, `SELECT true FROM flow_items i JOIN posting_flows f ON f.id=i.flow_id
+ WHERE i.id=$1 AND i.lease=$2 AND i.state='ready' AND NOT f.paused AND f.user_id=$3 AND f.account_id=$4 AND i.video_id=$5 AND f.version=$6 FOR UPDATE OF f,i`, claim.ID, claim.Lease, sc.UserID, sc.AccountID, sc.VideoID, access.CredentialVersion).Scan(&valid); err != nil {
+				return err
+			}
+			var available bool
+			for _, slot := range claim.Slots {
+				if !slot.After(time.Now()) {
+					continue
+				}
+				if !access.Covers(slot) {
+					break
+				}
+				var busy bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schedules WHERE account_id=$1 AND status NOT IN ('cancelled','failed') AND scheduled_at >= $2::timestamptz AND scheduled_at < $2::timestamptz + interval '1 minute')`, sc.AccountID, slot).Scan(&busy); err != nil {
+					return err
+				}
+				if busy {
+					continue
+				}
+				sc.ScheduledAt = slot
+				err := validatePublishingReservation(ctx, tx, sc, access)
+				if errors.Is(err, ErrTikTokWindow) || errors.Is(err, ErrYouTubeWindow) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				available = true
+				break
+			}
+			if !available {
+				return ErrAPIPeriod
+			}
+		} else if err := validatePublishingReservation(ctx, tx, sc, access); err != nil {
 			return err
 		}
 		if err := insertSchedule(ctx, tx, sc); err != nil {
 			return err
 		}
+		if claim != nil {
+			if _, err := tx.Exec(ctx, `UPDATE flow_items SET state='scheduled',schedule_id=$2,lease=NULL,detail='' WHERE id=$1`, claim.ID, sc.ID); err != nil {
+				return err
+			}
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO publishing_api_usage
-            (schedule_id,user_id,period_id,request_key,request_hash,state) VALUES ($1,$2,$3,$4,$5,'reserved')`,
-			sc.ID, sc.UserID, *access.PeriodID, key, hash)
+            (schedule_id,user_id,period_id,request_key,request_hash,state,free_tier) VALUES ($1,$2,$3,$4,$5,'reserved',$6)`,
+			sc.ID, sc.UserID, *access.PeriodID, key, hash, access.Free)
 		return err
 	})
 	return replay, err
@@ -212,8 +278,8 @@ func (s *Store) UpdateAPISchedule(ctx context.Context, sc *model.Schedule, acces
 		if err := updateSchedule(ctx, tx, sc, resume); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE publishing_api_usage SET period_id=$2,state='reserved'
-            WHERE schedule_id=$1 AND state='reserved'`, sc.ID, *access.PeriodID)
+		tag, err := tx.Exec(ctx, `UPDATE publishing_api_usage SET period_id=$2,state='reserved',free_tier=$3
+            WHERE schedule_id=$1 AND state='reserved'`, sc.ID, *access.PeriodID, access.Free)
 		if err == nil && tag.RowsAffected() != 1 {
 			return ErrNotFound
 		}

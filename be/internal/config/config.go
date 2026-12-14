@@ -23,9 +23,10 @@ type Config struct {
 	S3Bucket    string
 	S3Secure    bool
 
-	TikTokClientKey    string
-	TikTokClientSecret string
-	TikTokRedirectURI  string
+	TikTokActiveCreators int
+	TikTokClientKey      string
+	TikTokClientSecret   string
+	TikTokRedirectURI    string
 
 	// YouTube (Google OAuth web client). Empty client id/secret disables YouTube.
 	GoogleClientID     string
@@ -134,9 +135,10 @@ func Load() (*Config, error) {
 		S3Bucket:    str("S3_BUCKET", "naeb"),
 		S3Secure:    boolean("S3_SECURE", false),
 
-		TikTokClientKey:    os.Getenv("TIKTOK_CLIENT_KEY"),
-		TikTokClientSecret: os.Getenv("TIKTOK_CLIENT_SECRET"),
-		TikTokRedirectURI:  str("TIKTOK_REDIRECT_URI", "https://www.quedula.me/api/auth/tiktok/callback"),
+		TikTokActiveCreators: integer("TIKTOK_ACTIVE_CREATOR_CAP", 5, 1),
+		TikTokClientKey:      os.Getenv("TIKTOK_CLIENT_KEY"),
+		TikTokClientSecret:   os.Getenv("TIKTOK_CLIENT_SECRET"),
+		TikTokRedirectURI:    str("TIKTOK_REDIRECT_URI", "https://www.quedula.me/api/auth/tiktok/callback"),
 
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),

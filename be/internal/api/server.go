@@ -41,6 +41,7 @@ type Server struct {
 	// AI video editor
 	luts       *editor.LUTStore
 	planner    *editor.Planner
+	clipSem    chan struct{}
 	previewSem chan struct{}
 	gpuSeen    atomic.Int64 // unix nano of the last GPU worker contact
 	gpuCapsMu  sync.RWMutex
@@ -68,7 +69,7 @@ func New(d Deps) *Server {
 		ltid: ltid.New(*d.Config),
 		cfg:  d.Config, store: d.Store, box: d.Box, storage: d.Storage, mailer: d.Mailer,
 		pub: d.Pub, tiktok: d.TikTok, yt: d.YouTube, metrics: d.Metrics, bg: d.Background,
-		luts: d.LUTs, planner: d.Planner, previewSem: make(chan struct{}, 4),
+		luts: d.LUTs, planner: d.Planner, clipSem: make(chan struct{}, 1), previewSem: make(chan struct{}, 4),
 	}
 }
 
@@ -118,7 +119,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /videos/{id}/download", s.authed(s.download))
 	mux.HandleFunc("DELETE /videos/{id}", s.authed(s.deleteVideo))
 
+	mux.HandleFunc("GET /flows", s.authed(s.flows))
+	mux.HandleFunc("POST /flows", s.authed(s.newFlow))
+	mux.HandleFunc("POST /flows/action", s.authed(s.flowAction))
+	mux.HandleFunc("POST /flows/link", s.authed(s.botLink))
+	mux.HandleFunc("GET /v1/flows", s.publishingAuthed(s.flows))
+	mux.HandleFunc("POST /v1/flows/queue", s.publishingAuthed(s.enqueue))
 	// Publishing API settings are managed by the signed-in Quedula user.
+	mux.HandleFunc("GET /auth/automation", s.authed(s.automationSettings))
+	mux.HandleFunc("PATCH /auth/automation", s.authed(s.automationSettings))
+	mux.HandleFunc("POST /auth/publishing/telegram", s.authed(s.telegramBonus))
 	mux.HandleFunc("GET /auth/publishing", s.authed(s.publishingSettings))
 	mux.HandleFunc("POST /auth/publishing/keys", s.authed(s.createPublishingKey))
 	mux.HandleFunc("DELETE /auth/publishing/keys/{id}", s.authed(s.revokePublishingKey))
@@ -143,6 +153,7 @@ func (s *Server) Handler() http.Handler {
 	// AI video editor
 	mux.HandleFunc("GET /editor/capabilities", s.authed(s.editorCapabilities))
 	mux.HandleFunc("POST /editor/preview", s.authed(s.editorPreview))
+	mux.HandleFunc("POST /editor/clips", s.authed(s.findClips))
 	mux.HandleFunc("POST /editor/plan", s.authed(s.editorPlan))
 	mux.HandleFunc("POST /studio/agent/step", s.authed(s.studioAgentStep))
 	mux.HandleFunc("GET /editor/looks", s.authed(s.listLooks))

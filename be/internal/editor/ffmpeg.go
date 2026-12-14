@@ -85,6 +85,8 @@ func ColorFilters(c *Color, lutPath string) []string {
 		out = append(out, "vibrance=intensity="+f(c.Vibrance*1.5))
 	}
 	if c.LUT != "" && lutPath != "" {
+		// Escape Windows drive letters through both FFmpeg filter parsers.
+		lutPath = strings.ReplaceAll(filepath.ToSlash(lutPath), ":", `\\:`)
 		out = append(out, "lut3d=file="+lutPath)
 	}
 	if c.Vignette > 0 {
@@ -233,6 +235,9 @@ func RenderPre(ctx context.Context, spec *Spec, in, out string, p *Probe, onProg
 			return 0, ValidationError("trim.start is beyond the end of the video")
 		}
 		window = math.Min(t.End, p.Duration) - ss
+	}
+	if len(spec.ClipFrame) > 0 {
+		return window, renderClip(ctx, spec.ClipFrame, in, out, ss, window, onProgress)
 	}
 	var vf, af []string
 	outDur := window

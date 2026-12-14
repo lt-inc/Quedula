@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
 import { apiDelete, apiGet, apiPatch, apiPost, type Account } from '@/lib/api';
+import { publishingDocsUrl } from '@/lib/site';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Skeleton from '@/components/ui/Skeleton';
@@ -13,17 +15,22 @@ type PublishingKey = { id: string; prefix: string; name: string };
 type Settings = {
   keys: PublishingKey[];
   account_ids: string[];
-  tariff: { starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
+  library_bytes: number;
+  free_library_limit: number;
+  spent: number;
+  reserved: number;
+  tariff: { telegram_bonus: number; free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
 };
 
 export default function PublishingAPISettings() {
   const t = useTranslations('settings.publishingApi');
   const tu = useTranslations('ui');
+  const locale = useLocale();
   const { toast } = useToast();
   const nameId = useId();
   const newKeyId = useId();
-  const [enabled, setEnabled] = useState(false);
   const [data, setData] = useState<Settings | null>(null);
+  const ta = useTranslations('settings.automation');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState('');
@@ -37,9 +44,6 @@ export default function PublishingAPISettings() {
   useEffect(() => {
     let mounted = true;
     async function load() {
-      const methods = await apiGet<{ ltid: boolean }>('/auth/methods');
-      if (!mounted || !methods.ltid) return;
-      setEnabled(true);
       const [settings, channels] = await Promise.all([
         apiGet<Settings>('/auth/publishing'),
         apiGet<Account[]>('/accounts'),
@@ -54,7 +58,7 @@ export default function PublishingAPISettings() {
     return () => { mounted = false; };
   }, [attempt]);
 
-  if (!enabled) return null;
+
   const end = data?.tariff.ends_at;
   const start = data?.tariff.starts_at;
   const active = Boolean(start && end && Date.parse(start) <= Date.now() && Date.parse(end) > Date.now());
@@ -85,10 +89,30 @@ export default function PublishingAPISettings() {
     <section aria-labelledby="settings-publishing" className="grid gap-6 md:grid-cols-[16rem_1fr] py-8 border-t border-rule">
       <div className="min-w-0">
         <h2 id="settings-publishing" className="text-lg text-ink">{t('title')}</h2>
+        <Link href={publishingDocsUrl(locale)} className="mt-2 inline-block text-sm text-ink-2 underline hover:text-ink">
+          {t('guide')}
+        </Link>
         {data && active && (
-          <p className="text-sm text-muted mt-2 num">
-            {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
-          </p>
+          <div className="mt-6 space-y-3 text-sm text-muted">
+            {(data.tariff.free || data.tariff.paid_plan) && <p className="text-ink">{t(data.tariff.free ? 'free' : 'paid')}</p>}
+            <p className="num">
+              {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
+            </p>
+            <progress className="w-full accent-accent" max={data.tariff.publication_limit}
+              value={data.spent + data.reserved} aria-label={t('used', { spent: data.spent, reserved: data.reserved })} />
+            <p>{t('used', { spent: data.spent, reserved: data.reserved })}</p>
+            {data.tariff.free && (
+              <>
+                <p>{t('platforms')}</p>
+                <Link href="/library" className="block underline underline-offset-4">
+                  {t('space', {
+                    used: Math.ceil(data.library_bytes / 1048576),
+                    limit: data.free_library_limit / 1048576,
+                  })}
+                </Link>
+              </>
+            )}
+          </div>
         )}
       </div>
 
@@ -117,10 +141,24 @@ export default function PublishingAPISettings() {
 
         {data && active && (
           <>
+            <div className="space-y-3 bg-paper-2 p-5 text-sm">
+              <h3 className="font-medium">{ta('bonus', { n: data.tariff.telegram_bonus ?? 0 })}</h3>
+              <p className="text-muted">{ta('telegram')}</p>
+              <div className="flex flex-wrap gap-3 items-center">
+                <a className="underline" href="https://auth.legendary-trio.me/dashboard" target="_blank" rel="noopener noreferrer">{ta('open')}</a>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(async () => {
+                  const result = await apiPost<{ linked: boolean; bonus: number }>('/auth/publishing/telegram', {});
+                  setNotice(result.linked ? ta('bonus', { n: result.bonus }) : ta('link'));
+                  const fresh = await apiGet<Settings>('/auth/publishing');
+                  setData(fresh);
+                })}>{ta('check')}</Button>
+              </div>
+              {selected.length > data.tariff.account_limit && <p className="text-error">{ta('excess')}</p>}
+            </div>
             <fieldset>
               <legend className={labelClasses}>{t('channels')}</legend>
               {accounts.length === 0 ? (
-                <p className="text-sm text-muted mt-3">{t('noChannels')}</p>
+                <Link href="/accounts" className="block text-sm mt-3 underline">{t('noChannels')}</Link>
               ) : (
                 <div className="mt-2 divide-y divide-rule border-y border-rule">
                   {accounts.map((account) => {

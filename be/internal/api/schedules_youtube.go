@@ -83,9 +83,6 @@ func (s *Server) createYouTubeSchedule(w http.ResponseWriter, r *http.Request, u
 	if err != nil {
 		return err
 	}
-	if _, public := publicPublishingRequest(r); !public && (video.Status == model.StatusPublishing || video.Status == model.StatusPublished) {
-		return httpErr(http.StatusConflict, "Video is already in status '"+video.Status+"'")
-	}
 	title := truncateRunes(strings.TrimSpace(video.Title), rules.YouTubeMaxTitleChars)
 	if body.YouTubeTitle != nil {
 		title = *body.YouTubeTitle

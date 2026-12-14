@@ -96,12 +96,13 @@ func run() error {
 	tt := tiktok.NewClient(cfg.TikTokClientKey, cfg.TikTokClientSecret, cfg.TikTokRedirectURI)
 	metrics := obs.NewMetrics()
 	pub := publisher.New(publisher.Config{
-		TokenRefreshBuffer: time.Duration(cfg.TokenRefreshBufferSec) * time.Second,
-		MediaPublicBaseURL: cfg.MediaPublicBaseURL,
-		MediaURLTTL:        time.Duration(cfg.MediaURLTTLHours) * time.Hour,
-		StatusTimeout:      time.Duration(cfg.PublishStatusTimeoutHours) * time.Hour,
-		ClaimLease:         time.Duration(cfg.PublishClaimLeaseSec) * time.Second,
-		BatchSize:          cfg.PublishBatchSize,
+		TokenRefreshBuffer:   time.Duration(cfg.TokenRefreshBufferSec) * time.Second,
+		MediaPublicBaseURL:   cfg.MediaPublicBaseURL,
+		MediaURLTTL:          time.Duration(cfg.MediaURLTTLHours) * time.Hour,
+		StatusTimeout:        time.Duration(cfg.PublishStatusTimeoutHours) * time.Hour,
+		ClaimLease:           time.Duration(cfg.PublishClaimLeaseSec) * time.Second,
+		BatchSize:            cfg.PublishBatchSize,
+		TikTokActiveCreators: cfg.TikTokActiveCreators,
 	}, st, tt, box, sto)
 	yt := youtube.NewClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURI)
 	if !yt.Enabled() {
@@ -160,6 +161,21 @@ func run() error {
 		edWorker.Run(ctx)
 	}()
 
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		srv.RunFlows(ctx)
+	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		srv.RunBot(ctx)
+	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		srv.RunAutomation(ctx)
+	}()
 	serveErr := make(chan error, 2)
 	if internalSrv != nil {
 		go func() {

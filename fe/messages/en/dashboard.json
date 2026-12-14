@@ -50,11 +50,11 @@
     }
   },
   "landing": {
-    "metaTitle": "Quedula — Schedule TikTok Posts Automatically",
-    "tag": "Plan your TikTok posts ahead",
-    "heroLine1": "Schedule TikTok Posts",
-    "heroLine2": "Automatically",
-    "heroBody": "Connect your TikTok accounts, upload videos, set a time — and we handle the rest. No manual publishing, no missed windows.",
+    "metaTitle": "TikTok and YouTube auto-posting API",
+    "tag": "Up to 120 free API posts per month",
+    "heroLine1": "From clip",
+    "heroLine2": "to calendar",
+    "heroBody": "Find highlights, create vertical clips and schedule videos for TikTok and YouTube. Manage posts in your calendar or from your own app.",
     "getStarted": "Get Started Free",
     "viewDashboard": "View Dashboard",
     "everything": "Everything you need",
@@ -65,11 +65,11 @@
       },
       "multi": {
         "title": "Multi-Account",
-        "description": "Connect multiple TikTok accounts and manage them from one place."
+        "description": "Choose a TikTok or YouTube channel per post. Reuse a video across accounts."
       },
       "upload": {
-        "title": "Simple Upload",
-        "description": "Drag & drop MP4, MOV or WebM files up to 500 MB and preview them before posting."
+        "title": "Vertical clip maker",
+        "description": "Find highlights using audio and scene changes, adjust the cut and add an SVG background. Save clips alongside the original."
       },
       "privacy": {
         "title": "Privacy Controls",
@@ -80,7 +80,7 @@
       "title": "How it works",
       "step1": {
         "title": "Connect Account",
-        "body": "Authorize via TikTok OAuth. Your credentials are encrypted and never shared."
+        "body": "Sign in through ltID and connect a TikTok or YouTube channel in Accounts."
       },
       "step2": {
         "title": "Upload Video",
@@ -93,7 +93,7 @@
     },
     "cta": {
       "title": "Ready to automate?",
-      "body": "Start scheduling TikTok posts in minutes."
+      "body": "Connect a channel and schedule your first post in the calendar or via the API."
     },
     "sample": {
       "label": "Sample queue",
@@ -101,6 +101,11 @@
       "row2": "Behind the scenes at the studio",
       "row3": "Three-minute pasta recipe",
       "row4": "Answering your questions"
-    }
+    },
+    "apiTitle": "Free auto-posting API",
+    "apiText": "Schedule up to 120 posts per month across three channels. Up to five TikTok posts per channel in 24 hours and two YouTube uploads per user per day, subject to shared platform quotas.",
+    "apiGuide": "Request examples",
+    "apiStart": "Get an API key",
+    "clips": "Make clips"
   }
 }
