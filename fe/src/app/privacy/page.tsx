@@ -40,7 +40,7 @@ export default async function PrivacyPage() {
         <h1 className="text-display">{t('title')}</h1>
         <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
           <span>{tc('legal')}</span>
-          <span>{tc('lastUpdated')}</span>
+          <span>{t('lastUpdated')}</span>
         </p>
       </header>
 

@@ -5,6 +5,7 @@
       "lastUpdated": "Last updated December 6, 2026"
     },
     "privacy": {
+      "lastUpdated": "Last updated December 14, 2026",
       "title": "Privacy Policy",
       "sections": [
         {
@@ -51,7 +52,7 @@
           "title": "Connecting a YouTube channel",
           "blocks": [
             {
-              "p": "When you connect YouTube, Quedula requests a separate permission from Google (youtube.force-ssl). We read and store the channel ID and title and cache its thumbnail to display the connection. Google provides access and refresh tokens, which we encrypt before saving them. We use them to upload the videos you schedule with the metadata and visibility you choose, then read the resulting video ID and upload status."
+              "p": "When you connect YouTube, Quedula requests two permissions. With youtube.readonly, we read and store your channel ID and name and cache its thumbnail so you can verify the destination. We also check the processing status and visibility of videos uploaded through Quedula, including private videos. With youtube.upload, we upload the videos you schedule at the time you choose, using your title, description and visibility settings. We receive the video ID from YouTube. We encrypt the access and refresh tokens Google provides before storing them."
             },
             {
               "p": "We only use Google user data for the account and publishing features described here. We do not sell this data, use it for advertising or send it to AI model providers. Quedula’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including Limited Use requirements."
