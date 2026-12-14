@@ -20,6 +20,7 @@ export default function robots(): MetadataRoute.Robots {
           '/studio',
           '/schedule',
           '/calendar',
+          '/flows',
           '/settings',
           '/login',
           '/register',

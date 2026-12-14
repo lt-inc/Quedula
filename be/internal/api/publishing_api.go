@@ -223,7 +223,7 @@ func (s *Server) publishingAccounts(w http.ResponseWriter, r *http.Request, u *m
 func (s *Server) createPublishingSchedule(w http.ResponseWriter, r *http.Request, u *model.User) error {
 	request, _ := publicPublishingRequest(r)
 	request.key = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
-	if request.key == "" || len(request.key) > 128 {
+	if strings.HasPrefix(request.key, "flow:") || request.key == "" || len(request.key) > 128 {
 		return unprocessable("Idempotency-Key is required and must be at most 128 bytes")
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))

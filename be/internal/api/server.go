@@ -119,6 +119,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /videos/{id}/download", s.authed(s.download))
 	mux.HandleFunc("DELETE /videos/{id}", s.authed(s.deleteVideo))
 
+	mux.HandleFunc("GET /flows", s.authed(s.flows))
+	mux.HandleFunc("POST /flows", s.authed(s.newFlow))
+	mux.HandleFunc("POST /flows/action", s.authed(s.flowAction))
+	mux.HandleFunc("POST /flows/link", s.authed(s.botLink))
+	mux.HandleFunc("GET /v1/flows", s.publishingAuthed(s.flows))
+	mux.HandleFunc("POST /v1/flows/queue", s.publishingAuthed(s.enqueue))
 	// Publishing API settings are managed by the signed-in Quedula user.
 	mux.HandleFunc("GET /auth/automation", s.authed(s.automationSettings))
 	mux.HandleFunc("PATCH /auth/automation", s.authed(s.automationSettings))

@@ -164,6 +164,16 @@ func run() error {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		srv.RunFlows(ctx)
+	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		srv.RunBot(ctx)
+	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		srv.RunAutomation(ctx)
 	}()
 	serveErr := make(chan error, 2)

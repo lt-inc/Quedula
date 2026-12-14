@@ -51,6 +51,8 @@ type TikTokAccount struct {
 }
 
 type Video struct {
+	FlowSource     string `json:"-"`
+	FlowChannel    *int64 `json:"-"`
 	ID             uuid.UUID
 	UserID         uuid.UUID
 	Title          string

@@ -73,6 +73,7 @@
             {
               "ul": [
                 "Publishing scheduled videos to TikTok or YouTube on your behalf at the time you specify",
+                "Connecting the bot stores your Telegram chat and selected channel identifiers. Enabled flows import new videos and captions. Disconnecting removes the link and stops imports. Existing uploads and calendar entries remain.",
                 "Optional automation: we send API publication status, identifiers and timestamps to the webhook you configure. Auto-cleanup removes published media after the selected delay and retains calendar history. If you request bonus slots, ltID checks your linked Telegram account’s channel memberships and shares the count with Quedula.",
                 "Local highlight detection and clip creation. If you choose AI analysis, we send the subtitle text you supply through OpenRouter to Google Gemini to select highlights and suggest titles. The video stays in Quedula",
                 "Displaying your account information in our interface",

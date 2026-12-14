@@ -165,7 +165,7 @@ func (s *Server) uploadVideo(w http.ResponseWriter, r *http.Request, u *model.Us
 		return err
 	}
 	v := &model.Video{
-		ID: videoID, UserID: u.ID, Title: title, Description: description, Hashtags: hashtags,
+		FlowSource: "uploads", ID: videoID, UserID: u.ID, Title: title, Description: description, Hashtags: hashtags,
 		Filename: filename, MinioObjectKey: key, FileSize: size,
 	}
 	if err := insert(ctx, v); err != nil {

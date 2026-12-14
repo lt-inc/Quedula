@@ -27,6 +27,7 @@
     "mainNav": "Main",
     "signedInAs": "Signed in as {email}",
     "clips": "Clip maker",
+    "flows": "Flows",
     "apiAccess": "API access"
   },
   "seo": {

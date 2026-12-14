@@ -16,6 +16,7 @@ func (s *Store) ArchiveExpired(ctx context.Context) error {
      <= now()-a.retention_days*interval '1 day'
  AND EXISTS(SELECT 1 FROM schedules WHERE video_id=v.id AND status='published' AND published_at IS NOT NULL)
  AND NOT EXISTS(SELECT 1 FROM schedules WHERE video_id=v.id AND status NOT IN ('published','cancelled'))
+ AND NOT EXISTS(SELECT 1 FROM flow_items i WHERE i.video_id=v.id AND i.state<>'scheduled')
  AND NOT EXISTS(SELECT 1 FROM edit_jobs j WHERE j.user_id=v.user_id AND j.status IN ('queued','running'))
  ORDER BY v.created_at LIMIT 50 FOR UPDATE OF v,a SKIP LOCKED`)
 		if err != nil {
@@ -28,6 +29,7 @@ func (s *Store) ArchiveExpired(ctx context.Context) error {
 		_, err = tx.Exec(ctx, `WITH archived AS (
  UPDATE videos v SET archived_at=now() WHERE v.id=ANY($1)
  AND NOT EXISTS(SELECT 1 FROM schedules WHERE video_id=v.id AND status NOT IN ('published','cancelled'))
+ AND NOT EXISTS(SELECT 1 FROM flow_items i WHERE i.video_id=v.id AND i.state<>'scheduled')
  AND NOT EXISTS(SELECT 1 FROM edit_jobs j WHERE j.user_id=v.user_id AND j.status IN ('queued','running'))
  RETURNING minio_object_key,thumbnail_key)
  INSERT INTO media_removals(object_key)
