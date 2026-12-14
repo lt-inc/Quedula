@@ -58,7 +58,7 @@ func TestPKCEAndAuthURL(t *testing.T) {
 	c := NewClient("id", "secret", "https://x/cb")
 	u, _ := url.Parse(c.BuildAuthURL("st", v))
 	q := u.Query()
-	if q.Get("scope") != Scope || q.Get("access_type") != "offline" || q.Get("prompt") != "consent" ||
+	if q.Get("scope") != "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.upload" || q.Get("access_type") != "offline" || q.Get("prompt") != "consent" ||
 		q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") != Challenge(v) || q.Get("state") != "st" {
 		t.Errorf("bad auth url: %s", u)
 	}

@@ -25,8 +25,8 @@ const (
 	channelsURL  = "https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true"
 	uploadURL    = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
 
-	// Scope is the only scope requested.
-	Scope = "https://www.googleapis.com/auth/youtube.force-ssl"
+	// Reading the selected channel and checking upload status need readonly.
+	Scope = "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.upload"
 
 	// ChunkSize is the size of one resumable upload request (a multiple of 256 KiB).
 	ChunkSize = 8 << 20
