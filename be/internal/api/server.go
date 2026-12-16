@@ -178,10 +178,11 @@ func (s *Server) Handler() http.Handler {
 	return recoverPanics(h)
 }
 
-// InternalHandler serves /internal/editor/* for the GPU worker. It must be bound to a
+// InternalHandler serves the GPU worker, control plane and ltID. It must be bound to a
 // cluster-internal address only (never exposed through the ingress).
 func (s *Server) InternalHandler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /internal/ltid/users/{id}/usage", s.ltidUsage)
 	mux.HandleFunc("GET /internal/llm", s.internal(s.getLLM))
 	mux.HandleFunc("PUT /internal/llm", s.internal(s.putLLM))
 	mux.HandleFunc("GET /internal/llm/usage", s.internal(s.getLLMUsage))
