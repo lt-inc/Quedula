@@ -81,6 +81,19 @@ func (s *Server) publishingAuthed(fn userHandler) http.HandlerFunc {
 		if !access.Covers(time.Now()) {
 			return httpErr(http.StatusPaymentRequired, "No active Quedula API tariff")
 		}
+		if access.APIDisabled {
+			return httpErr(http.StatusForbidden, "Publishing API access disabled")
+		}
+		if err := s.store.AdmitPublishingRequest(ctx, key, access.APIDailyLimit); err != nil {
+			switch {
+			case errors.Is(err, store.ErrAPIRequestLimit):
+				return httpErr(http.StatusTooManyRequests, "Daily API request limit reached (UTC)")
+			case errors.Is(err, store.ErrNotFound):
+				return httpErr(http.StatusUnauthorized, "Invalid API key")
+			default:
+				return httpErr(http.StatusServiceUnavailable, "API access is temporarily unavailable")
+			}
+		}
 		return fn(w, r.WithContext(context.WithValue(ctx, publishingContextKey{}, publishingRequest{access: access})), user)
 	})
 }
@@ -139,6 +152,9 @@ func (s *Server) createPublishingKey(w http.ResponseWriter, r *http.Request, u *
 	}
 	if !access.Covers(time.Now()) {
 		return httpErr(http.StatusPaymentRequired, "No active Quedula API tariff")
+	}
+	if access.APIDisabled {
+		return httpErr(http.StatusForbidden, "Publishing API access disabled")
 	}
 	var entropy [32]byte
 	if _, err := rand.Read(entropy[:]); err != nil {

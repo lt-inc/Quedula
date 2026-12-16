@@ -7,6 +7,8 @@ import (
 )
 
 type ProductAccess struct {
+	APIDisabled       bool       `json:"api_disabled"`
+	APIDailyLimit     int64      `json:"api_daily_limit"`
 	TelegramBonus     int        `json:"telegram_bonus"`
 	PaidPlan          bool       `json:"paid_plan"`
 	Free              bool       `json:"free"`
