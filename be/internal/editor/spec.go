@@ -155,6 +155,7 @@ type AI struct {
 // Spec is the EditSpec from EDITOR.md.
 type Spec struct {
 	ClipFrame  []byte      `json:"clip_frame,omitempty"`
+	Framing    string      `json:"framing,omitempty"` // fit (default) or fill, only with clip_frame
 	Trim       *Trim       `json:"trim,omitempty"`
 	CutSilence *CutSilence `json:"cut_silence,omitempty"`
 	Speed      *float64    `json:"speed,omitempty"`
@@ -192,6 +193,9 @@ var (
 func (s *Spec) Normalize(isLUT func(string) bool) error {
 	if len(s.ClipFrame) > 0 {
 		return s.validateClip()
+	}
+	if s.Framing != "" {
+		return ValidationError("framing requires clip_frame")
 	}
 	if t := s.Trim; t != nil {
 		t.Start = math.Max(0, t.Start)

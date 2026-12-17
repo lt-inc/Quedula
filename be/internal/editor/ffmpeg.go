@@ -237,7 +237,7 @@ func RenderPre(ctx context.Context, spec *Spec, in, out string, p *Probe, onProg
 		window = math.Min(t.End, p.Duration) - ss
 	}
 	if len(spec.ClipFrame) > 0 {
-		return window, renderClip(ctx, spec.ClipFrame, in, out, ss, window, onProgress)
+		return window, spec.renderClip(ctx, in, out, ss, window, onProgress)
 	}
 	var vf, af []string
 	outDur := window
