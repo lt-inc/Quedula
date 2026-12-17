@@ -5,7 +5,7 @@
       "lastUpdated": "Last updated December 6, 2026"
     },
     "privacy": {
-      "lastUpdated": "Last updated December 14, 2026",
+      "lastUpdated": "Last updated December 2026",
       "title": "Privacy Policy",
       "sections": [
         {
@@ -52,7 +52,10 @@
           "title": "Connecting a YouTube channel",
           "blocks": [
             {
-              "p": "When you connect YouTube, Quedula requests two permissions. With youtube.readonly, we read and store your channel ID and name and cache its thumbnail so you can verify the destination. We also check the processing status and visibility of videos uploaded through Quedula, including private videos. With youtube.upload, we upload the videos you schedule at the time you choose, using your title, description and visibility settings. We receive the video ID from YouTube. We encrypt the access and refresh tokens Google provides before storing them."
+              "p": "Google identifies Quedula as Legendary Trio on the consent screen. When you connect YouTube, Quedula requests two permissions. With youtube.readonly, we read and store your channel ID and name and cache its thumbnail so you can verify the destination. We also check the processing status and visibility of videos uploaded through Quedula, including private videos. With youtube.upload, we upload the videos you schedule at the time you choose, using your title, description and visibility settings. We receive the video ID from YouTube. We encrypt the access and refresh tokens Google provides before storing them."
+            },
+            {
+              "p": "We exchange authorization data with Google and send your selected videos and metadata to YouTube. Hosting and storage providers process data for us. If you enable a webhook, we send publication identifiers, status and timestamps to your endpoint. We retain the channel record and encrypted tokens while connected. To request removal of remaining data such as cached thumbnails, email {email}."
             },
             {
               "p": "We only use Google user data for the account and publishing features described here. We do not sell this data, use it for advertising or send it to AI model providers. Quedula’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including Limited Use requirements."
