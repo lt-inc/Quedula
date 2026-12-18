@@ -258,6 +258,7 @@ export interface ColorSpec {
 
 export interface EditSpec {
   clip_frame?: string;
+  framing?: 'fit' | 'fill';
   trim?: { start: number; end: number };
   cut_silence?: { threshold_db: number; min_silence: number };
   speed?: number;

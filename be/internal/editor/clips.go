@@ -22,6 +22,9 @@ func (s *Spec) SourceLimit() int {
 }
 
 func (s *Spec) validateClip() error {
+	if s.Framing != "" && s.Framing != "fit" && s.Framing != "fill" {
+		return ValidationError(`framing must be "fit" or "fill"`)
+	}
 	t := s.Trim
 	if t == nil || t.Start < 0 || t.End-t.Start < 1 || t.End-t.Start > 60 || t.End > MaxClipSource ||
 		s.HasAI() || s.needsPost() || s.CutSilence != nil || s.Reframe != nil || s.Speed != nil || s.Denoise != nil {
@@ -37,9 +40,9 @@ func (s *Spec) validateClip() error {
 	return nil
 }
 
-func renderClip(ctx context.Context, frame []byte, in, out string, start, duration float64, progress func(float64)) error {
+func (s *Spec) renderClip(ctx context.Context, in, out string, start, duration float64, progress func(float64)) error {
 	// Re-encode the browser raster. Never feed an uploaded SVG or arbitrary input format to FFmpeg.
-	img, err := png.Decode(bytes.NewReader(frame))
+	img, err := png.Decode(bytes.NewReader(s.ClipFrame))
 	if err != nil {
 		return ValidationError("Invalid clip background")
 	}
@@ -51,7 +54,13 @@ func renderClip(ctx context.Context, frame []byte, in, out string, start, durati
 	if err := os.WriteFile(path, buf.Bytes(), 0600); err != nil {
 		return err
 	}
-	graph := "[0:v:0]scale=720:880:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[video];" +
+	framing := "scale=720:880:force_original_aspect_ratio=decrease:force_divisible_by=2"
+	if s.Framing == "fill" {
+		// Match object-fit: cover at the source's display aspect ratio. Crop the
+		// centre before scaling to bound memory even for very wide recordings.
+		framing = "crop=w='min(iw,max(2,ih*720/880/sar))':h='min(ih,max(2,iw*880/720*sar))':exact=1,scale=720:880"
+	}
+	graph := "[0:v:0]" + framing + ",setsar=1[video];" +
 		"[1:v][video]overlay=(W-w)/2:(H-h)/2:shortest=1[composite];" +
 		"color=white:s=720x8:r=30[bar];[composite][bar]overlay=x='-720+720*t/" + f(duration) + "':y=1096:shortest=1"
 	args := []string{"-threads", "2", "-ss", f(start), "-t", f(duration), "-i", in, "-loop", "1", "-framerate", "30", "-i", path,
