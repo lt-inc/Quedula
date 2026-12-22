@@ -19,7 +19,7 @@ type Settings = {
   free_library_limit: number;
   spent: number;
   reserved: number;
-  tariff: { telegram_bonus: number; free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
+  tariff: { unlimited?: boolean; telegram_bonus: number; free: boolean; paid_plan: boolean; starts_at: string | null; ends_at: string | null; publication_limit: number; account_limit: number };
 };
 
 export default function PublishingAPISettings() {
@@ -96,10 +96,10 @@ export default function PublishingAPISettings() {
           <div className="mt-6 space-y-3 text-sm text-muted">
             {(data.tariff.free || data.tariff.paid_plan) && <p className="text-ink">{t(data.tariff.free ? 'free' : 'paid')}</p>}
             <p className="num">
-              {t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
+              {data.tariff.unlimited ? t('unlimited') : t('limits', { posts: data.tariff.publication_limit, accounts: data.tariff.account_limit })}
             </p>
-            <progress className="w-full accent-accent" max={data.tariff.publication_limit}
-              value={data.spent + data.reserved} aria-label={t('used', { spent: data.spent, reserved: data.reserved })} />
+            {!data.tariff.unlimited && <progress className="w-full accent-accent" max={data.tariff.publication_limit}
+              value={data.spent + data.reserved} aria-label={t('used', { spent: data.spent, reserved: data.reserved })} />}
             <p>{t('used', { spent: data.spent, reserved: data.reserved })}</p>
             {data.tariff.free && (
               <>
