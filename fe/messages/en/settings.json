@@ -4,6 +4,7 @@
       "title": "Publishing API",
       "guide": "Publishing API guide",
       "inactive": "This period ended. Refresh the page.",
+      "unlimited": "No Quedula channel or publication limits. Platform limits still apply.",
       "limits": "{posts} publications per period, {accounts} active channels",
       "channels": "Channels active for the API",
       "save": "Save channels",

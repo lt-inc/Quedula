@@ -205,12 +205,15 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 		return unprocessable("video_id is required")
 	case body.AccountID == nil:
 		return unprocessable("account_id is required")
-	case body.ScheduledAt == nil:
+	case body.ScheduledAt == nil && r.URL.Path != "/internal/terex/schedules":
 		return unprocessable("scheduled_at is required")
 	}
 	if account, err := s.ownedAccount(r.Context(), *body.AccountID, u); err != nil {
 		return err
 	} else if account.Platform == model.PlatformYouTube {
+		if r.URL.Path == "/internal/terex/schedules" {
+			return unprocessable("TikTok account required")
+		}
 		return s.createYouTubeSchedule(w, r, u, &body, account)
 	}
 	if body.hasYouTubeFields() {
@@ -228,6 +231,9 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, u *model
 	caption, err := normalizeCaptionField(*body.Caption)
 	if err != nil {
 		return err
+	}
+	if body.ScheduledAt == nil {
+		body.ScheduledAt = &flexTime{time.Now().UTC().Add(30 * time.Second)}
 	}
 	sc := &model.Schedule{
 		UserID: u.ID, VideoID: *body.VideoID, AccountID: *body.AccountID,

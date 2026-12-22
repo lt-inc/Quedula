@@ -58,9 +58,9 @@ func (s *Store) InsertFreeAPIVideo(ctx context.Context, v *model.Video) error {
 
 func insertVideo(ctx context.Context, db querier, v *model.Video) error {
 	return mapErr(db.QueryRow(ctx,
-		`INSERT INTO videos (id, user_id, title, description, hashtags, filename, minio_object_key, file_size, status,flow_source,flow_channel)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'uploaded',$9,$10) RETURNING `+videoCols,
-		v.ID, v.UserID, v.Title, v.Description, v.Hashtags, v.Filename, v.MinioObjectKey, v.FileSize, v.FlowSource, v.FlowChannel).
+		`INSERT INTO videos (id, user_id, title, description, hashtags, filename, minio_object_key, file_size, status,flow_source,flow_channel,duration_sec)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'uploaded',$9,$10,$11) RETURNING `+videoCols,
+		v.ID, v.UserID, v.Title, v.Description, v.Hashtags, v.Filename, v.MinioObjectKey, v.FileSize, v.FlowSource, v.FlowChannel, v.DurationSec).
 		Scan(&v.ID, &v.UserID, &v.Title, &v.Description, &v.Hashtags, &v.Filename, &v.MinioObjectKey,
 			&v.FileSize, &v.DurationSec, &v.ThumbnailKey, &v.Status, &v.CreatedAt))
 }

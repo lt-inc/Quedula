@@ -211,6 +211,15 @@ func (c *Client) Access(ctx context.Context, subject uuid.UUID, register bool) (
 	if !effective.Blocked && effective.TelegramBonus > 0 {
 		effective.AccountLimit += effective.TelegramBonus
 	}
+	// Pin the operator entitlement to the verified ltID subject, never a
+	// request email or API key. Keep revocation, suspension and provider checks.
+	if subject.String() == "11dee160-a312-4fbb-9c2d-adfe4bf3820a" && !effective.Blocked && !effective.APIDisabled {
+		effective.Unlimited = true
+		effective.Free = false
+		effective.AccountLimit = 1<<31 - 1
+		effective.PublicationLimit = 1<<31 - 1
+		effective.APIDailyLimit = 0
+	}
 	return effective, nil
 }
 

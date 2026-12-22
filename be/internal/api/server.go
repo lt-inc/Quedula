@@ -183,6 +183,12 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) InternalHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /internal/ltid/users/{id}/usage", s.ltidUsage)
+	mux.HandleFunc("GET /internal/terex/requests/{key}", s.publishingAuthed(s.terexLookup))
+	mux.HandleFunc("GET /internal/terex/accounts", s.publishingAuthed(s.terexAccounts))
+	mux.HandleFunc("POST /internal/terex/videos", s.publishingAuthed(s.terexVideo))
+	mux.HandleFunc("POST /internal/terex/schedules", s.publishingAuthed(s.createPublishingSchedule))
+	mux.HandleFunc("GET /internal/terex/schedules/{id}/status", s.publishingAuthed(s.scheduleStatus))
+	mux.HandleFunc("DELETE /internal/terex/schedules/{id}", s.publishingAuthed(s.cancelSchedule))
 	mux.HandleFunc("GET /internal/llm", s.internal(s.getLLM))
 	mux.HandleFunc("PUT /internal/llm", s.internal(s.putLLM))
 	mux.HandleFunc("GET /internal/llm/usage", s.internal(s.getLLMUsage))

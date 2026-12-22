@@ -178,7 +178,7 @@ func validatePublishingReservation(ctx context.Context, tx pgx.Tx, sc *model.Sch
 	if err != nil {
 		return err
 	}
-	if used >= access.PublicationLimit {
+	if !access.Unlimited && used >= access.PublicationLimit {
 		return ErrPublishingLimit
 	}
 	return nil
